@@ -15,4 +15,7 @@ step() { echo "$(date '+%F %T') ▶ $*"; $PY -u -m analysis "$@" || { rc=$?; ech
 wait
 step rules
 step report
+# 대시보드 평탄화 테이블 새로 고침 (pg_cron이 켜져 있으면 매시 자동으로도 돈다)
+$PY -c "import sys; sys.path.insert(0, 'scripts'); from db import connect; c = connect(autocommit=True); c.execute('set statement_timeout = 0'); c.execute('select dash.refresh()')" \
+  && echo "$(date '+%F %T') ✓ dash.refresh" || echo "$(date '+%F %T') ✗ dash.refresh"
 echo "$(date '+%F %T') done"
