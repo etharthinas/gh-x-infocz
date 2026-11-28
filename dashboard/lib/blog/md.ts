@@ -5,9 +5,8 @@ const marked = new Marked({
   gfm: true,
   walkTokens(t) {
     if (t.type !== "link" && t.type !== "image") return;
-    const href = t.href.replace(/[\u0000-\u0020]/g, "");
-    // http(s)/mailto/상대·앵커 URL만 허용
-    if (/^[a-z][a-z0-9+.-]*:/i.test(href) && !/^(https?|mailto):/i.test(href)) t.href = "#";
+    // 엄격한 허용 목록: http(s)/mailto/절대경로/앵커/상대경로만. 엔티티로 가린 스킴은 "&"로 시작해 걸러진다
+    if (!/^(https?:\/\/|mailto:|\/|#|\.{1,2}\/)/i.test(t.href.trim())) t.href = "#";
   },
   renderer: {
     html({ text }) {
