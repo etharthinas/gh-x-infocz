@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 
 const LINKS = [
   { href: "/", label: "개요", icon: ChartLineUp },
-  { href: "/prompts", label: "프롬프트", icon: ListMagnifyingGlass, PencilLine },
+  { href: "/prompts", label: "프롬프트", icon: ListMagnifyingGlass },
   { href: "/explore", label: "탐색", icon: Compass },
   { href: "/insights", label: "콘텐츠 제안", icon: Lightbulb },
   { href: "/blog", label: "블로그", icon: PencilLine },

@@ -54,7 +54,7 @@
 
 ## 연구·대외 활동
 - STRICT 논문(arXiv): 코드 공개 APT 탐지기 9개 분석, 4개는 원저자 코드로 직접 실행, 138개 조건 검증. ThreaTrace 경보 994개 중 근접 노드 허용 평가에서 정밀도 93.8%, 정확 일치만 인정하면 7개만 정답. 6가지 검증 방식 제안. (출처: 블로그/ai-intrusion-detection-strict)
-- TaNOS 논문(조한준 연구원 제1저자): TACL 게재, EMNLP 2026 구두 발표(2026-10-26, 부다페스트). 8B 모델이 금융 표 수치 추론 정확도 85.38%로 GPT-5, Claude Sonnet 4.5, Gemini 2.5 Pro보다 높음. 다른 분야 적용 시 정확도 하락 2%p 미만(요약문 표기는 2%p 이내). 학습 데이터 10%만으로도 GPT-5보다 높음. (출처: 블로그/emnlp-2026-ai-numerical-reasoning-research)
+- TaNOS 논문(조한준 연구원 제1저자): TACL 게재, EMNLP 2026 구두 발표(2026-10-26, 부다페스트). 8B 모델이 금융 표 수치 추론 정확도 85.38%로 GPT-5, Claude Sonnet 4.5, Gemini 2.5 Pro보다 높음. 다른 분야 적용 시 정확도 하락 2%p 이내. 학습 데이터 10%만으로도 GPT-5보다 높음. (출처: 블로그/emnlp-2026-ai-numerical-reasoning-research)
 - 전시: AI Summit Seoul 2026(8월 19~21일, 코엑스), NextRise 2026(코엑스, 18~19일), OTC 2026(5월, 휴스턴), BIXPO 2026. (출처: 블로그/ai-summit-2026, 블로그/nextrise-2026, 블로그/deltaflow-recognition-global, 블로그/kepco-virtual-grid-ai-agent-bixpo-2026)
 
 ## 쓰지 말 것
