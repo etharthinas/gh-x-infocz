@@ -1,0 +1,42 @@
+import type { Channel } from "./types";
+
+export type Check = { key: string; label: string; ok: boolean; detail: string };
+
+// 가이드 6절 분량·소제목 기준. en은 단어 수, 나머지는 글자 수(참고 자료 섹션 제외).
+const RULES: Record<Channel, { min: number; max: number; unit: "chars" | "words"; h2: [number, number] }> = {
+  blog_ko: { min: 4000, max: 6000, unit: "chars", h2: [5, 9] },
+  blog_en: { min: 1200, max: 2000, unit: "words", h2: [4, 10] },
+  naver: { min: 2500, max: 4000, unit: "chars", h2: [4, 6] },
+  linkedin: { min: 900, max: 1500, unit: "chars", h2: [0, 0] },
+};
+const BANNED = ["혁신적", "획기적", "압도적", "최고의", "오늘날 급변", "revolutionary", "game-changing", "cutting-edge", "seamless"];
+
+export function verifyCount(md: string) {
+  return (md.match(/\[(확인 필요|verify)[^\]]*\]/g) ?? []).length;
+}
+
+export function checkDraft(md: string, channel: Channel): Check[] {
+  const r = RULES[channel];
+  const body = md.split(/\n##\s*(참고 자료|References|Sources)\s*\n/)[0];
+  const lines = body.split("\n");
+  const h2 = lines.filter((l) => /^##\s/.test(l)).length;
+  const size = r.unit === "words" ? body.split(/\s+/).filter(Boolean).length : body.length;
+  const out: Check[] = [];
+
+  if (channel !== "linkedin") {
+    out.push({ key: "title", label: "H1 제목", ok: /^#\s+\S/.test(lines[0] ?? ""), detail: lines[0]?.slice(0, 80) ?? "" });
+    // H1 다음 첫 비어 있지 않은 블록이 소제목·표·목록이 아닌 문단이어야 한다
+    const first = body.split(/\n\s*\n/).slice(1).find((b) => b.trim()) ?? "";
+    const isPara = !!first && !/^(#|\||[-*] |\d+\. )/.test(first.trim());
+    out.push({ key: "answer_first", label: "첫 문단에 답", ok: isPara && first.length <= 600, detail: first.slice(0, 120) });
+  }
+  out.push({ key: "headings", label: "소제목 수", ok: h2 >= r.h2[0] && h2 <= r.h2[1], detail: `${h2}개 (기준 ${r.h2[0]}~${r.h2[1]})` });
+  if (channel !== "linkedin") {
+    out.push({ key: "table", label: "표", ok: /^\s*\|?\s*:?-{3,}/m.test(body), detail: "" });
+  }
+  out.push({ key: "numbers", label: "수치 포함", ok: /\d/.test(lines.filter((l) => !/^#/.test(l)).join("\n")), detail: "" });
+  out.push({ key: "length", label: "분량", ok: size >= r.min && size <= r.max, detail: `${size.toLocaleString()}${r.unit === "words" ? "단어" : "자"} (기준 ${r.min.toLocaleString()}~${r.max.toLocaleString()})` });
+  const hit = BANNED.filter((w) => md.includes(w));
+  out.push({ key: "banned", label: "금지 표현", ok: hit.length === 0, detail: hit.join(", ") });
+  return out;
+}
