@@ -20,8 +20,12 @@
 |---|---|
 | `DATABASE_URL` | `postgres://dash_ro.<ref>:<pw>@aws-0-ap-southeast-2.pooler.supabase.com:6543/postgres` (트랜잭션 풀러, 읽기 전용 계정) |
 | `DASHBOARD_PASSWORD` | Basic 인증 비밀번호 (아이디는 아무거나). 프로덕션에서 없으면 500 |
+| `BLOG_DATABASE_URL` | `postgres://blog_rw.<ref>:<pw>@aws-0-ap-southeast-2.pooler.supabase.com:6543/postgres` (블로그 쓰기 계정, `blog` 스키마만) |
+| `ANTHROPIC_API_KEY` | 블로그 주제·초안 생성용 |
 
 `dash_ro`는 `dash` 스키마 읽기 권한만 있다. 비밀번호는 루트 `.env`의 `dash_ro_password`.
+
+`blog_rw`는 `blog` 스키마 읽기·쓰기 권한만 있다. 비밀번호는 루트 `.env`의 `blog_rw_password`. 처음 한 번 `create role blog_rw login password '...'`로 만든 뒤 `scripts/setup_db.py`를 돌리면 권한이 붙는다.
 
 ## 로컬 실행
 
@@ -36,6 +40,8 @@ npm run dev        # .env.local에 DATABASE_URL
 vercel link
 vercel env add DATABASE_URL production
 vercel env add DASHBOARD_PASSWORD production
+vercel env add BLOG_DATABASE_URL production
+vercel env add ANTHROPIC_API_KEY production
 vercel deploy --prod
 ```
 

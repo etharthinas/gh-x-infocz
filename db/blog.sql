@@ -1,0 +1,42 @@
+-- 블로그 작성 파이프라인 상태. 대시보드(Vercel)가 blog_rw 계정으로 읽고 쓴다. 멱등.
+create schema if not exists blog;
+
+create table if not exists blog.topics (
+    id         bigserial primary key,
+    status     text not null default 'proposed'
+               check (status in ('proposed', 'approved', 'rejected', 'writing', 'drafted', 'failed')),
+    spec       jsonb not null,            -- lib/blog/types.ts TopicSpec
+    error      text,
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now()
+);
+
+create table if not exists blog.drafts (
+    id         bigserial primary key,
+    topic_id   bigint not null references blog.topics (id) on delete cascade,
+    channel    text not null check (channel in ('blog_ko', 'blog_en', 'naver', 'linkedin')),
+    version    int not null,
+    parent_id  bigint references blog.drafts (id),   -- 같은 채널이면 수정본, 다른 채널이면 파생본
+    body_md    text,
+    sources    jsonb not null default '[]',          -- [{url, title}]
+    feedback   text,                                  -- 이 버전을 만들 때 준 수정 요청
+    checks     jsonb not null default '[]',          -- lib/blog/check.ts 결과
+    status     text not null default 'writing' check (status in ('writing', 'ready', 'approved', 'failed')),
+    error      text,
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now(),
+    unique (topic_id, channel, version)
+);
+create index if not exists drafts_topic on blog.drafts (topic_id);
+
+-- PostgREST(anon/authenticated)로는 닿지 않게 한다
+revoke all on schema blog from public;
+
+-- blog_rw는 이 파일 밖에서 한 번 만든다 (dashboard/README.md)
+do $$ begin
+    if exists (select 1 from pg_roles where rolname = 'blog_rw') then
+        grant usage on schema blog to blog_rw;
+        grant select, insert, update on all tables in schema blog to blog_rw;
+        grant usage on all sequences in schema blog to blog_rw;
+    end if;
+end $$;

@@ -28,7 +28,7 @@ def main():
             conn.execute((ROOT / "db/schema.sql").read_text(encoding="utf-8"))
             conn.execute((ROOT / "db/seed_reference.sql").read_text(encoding="utf-8"))
             print("schema + reference data created (queries table is empty)")
-        for name in ("crawl_ext", "analysis", "dashboard"):  # 멱등: 기존 DB에도 매번 적용. 뒤 파일이 앞 파일을 참조하므로 순서 고정
+        for name in ("crawl_ext", "analysis", "dashboard", "blog"):  # 멱등: 기존 DB에도 매번 적용. 뒤 파일이 앞 파일을 참조하므로 순서 고정
             conn.execute((ROOT / f"db/{name}.sql").read_text(encoding="utf-8"))
             print(f"db/{name}.sql applied")
 
