@@ -5,6 +5,7 @@ import { z } from "zod";
 import { extractSources, finalText } from "./sources";
 import { TopicSpecSchema, type TopicSpec } from "./types";
 
+const BUDGET_MS = 700_000;
 const client = new Anthropic(); // ANTHROPIC_API_KEY
 
 export const OPUS = "claude-opus-5-5";
@@ -14,7 +15,11 @@ export const SONNET = "claude-sonnet-5-5";
 export async function generate(opts: { model: string; system: string; user: string; webSearch: boolean }) {
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: opts.user }];
   const allBlocks: unknown[] = [];
+  const start = Date.now();
   for (let i = 0; i < 6; i++) {
+    // Vercel maxDuration(800s) 전에 우리 쪽에서 끊어 catch가 실패를 기록하게 한다
+    const left = BUDGET_MS - (Date.now() - start);
+    if (left <= 0) throw new Error("generation timeout");
     const msg = await client.beta.messages
       .stream({
         model: opts.model,
@@ -25,7 +30,7 @@ export async function generate(opts: { model: string; system: string; user: stri
         system: [{ type: "text", text: opts.system, cache_control: { type: "ephemeral" } }],
         messages,
         ...(opts.webSearch ? { tools: [{ type: "web_search_20260209", name: "web_search", max_uses: 8 }] } : {}),
-      })
+      }, { signal: AbortSignal.timeout(left) })
       .finalMessage();
 
     allBlocks.push(...msg.content);

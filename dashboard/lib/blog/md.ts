@@ -1,5 +1,5 @@
 import { Marked } from "marked";
-import { metaDescription, splitFrontmatter } from "./check";
+import { metaDescription, splitFrontmatter } from "./check.ts";
 
 // LLM 출력은 웹 검색 결과를 거치므로 원시 HTML을 그대로 렌더하지 않는다
 const marked = new Marked({

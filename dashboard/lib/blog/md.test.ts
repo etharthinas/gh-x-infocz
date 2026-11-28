@@ -1,0 +1,10 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { renderMd } from "./md.ts";
+
+test("frontmatter description is escaped in the blog-meta note", () => {
+  const html = renderMd(`---\ntitle: "x"\ndescription: "<script>alert(1)</script> & 설명"\n---\n\n# 제목\n\n본문`);
+  assert.match(html, /<p class="blog-meta">메타 설명: &lt;script&gt;alert\(1\)&lt;\/script&gt; &amp; 설명<\/p>/);
+  assert.ok(!html.includes("<script>"));
+  assert.ok(!html.includes("title:"));
+});

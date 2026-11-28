@@ -1,6 +1,5 @@
 import type { Channel } from "./types";
 
-
 // 글 맨 앞의 YAML frontmatter를 떼어낸다. meta는 --- 사이 원문(없으면 null).
 export function splitFrontmatter(md: string): { meta: string | null; body: string } {
   const m = md.match(/^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n\s*)?/);
