@@ -203,6 +203,7 @@ select c.id as citation_id, c.response_id, c.position, c.url, c.domain, c.page_i
        coalesce(old_pl.publisher_kind, pl.publisher) as publisher,
        -- 도메인 축
        coalesce(
+           case when c.is_infocz then 'self' end,   -- 공용 도메인의 자사 채널(LinkedIn)은 entities.domains로 못 잡는다
            (select e.role::text from public.entities e where e.id = c.entity_id),
            (select e.role::text from public.entities e
              where exists (select 1 from unnest(e.domains) d

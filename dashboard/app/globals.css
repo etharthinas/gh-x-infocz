@@ -3,7 +3,8 @@
 /* 색: dataviz 기본 팔레트(검증됨) 그대로. 강조색은 파랑 하나. */
 :root {
   color-scheme: light;
-  --surface: #fcfcfb;
+  --canvas: #f5f5f3;
+  --surface: #ffffff;
   --surface-2: #f4f4f2;
   --line: #e6e5e1;
   --ink: #0b0b0b;
@@ -19,7 +20,8 @@
 @media (prefers-color-scheme: dark) {
   :root:where(:not([data-theme="light"])) {
     color-scheme: dark;
-    --surface: #1a1a19;
+    --canvas: #141413;
+    --surface: #1c1c1b;
     --surface-2: #232322;
     --line: #34332f;
     --ink: #f0efec;
@@ -35,6 +37,7 @@
 }
 
 @theme inline {
+  --color-canvas: var(--canvas);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
   --color-line: var(--line);

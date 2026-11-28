@@ -10,6 +10,7 @@ export type Axis = {
   values?: Record<string, string>;
   ordered?: boolean;
   top?: number; // 값이 많은 축은 상위 N개만
+  hidden?: boolean; // 고르는 목록에는 안 보이고 필터로만 쓴다 (프롬프트 상세)
 };
 
 const yn = { true: "예", false: "아니오" };
@@ -88,17 +89,25 @@ export const AXES: Axis[] = [
   { key: "lang_match", label: "질문-페이지 언어", grain: "c", group: "인용 페이지", values: { match: "일치", mismatch: "불일치" } },
   { key: "query_match", label: "질문-페이지 일치도", grain: "c", group: "인용 페이지", ordered: true, values: { high: "높음", mid: "중간", low: "낮음" } },
   { key: "domain", label: "도메인", grain: "c", group: "인용 페이지", top: 30 },
+  { key: "query_id", label: "프롬프트", grain: "r", group: "숨김", hidden: true },
 ];
 
+export const VISIBLE_AXES = AXES.filter((a) => !a.hidden);
 export const AXIS = Object.fromEntries(AXES.map((a) => [a.key, a])) as Record<string, Axis>;
 
-export type Metric = { key: string; label: string; unit: "%" | "건"; grain?: Grain; hint: string };
+// short = 차트 제목·KPI용 이름, hint = 고를 때 보여주는 한 줄 설명, example = 읽는 법
+export type Metric = { key: string; label: string; group: string; unit: "%" | "건"; grain?: Grain; hint: string; example: string };
 export const METRICS: Metric[] = [
-  { key: "mention", label: "인포시즈 언급률", unit: "%", hint: "답변 본문에 인포시즈가 나온 응답 비율" },
-  { key: "own", label: "자사 인용률", unit: "%", hint: "인포시즈 소유 페이지(infocz.co.kr, blog.infocz.ai, 공식 LinkedIn)를 출처로 단 응답 비율" },
-  { key: "responses", label: "응답 수", unit: "건", hint: "조건에 맞는 응답 수" },
-  { key: "citations", label: "인용 수", unit: "건", grain: "c", hint: "조건에 맞는 인용(출처 링크) 수" },
-  { key: "share", label: "인용 비중", unit: "%", grain: "c", hint: "각 막대 안에서 분할 값이 차지하는 인용 비율. 분할이 없으면 전체 대비" },
+  { key: "mention", label: "언급률", group: "인포시즈 성과", unit: "%",
+    hint: "AI 답변 가운데 인포시즈 이름이 나온 답변의 비율", example: "10%면 답변 10개 중 1개에 인포시즈가 나왔다는 뜻" },
+  { key: "own", label: "자사 링크율", group: "인포시즈 성과", unit: "%",
+    hint: "답변 출처 목록에 인포시즈 사이트(홈페이지·블로그·LinkedIn)가 걸린 답변의 비율", example: "이름 언급과 별개로, AI가 우리 페이지를 근거로 썼는지" },
+  { key: "responses", label: "답변 수", group: "데이터 규모", unit: "건",
+    hint: "수집한 AI 답변 개수", example: "질문 1개를 엔진별로 10번씩 물어 모았다" },
+  { key: "citations", label: "출처 링크 수", group: "데이터 규모", unit: "건", grain: "c",
+    hint: "답변에 달린 출처 링크의 총개수. 답변 1개에 링크가 여러 개 달린다", example: "어떤 사이트·페이지가 많이 인용되는지 볼 때" },
+  { key: "share", label: "출처 구성비", group: "데이터 규모", unit: "%", grain: "c",
+    hint: "출처 링크를 항목별로 나눈 비율. 막대 하나의 합이 100%", example: "예: ChatGPT 출처의 40%가 뉴스" },
 ];
 export const METRIC = Object.fromEntries(METRICS.map((m) => [m.key, m])) as Record<string, Metric>;
 

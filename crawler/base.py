@@ -395,13 +395,8 @@ class BaseCrawler(ABC):
     def _save_artifacts(
         self, page: Page, base: Path, extraction: Extraction | None, captured: list[CapturedResponse]
     ) -> dict[str, str]:
-        """증거 보관: 전체 스크린샷, 페이지 HTML, 네트워크 원문. 실패해도 실행은 계속."""
+        """증거 보관: 페이지 HTML, 네트워크 원문. 실패해도 실행은 계속."""
         paths: dict[str, str] = {}
-        try:
-            page.screenshot(path=f"{base}.png", full_page=True)
-            paths["screenshot"] = f"{base}.png"
-        except Exception as e:
-            log.warning("screenshot 실패: %r", e)
         try:
             Path(f"{base}.html").write_text(page.content(), encoding="utf-8")
             paths["html"] = f"{base}.html"

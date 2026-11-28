@@ -7,7 +7,7 @@
 
 create schema if not exists dash;
 
-drop view if exists dash.response_detail, dash.citation_detail, dash.mention_detail;
+drop view if exists dash.response_detail, dash.citation_detail, dash.mention_detail, dash.brand_mention, dash.query_dim;
 drop materialized view if exists dash.citation_fact;
 drop materialized view if exists dash.response_fact;
 
@@ -85,6 +85,15 @@ create or replace view dash.mention_detail as
 select m.response_id, e.name, e.role::text as role, m.rank, m.sentiment, m.stance
 from response_mentions m join entities e on e.id = m.entity_id
 where m.response_id in (select response_id from dash.response_fact);
+
+-- 개요·프롬프트 화면용: 인포시즈·경쟁사 언급 (경쟁 구도, 점유율) / 질문 원문
+create or replace view dash.brand_mention as
+select m.response_id, e.name, e.role::text as role, m.rank, m.sentiment
+from response_mentions m join entities e on e.id = m.entity_id
+where e.role in ('self', 'competitor') and m.response_id in (select response_id from dash.response_fact);
+
+create or replace view dash.query_dim as
+select q.id as query_id, q.query_text from queries q where q.id in (select query_id from dash.response_fact);
 
 -- 읽기 전용 계정 권한 (계정이 있을 때만)
 do $$ begin

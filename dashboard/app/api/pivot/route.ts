@@ -1,8 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { AXIS, METRIC } from "@/lib/axes";
-import { Q, TABLE, folded, grainOf, metricExpr, parseFilters, sql } from "@/lib/db";
+import { Q, TABLE, folded, grainOf, metricExpr, parseFilters, run } from "@/lib/db";
 
 // 차트 한 장: x축 × (선택) 분할 × 지표, 필터 적용. 셀마다 응답 수(n)를 함께 돌려 표본이 작은 셀을 표시한다.
+const CACHE = { "Cache-Control": "private, max-age=300" };
+
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   const m = sp.get("m") ?? "mention";
@@ -41,12 +43,12 @@ export async function GET(req: NextRequest) {
        from dash.citation_fact ${kWhere}`;
 
   try {
-    const [rows, [kpi], [meta]] = await Promise.all([
-      sql.unsafe(pivotSql, q.params as never[]),
-      sql.unsafe(kpiSql, kq.params as never[]),
-      sql`select max(executed_at) as last from dash.response_fact`,
+    const [rows, [kpi], [meta]]: Record<string, unknown>[][] = await Promise.all([
+      run(pivotSql, q.params),
+      run(kpiSql, kq.params),
+      run("select max(executed_at) as last from dash.response_fact"),
     ]);
-    return NextResponse.json({ grain, rows, kpi: { ...kpi, last: meta.last } });
+    return NextResponse.json({ grain, rows, kpi: { ...kpi, last: meta.last } }, { headers: CACHE });
   } catch (e) {
     console.error(e);
     return NextResponse.json({ error: "query failed" }, { status: 500 });

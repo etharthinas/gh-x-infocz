@@ -36,6 +36,18 @@ alter table citations add column if not exists page_id bigint references pages (
 alter table citations add column if not exists query_overlap real;   -- 질문 바이그램 중 (제목+본문 앞부분)에 있는 비율
 create index if not exists citations_page_id_idx on citations (page_id);
 
+-- is_infocz 판별식 이전: 자사 LinkedIn 포함 (schema.sql과 같은 식). 이미 바뀐 DB에서는 테이블을 다시 쓰지 않는다
+do $$ begin
+    if pg_get_expr((select adbin from pg_attrdef d join pg_attribute a on a.attrelid = d.adrelid and a.attnum = d.adnum
+                    where a.attrelid = 'public.citations'::regclass and a.attname = 'is_infocz'),
+                   'public.citations'::regclass) not like '%linkedin%' then
+        alter table citations alter column is_infocz set expression as (
+            coalesce(lower(substring(url from '^[A-Za-z][A-Za-z0-9+.-]*://(?:www\.)?([^/:?#]+)'))
+                     ~ '(^|\.)infocz\.(co\.kr|ai)$', false)
+            or url ~* '^https?://([a-z0-9-]+\.)?linkedin\.com/(company/infoczx([/?#]|$)|posts/infoczx_)');
+    end if;
+end $$;
+
 -- ---------- 라벨 ----------
 -- label_version을 올리면 이전 결과를 지우지 않고 다시 라벨링할 수 있다. 조회는 가장 최근 라벨을 쓴다.
 create table if not exists page_labels (
@@ -85,8 +97,8 @@ select c.id as citation_id, c.response_id, c.position, c.url, c.domain, c.page_i
        r.engine, r.batch, r.run_no, r.query_id, r.executed_at,
        q.language as query_language, q.market, q.industry as query_industry, q.awareness_stage,
        q.anchor_type, q.constraint_type, q.persona as query_persona,
-       case e.role when 'self' then 'own_brand' when 'competitor' then 'competitor_brand'
-                   else 'true_third_party' end as source_type,
+       case when c.is_infocz or e.role = 'self' then 'own_brand' when e.role = 'competitor' then 'competitor_brand'
+            else 'true_third_party' end as source_type,
        p.http_status, p.lang as page_lang, p.published_at, p.modified_at, p.schema_types,
        p.h_count, p.img_count, p.alt_ratio, p.table_count, p.has_video,
        p.stat_count, p.quote_count, p.outlink_count, p.word_count,

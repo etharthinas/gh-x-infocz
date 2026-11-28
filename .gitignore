@@ -5,3 +5,4 @@ data/profiles/
 data/artifacts/
 data/analysis/
 data/cookies/
+.claude/settings.local.json

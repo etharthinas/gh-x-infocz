@@ -116,6 +116,8 @@ create table citations (
     is_infocz       boolean generated always as (
                         coalesce(lower(substring(url from '^[A-Za-z][A-Za-z0-9+.-]*://(?:www\.)?([^/:?#]+)'))
                                  ~ '(^|\.)infocz\.(co\.kr|ai)$', false)
+                        -- 공용 도메인의 자사 채널은 경로로 판별 (LinkedIn 회사 페이지·게시물). crawl_ext.sql에도 같은 식
+                        or url ~* '^https?://([a-z0-9-]+\.)?linkedin\.com/(company/infoczx([/?#]|$)|posts/infoczx_)'
                     ) stored,
     title           text,
     position        int,                         -- 답변 내 인용 순서

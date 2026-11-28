@@ -80,7 +80,7 @@ export function CaseDrawer({ title, filters, onClose }: { title: string; filters
             </button>
           ) : null}
           <div className="min-w-0 flex-1">
-            <p className="text-xs text-ink-3">{detail ? "응답 원문" : "사례"}</p>
+            <p className="text-xs text-ink-3">{detail ? "답변 원문" : "해당 답변"}</p>
             <h2 className="mt-0.5 truncate text-[15px] font-semibold">{detail ? detail.query_text : title}</h2>
           </div>
           <button onClick={onClose} className="rounded-md p-1 text-ink-2 hover:bg-surface-2" aria-label="닫기">
@@ -146,7 +146,7 @@ export function CaseDrawer({ title, filters, onClose }: { title: string; filters
         ) : (
           <>
             <div className="flex items-center justify-between px-5 py-3 text-xs text-ink-2">
-              <span className="tabular-nums">{loading && page === 0 ? "불러오는 중" : `응답 ${total.toLocaleString("ko-KR")}건`}</span>
+              <span className="tabular-nums">{loading && page === 0 ? "불러오는 중" : `답변 ${total.toLocaleString("ko-KR")}건`}</span>
               <label className="flex cursor-pointer items-center gap-2">
                 <input type="checkbox" checked={onlyMentioned} onChange={(e) => { setOnlyMentioned(e.target.checked); setPage(0); }} className="accent-[var(--accent)]" />
                 인포시즈 언급만
@@ -168,7 +168,7 @@ export function CaseDrawer({ title, filters, onClose }: { title: string; filters
                       </button>
                     </li>
                   ))}
-              {!loading && rows.length === 0 && <li className="py-16 text-center text-sm text-ink-3">해당하는 응답이 없습니다.</li>}
+              {!loading && rows.length === 0 && <li className="py-16 text-center text-sm text-ink-3">해당하는 답변이 없습니다.</li>}
               {rows.length < total && (
                 <li className="px-3 pt-2">
                   <button onClick={() => setPage((p) => p + 1)} disabled={loading} className="w-full rounded-lg border border-line py-2 text-sm text-ink-2 hover:bg-surface-2">

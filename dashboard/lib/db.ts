@@ -1,10 +1,18 @@
 import "server-only";
+import { cacheLife } from "next/cache";
 import postgres from "postgres";
 import { AXIS, METRIC, NULL, OTHER, type Filters } from "./axes";
 
 // Supabase 트랜잭션 풀러(6543)라 prepared statement를 쓰지 않는다. 읽기 전용 계정 dash_ro.
 const g = globalThis as unknown as { _sql?: postgres.Sql };
 export const sql = (g._sql ??= postgres(process.env.DATABASE_URL!, { prepare: false, max: 3, idle_timeout: 20, ssl: "require" }));
+
+// 데이터는 매시 :07에 새로 고쳐진다(pg_cron). 같은 쿼리는 Vercel 공유 캐시에서 바로 돌려준다 (배포마다 비워짐).
+export async function run<T = Record<string, unknown>>(text: string, params: unknown[] = []): Promise<T[]> {
+  "use cache: remote";
+  cacheLife({ stale: 300, revalidate: 1800, expire: 86400 });
+  return JSON.parse(JSON.stringify(await sql.unsafe(text, params as never[])));
+}
 
 // 식별자는 AXIS 화이트리스트에서만 온다. 값은 전부 $n 파라미터.
 export function col(key: string) {
@@ -38,10 +46,23 @@ export class Q {
     if (vals.includes(NULL)) parts.push(`${key} is null`);
     return `(${parts.join(" or ") || "false"})`;
   }
-  where(f: Filters) {
+  where(f: Filters, extra: string[] = []) {
     const w = Object.entries(f).map(([k, v]) => (k.startsWith("!") ? `not coalesce(${this.match(k.slice(1), v)}, false)` : this.match(k, v)));
+    w.push(...extra);
     return w.length ? `where ${w.join(" and ")}` : "";
   }
+  // 수집일 범위 (YYYY-MM-DD, 양 끝 포함)
+  dates(from: string | null, to: string | null) {
+    const w: string[] = [];
+    if (from) w.push(`executed_at >= ${this.p(from)}::date`);
+    if (to) w.push(`executed_at < ${this.p(to)}::date + 1`);
+    return w;
+  }
+}
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+export function parseDate(v: string | null) {
+  return v && DAY.test(v) ? v : null;
 }
 
 export function grainOf(keys: string[], metric?: string) {

@@ -1,9 +1,9 @@
 "use client";
 import { Funnel, Plus, X } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
-import { AXES, AXIS, NULL, valueLabel, type Filters } from "@/lib/axes";
+import { VISIBLE_AXES, AXIS, NULL, valueLabel, type Filters } from "@/lib/axes";
 
-const GROUPS = [...new Set(AXES.map((a) => a.group))];
+const GROUPS = [...new Set(VISIBLE_AXES.map((a) => a.group))];
 
 function useValues(axis: string | null) {
   const [fetched, setFetched] = useState<Record<string, string[]>>({});
@@ -74,7 +74,7 @@ export function FilterBar({ filters, onChange }: { filters: Filters; onChange: (
               {GROUPS.map((g) => (
                 <div key={g} className="mb-2">
                   <p className="px-3 py-1 text-[11px] text-ink-3">{g}</p>
-                  {AXES.filter((a) => a.group === g).map((a) => (
+                  {VISIBLE_AXES.filter((a) => a.group === g).map((a) => (
                     <button
                       key={a.key}
                       onClick={() => setAxis(a.key)}

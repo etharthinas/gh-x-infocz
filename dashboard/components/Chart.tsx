@@ -197,7 +197,7 @@ export function Chart({ rows, view, onPick }: { rows: Row[]; view: View; onPick:
             <div className="text-ink-2">{tip.title}</div>
             <div className="mt-0.5 text-base font-semibold tabular-nums text-ink">{tip.value}</div>
             <div className="text-ink-3">
-              응답 {tip.n.toLocaleString("ko-KR")}건{tip.n < LOW_N ? " · 표본 적음" : ""} · 눌러서 사례 보기
+              답변 {tip.n.toLocaleString("ko-KR")}건{tip.n < LOW_N ? " · 표본 적음" : ""} · 눌러서 답변 보기
             </div>
           </>
         )}

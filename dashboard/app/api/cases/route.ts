@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { Q, grainOf, parseFilters, sql } from "@/lib/db";
+import { Q, grainOf, parseFilters, run } from "@/lib/db";
 
 const PAGE = 30;
 
@@ -25,8 +25,8 @@ export async function GET(req: NextRequest) {
     limit ${PAGE} offset ${page * PAGE}`;
 
   try {
-    const rows = await sql.unsafe(casesSql, q.params as never[]);
-    return NextResponse.json({ rows, total: rows[0]?.total ?? 0, page, pageSize: PAGE });
+    const rows = await run<{ total: number }>(casesSql, q.params);
+    return NextResponse.json({ rows, total: rows[0]?.total ?? 0, page, pageSize: PAGE }, { headers: { "Cache-Control": "private, max-age=300" } });
   } catch (e) {
     console.error(e);
     return NextResponse.json({ error: "query failed" }, { status: 500 });

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import Link from "next/link";
+import { Nav } from "@/components/Nav";
 import "./globals.css";
 
 const pretendard = localFont({
@@ -19,19 +20,16 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="ko" className={`${pretendard.variable} antialiased`}>
-      <body className="min-h-[100dvh] font-sans">
-        <header className="sticky top-0 z-20 border-b border-line bg-surface/90 backdrop-blur">
-          <div className="mx-auto flex h-14 max-w-[1400px] items-center gap-8 px-4 md:px-8">
-            <Link href="/" className="text-[15px] font-semibold tracking-tight">
+      <body className="min-h-[100dvh] bg-canvas font-sans">
+        <div className="md:flex">
+          <aside className="sticky top-0 z-20 flex items-center gap-4 border-b border-line bg-canvas/90 px-4 py-3 backdrop-blur md:h-[100dvh] md:w-56 md:shrink-0 md:flex-col md:items-stretch md:gap-6 md:border-b-0 md:border-r md:px-3 md:py-5">
+            <Link href="/" className="px-3 text-[15px] font-semibold tracking-tight">
               인포시즈 <span className="text-accent">GEO</span>
             </Link>
-            <nav className="flex gap-1 text-sm">
-              <Link href="/" className="rounded-md px-3 py-1.5 text-ink-2 hover:bg-surface-2 hover:text-ink">탐색</Link>
-              <Link href="/insights" className="rounded-md px-3 py-1.5 text-ink-2 hover:bg-surface-2 hover:text-ink">콘텐츠 제안</Link>
-            </nav>
-          </div>
-        </header>
-        {children}
+            <Nav />
+          </aside>
+          <div className="min-w-0 flex-1">{children}</div>
+        </div>
       </body>
     </html>
   );
