@@ -2,7 +2,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
-import { extractSources } from "./sources";
+import { extractSources, finalText } from "./sources";
 import { TopicSpecSchema, type TopicSpec } from "./types";
 
 const client = new Anthropic(); // ANTHROPIC_API_KEY
@@ -36,8 +36,7 @@ export async function generate(opts: { model: string; system: string; user: stri
     if (msg.stop_reason === "refusal") throw new Error(`refused: ${msg.stop_details?.category ?? "unknown"}`);
     if (msg.stop_reason === "max_tokens") throw new Error("max_tokens reached");
 
-    let text = "";
-    for (const b of msg.content) if (b.type === "text") text += b.text;
+    const text = finalText(allBlocks);
     if (!text.trim()) throw new Error("empty response");
     return { text: text.trim(), sources: extractSources(allBlocks, text) };
   }

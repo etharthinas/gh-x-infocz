@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { extractSources } from "./sources.ts";
+import { extractSources, finalText } from "./sources.ts";
 
 test("citation present", () => {
   const blocks = [{ type: "text", text: "x", citations: [{ type: "web_search_result_location", url: "https://a.com", title: "A" }] }];
@@ -21,4 +21,16 @@ test("dedupe, citations first", () => {
 test("error-shaped tool result does not throw", () => {
   const blocks = [{ type: "web_search_tool_result", content: { type: "web_search_tool_result_error", error_code: "x" } }];
   assert.deepEqual(extractSources(blocks, ""), []);
+});
+
+const T = (text: string) => ({ type: "text", text });
+const tool = [{ type: "server_tool_use" }, { type: "web_search_tool_result", content: [] }];
+test("finalText drops narration before last tool block", () => {
+  assert.equal(finalText([T("let me search"), ...tool, T("# Doc")]), "# Doc");
+});
+test("finalText joins across a pause", () => {
+  assert.equal(finalText([...tool, T("# Doc part1"), T(" part2")]), "# Doc part1 part2");
+});
+test("finalText with no tool blocks joins all", () => {
+  assert.equal(finalText([T("a"), T("b")]), "ab");
 });
