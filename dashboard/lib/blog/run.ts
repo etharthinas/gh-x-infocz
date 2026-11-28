@@ -1,0 +1,47 @@
+import "server-only";
+import { after } from "next/server";
+import { checkDraft } from "./check";
+import { generate, OPUS, SONNET } from "./claude";
+import { bsql } from "./db";
+import { derivePrompt, revisePrompt, systemPrompt, writePrompt } from "./prompts";
+import type { Channel, TopicSpec } from "./types";
+
+type DraftRow = { id: number; topic_id: number; channel: Channel; parent_id: number | null; feedback: string | null };
+
+// 초안 한 건을 생성한다. 부모가 없으면 원본 작성, 부모가 같은 채널이면 수정, 다른 채널이면 파생.
+export async function runDraft(id: number) {
+  const [d] = await bsql<DraftRow[]>`select id, topic_id, channel, parent_id, feedback from blog.drafts where id = ${id}`;
+  const [t] = await bsql<{ spec: TopicSpec }[]>`select spec from blog.topics where id = ${d.topic_id}`;
+  const parent = d.parent_id
+    ? (await bsql<{ channel: Channel; body_md: string }[]>`select channel, body_md from blog.drafts where id = ${d.parent_id}`)[0]
+    : null;
+  try {
+    const { model, user, webSearch } = !parent
+      ? { model: OPUS, user: writePrompt(t.spec, d.channel), webSearch: true }
+      : parent.channel === d.channel
+        ? { model: OPUS, user: revisePrompt(t.spec, d.channel, parent.body_md, d.feedback ?? ""), webSearch: true }
+        : { model: SONNET, user: derivePrompt(t.spec, d.channel, parent.body_md), webSearch: false };
+    const out = await generate({ model, system: systemPrompt(), user, webSearch });
+    const checks = checkDraft(out.text, d.channel);
+    await bsql`update blog.drafts set body_md = ${out.text}, sources = ${bsql.json(out.sources)}, checks = ${bsql.json(checks)},
+               status = 'ready', error = null, updated_at = now() where id = ${id}`;
+    await bsql`update blog.topics set status = 'drafted', error = null, updated_at = now() where id = ${d.topic_id} and status in ('writing', 'failed')`;
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : String(e);
+    console.error("runDraft", id, msg);
+    await bsql`update blog.drafts set status = 'failed', error = ${msg}, updated_at = now() where id = ${id}`;
+    await bsql`update blog.topics set status = 'failed', error = ${msg}, updated_at = now() where id = ${d.topic_id} and status = 'writing'`;
+  }
+}
+
+// 초안 행을 만들고 응답 뒤에 생성을 돌린다
+export async function startDraft(topicId: number, channel: Channel, parentId: number | null, feedback: string | null) {
+  const [row] = await bsql<{ id: number }[]>`
+    insert into blog.drafts (topic_id, channel, version, parent_id, feedback)
+    values (${topicId}, ${channel},
+            (select coalesce(max(version), 0) + 1 from blog.drafts where topic_id = ${topicId} and channel = ${channel}),
+            ${parentId}, ${feedback})
+    returning id`;
+  after(() => runDraft(row.id));
+  return row.id;
+}
