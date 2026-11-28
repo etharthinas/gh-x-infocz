@@ -32,11 +32,12 @@ export function checkDraft(md: string, channel: Channel): Check[] {
   }
   out.push({ key: "headings", label: "소제목 수", ok: h2 >= r.h2[0] && h2 <= r.h2[1], detail: `${h2}개 (기준 ${r.h2[0]}~${r.h2[1]})` });
   if (channel !== "linkedin") {
-    out.push({ key: "table", label: "표", ok: /^\s*\|?\s*:?-{3,}/m.test(body), detail: "" });
+    out.push({ key: "table", label: "표", ok: /^[ \t]*\|?[ \t]*:?-+:?[ \t]*(\|[ \t]*:?-+:?[ \t]*)+\|?[ \t]*$/m.test(body), detail: "" });
   }
   out.push({ key: "numbers", label: "수치 포함", ok: /\d/.test(lines.filter((l) => !/^#/.test(l)).join("\n")), detail: "" });
   out.push({ key: "length", label: "분량", ok: size >= r.min && size <= r.max, detail: `${size.toLocaleString()}${r.unit === "words" ? "단어" : "자"} (기준 ${r.min.toLocaleString()}~${r.max.toLocaleString()})` });
-  const hit = BANNED.filter((w) => md.includes(w));
+  const lower = md.toLowerCase();
+  const hit = BANNED.filter((w) => lower.includes(w.toLowerCase()));
   out.push({ key: "banned", label: "금지 표현", ok: hit.length === 0, detail: hit.join(", ") });
   return out;
 }

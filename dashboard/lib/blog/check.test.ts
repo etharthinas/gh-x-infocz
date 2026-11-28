@@ -46,3 +46,41 @@ test("blog_en length counts words", () => {
 test("verifyCount counts both markers", () => {
   assert.equal(verifyCount("a [확인 필요: 고객명] b [verify: number] c"), 2);
 });
+
+test("table: a plain --- horizontal rule is not a table", () => {
+  const md = good.replace(/\| 구분[\s\S]*?\| A \| B \|\n/, "\n---\n");
+  assert.equal(byKey(md, "blog_ko").table, false);
+});
+
+test("length: too short and too long both fail", () => {
+  const short = `# 짧은 글\n\n${para}\n\n## a\n\n## b\n\n## c\n\n| a |\n|---|\n| 1 |`;
+  const long = good.replace("본문 문장입니다. ".repeat(70), "본문 문장입니다. ".repeat(400));
+  assert.equal(byKey(short, "blog_ko").length, false);
+  assert.equal(byKey(long, "blog_ko").length, false);
+});
+
+test("headings: only 3 H2 fails blog_ko", () => {
+  const md = `# 온톨로지란?\n\n${para}\n\n## a\n\n## b\n\n## c\n\n| a |\n|---|\n| 1 |`;
+  assert.equal(byKey(md, "blog_ko").headings, false);
+});
+
+test("references section is excluded from length and H2 count", () => {
+  const withRefs = good + "\n- https://x.example\n".repeat(200);
+  const base = Object.fromEntries(checkDraft(good, "blog_ko").map((c) => [c.key, c.detail]));
+  const more = Object.fromEntries(checkDraft(withRefs, "blog_ko").map((c) => [c.key, c.detail]));
+  assert.equal(more.length, base.length);
+  assert.equal(more.headings, base.headings);
+});
+
+test("naver: a passing naver-shaped draft passes all checks", () => {
+  const md = `# 온톨로지란?\n\n${para}\n\n` +
+    Array.from({ length: 5 }, (_, i) => `## 소제목 ${i + 1}\n\n${"본문 문장입니다. ".repeat(60)}`).join("\n\n") +
+    `\n\n| 구분 | 설명 |\n|---|---|\n| A | B |`;
+  const failing = checkDraft(md, "naver").filter((c) => !c.ok);
+  assert.deepEqual(failing, []);
+});
+
+test("banned words match case-insensitively", () => {
+  const md = "# What is UEBA?\n\nRevolutionary tools detect anomalies.\n\n## H\n\n| a | b |\n|---|---|\n| 1 | 2 |";
+  assert.equal(byKey(md, "blog_en").banned, false);
+});
