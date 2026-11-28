@@ -1,5 +1,18 @@
 import type { Channel } from "./types";
 
+
+// 글 맨 앞의 YAML frontmatter를 떼어낸다. meta는 --- 사이 원문(없으면 null).
+export function splitFrontmatter(md: string): { meta: string | null; body: string } {
+  const m = md.match(/^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n\s*)?/);
+  return m ? { meta: m[1], body: md.slice(m[0].length) } : { meta: null, body: md };
+}
+
+// ponytail: description 한 줄만 정규식으로 읽는다. 여러 줄 YAML 값은 지원하지 않음.
+export function metaDescription(meta: string | null): string | null {
+  const m = meta?.match(/^description:\s*(?:"(.*)"|'(.*)'|(.*))\s*$/m);
+  return (m && (m[1] ?? m[2] ?? m[3])?.trim()) || null;
+}
+
 export type Check = { key: string; label: string; ok: boolean; detail: string };
 
 // 가이드 6절 분량·소제목 기준. en은 단어 수, 나머지는 글자 수(참고 자료 섹션 제외).
@@ -15,7 +28,8 @@ export function verifyCount(md: string) {
   return (md.match(/\[(확인 필요|verify)[^\]]*\]/g) ?? []).length;
 }
 
-export function checkDraft(md: string, channel: Channel): Check[] {
+export function checkDraft(raw: string, channel: Channel): Check[] {
+  const md = splitFrontmatter(raw).body;
   const r = RULES[channel];
   const body = md.split(/\n##\s*(참고 자료|References|Sources)\s*\n/)[0];
   const lines = body.split("\n");

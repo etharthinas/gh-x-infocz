@@ -84,3 +84,10 @@ test("banned words match case-insensitively", () => {
   const md = "# What is UEBA?\n\nRevolutionary tools detect anomalies.\n\n## H\n\n| a | b |\n|---|---|\n| 1 | 2 |";
   assert.equal(byKey(md, "blog_en").banned, false);
 });
+
+test("leading YAML frontmatter is ignored by checks", () => {
+  const md = `---\ntitle: "x"\ndescription: "메타 설명"\n---\n\n${good}`;
+  const r = byKey(md, "blog_ko");
+  assert.equal(r.title, true);
+  assert.equal(r.answer_first, true);
+});

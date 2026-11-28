@@ -1,4 +1,5 @@
 import { Marked } from "marked";
+import { metaDescription, splitFrontmatter } from "./check";
 
 // LLM 출력은 웹 검색 결과를 거치므로 원시 HTML을 그대로 렌더하지 않는다
 const marked = new Marked({
@@ -10,11 +11,16 @@ const marked = new Marked({
   },
   renderer: {
     html({ text }) {
-      return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      return esc(text);
     },
   },
 });
 
-export function renderMd(md: string): string {
-  return marked.parse(md, { async: false }) as string;
+const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+export function renderMd(raw: string): string {
+  const { meta, body } = splitFrontmatter(raw);
+  const desc = metaDescription(meta);
+  const note = desc ? `<p class="blog-meta">메타 설명: ${esc(desc)}</p>` : "";
+  return note + (marked.parse(body, { async: false }) as string);
 }
