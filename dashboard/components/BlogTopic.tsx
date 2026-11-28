@@ -122,7 +122,7 @@ export function BlogTopic({ id }: { id: string }) {
               </div>
               {isOriginal && draft.status === "approved" && (
                 <div className="flex flex-wrap gap-2">
-                  {(["naver", "linkedin"] as const).map((c) => (
+                  {(draft.channel === "blog_en" ? (["linkedin"] as const) : (["naver", "linkedin"] as const)).map((c) => (
                     <button key={c} disabled={busy || derived(c)} onClick={() => post({ action: "derive", channel: c })}
                       className="rounded-lg px-3 py-1.5 ring-1 ring-line disabled:opacity-40">{CHANNEL_LABEL[c]} 변형 만들기</button>
                   ))}
@@ -145,7 +145,7 @@ export function BlogTopic({ id }: { id: string }) {
                 <button disabled={busy || !feedback.trim()} className="mt-2 rounded-lg px-3 py-1.5 ring-1 ring-line disabled:opacity-40">새 버전 만들기</button>
               </form>
               {draft.sources.length > 0 && (
-                <div><h2 className="font-semibold text-ink">웹 검색 출처</h2>
+                <div><h2 className="font-semibold text-ink">출처</h2>
                   <ul className="mt-2 space-y-1">{draft.sources.map((x) => <li key={x.url} className="break-all">{/^https?:\/\//i.test(x.url) ? <a href={x.url} target="_blank" rel="noreferrer" className="text-accent underline">{x.title}</a> : x.title}</li>)}</ul></div>
               )}
             </aside>

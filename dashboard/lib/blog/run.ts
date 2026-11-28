@@ -18,10 +18,13 @@ export async function runDraft(id: number) {
     const parent = d.parent_id
       ? (await bsql<{ channel: Channel; body_md: string }[]>`select channel, body_md from blog.drafts where id = ${d.parent_id}`)[0]
       : null;
+    const derived = d.channel === "naver" || d.channel === "linkedin";
     const { model, user, webSearch } = !parent
       ? { model: OPUS, user: writePrompt(t.spec, d.channel), webSearch: true }
       : parent.channel === d.channel
-        ? { model: OPUS, user: revisePrompt(t.spec, d.channel, parent.body_md, d.feedback ?? ""), webSearch: true }
+        ? derived
+          ? { model: SONNET, user: revisePrompt(t.spec, d.channel, parent.body_md, d.feedback ?? ""), webSearch: false }
+          : { model: OPUS, user: revisePrompt(t.spec, d.channel, parent.body_md, d.feedback ?? ""), webSearch: true }
         : { model: SONNET, user: derivePrompt(t.spec, d.channel, parent.body_md), webSearch: false };
     const out = await generate({ model, system: systemPrompt(), user, webSearch });
     const checks = checkDraft(out.text, d.channel);
@@ -29,7 +32,8 @@ export async function runDraft(id: number) {
                status = 'ready', error = null, updated_at = now() where id = ${id}`;
     await bsql`update blog.topics set status = 'drafted', error = null, updated_at = now() where id = ${d.topic_id} and status in ('writing', 'failed')`;
   } catch (e) {
-    const msg = e instanceof Error ? e.message : String(e);
+    const raw = e instanceof Error ? e.message : String(e);
+    const msg = (e as Error)?.name === "AbortError" || /aborted/i.test(raw) ? "생성 시간 초과 (700초). 다시 시도하세요." : raw;
     console.error("runDraft", id, msg);
     try {
       await bsql`update blog.drafts set status = 'failed', error = ${msg}, updated_at = now() where id = ${id}`;

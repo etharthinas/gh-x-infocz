@@ -31,7 +31,7 @@
 
 ```bash
 npm install
-npm run dev        # .env.local에 DATABASE_URL
+npm run dev        # .env.local에 DATABASE_URL, BLOG_DATABASE_URL, ANTHROPIC_API_KEY
 ```
 
 ## 배포

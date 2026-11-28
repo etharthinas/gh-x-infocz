@@ -43,9 +43,10 @@ export function writePrompt(s: TopicSpec, channel: Channel) {
 }
 
 export function revisePrompt(s: TopicSpec, channel: Channel, prev: string, feedback: string) {
+  const derived = channel === "naver" || channel === "linkedin";
   return [
     `아래 ${CHANNEL_LABEL[channel]} 초안을 수정 요청에 맞게 고친다. 요청과 관계없는 부분은 유지한다.`,
-    "새 사실이 필요하면 웹 검색으로 확인한다. 가이드 규칙은 계속 지킨다.",
+    derived ? "원본에 없는 사실은 추가하지 않는다. 가이드 규칙은 계속 지킨다." : "새 사실이 필요하면 웹 검색으로 확인한다. 가이드 규칙은 계속 지킨다.",
     OUTPUT_RULE,
     spec(s),
     "<draft>\n" + prev + "\n</draft>",
@@ -57,7 +58,7 @@ export function derivePrompt(s: TopicSpec, channel: Channel, source: string) {
   return [
     `아래 승인된 원본을 ${CHANNEL_LABEL[channel]}용으로 다시 쓴다. 가이드 6절의 해당 채널 규칙을 따른다.`,
     "원본에 없는 사실은 추가하지 않는다. 원본 링크 자리에는 [원본 링크]라고 쓴다.",
-    channel === "linkedin" && s.market === "us_security" ? "영문으로 쓴다." : "",
+    s.market === "us_security" ? "영문으로 쓴다." : "한국어로 쓴다.",
     OUTPUT_RULE,
     spec(s),
     "<source>\n" + source + "\n</source>",

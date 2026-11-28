@@ -78,6 +78,7 @@ export function Blog() {
             <li key={t.id} className="rounded-2xl border border-line bg-surface p-5">
               <div className="flex flex-wrap items-center gap-2 text-[12px] text-ink-2">
                 <span className="rounded-full bg-accent-soft px-2 py-0.5 font-medium text-accent">{STATUS[t.status] ?? t.status}</span>
+                {t.latest_status === "failed" && <span className={`rounded-full px-2 py-0.5 font-medium ring-1 ring-red-600/40 dark:ring-red-400/40 ${ERR}`}>최근 초안 실패</span>}
                 <span>{MARKET[t.spec.market]}</span>·<span>{STAGE[t.spec.stage]}</span>·<span>{TYPE[t.spec.type]}</span>
               </div>
               <Link href={`/blog/${t.id}`} className="mt-2 block text-[17px] font-semibold tracking-tight hover:underline">{t.spec.title}</Link>

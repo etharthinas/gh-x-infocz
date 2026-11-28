@@ -29,6 +29,7 @@ async function start(...a: Parameters<typeof startDraft>) {
 export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
   const id = Number((await ctx.params).id);
   if (!Number.isSafeInteger(id) || id <= 0) return bad("bad id");
+  if (!req.headers.get("content-type")?.includes("application/json")) return bad("content-type must be application/json");
   const body = (await req.json().catch(() => null)) as Body | null;
   if (!body || typeof body !== "object") return bad("bad body");
   const [d] = await bsql<{ topic_id: number; channel: Channel; status: string }[]>`
@@ -38,7 +39,8 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   switch (body.action) {
     case "approve":
       if (d.status !== "ready") return bad("draft not ready", 409);
-      await bsql`update blog.drafts set status = 'approved', updated_at = now() where id = ${id}`;
+      const [ok] = await bsql`update blog.drafts set status = 'approved', updated_at = now() where id = ${id} and status = 'ready' returning id`;
+      if (!ok) return bad("draft not ready", 409);
       return NextResponse.json({ ok: true });
     case "revise": {
       if (typeof body.feedback !== "string") return bad("feedback required");

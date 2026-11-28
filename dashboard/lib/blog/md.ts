@@ -10,6 +10,10 @@ const marked = new Marked({
     if (!/^(https?:\/\/|mailto:|\/|#|\.{1,2}\/)/i.test(t.href.trim())) t.href = "#";
   },
   renderer: {
+    // 원격 이미지는 열람자 브라우저가 Referer와 함께 불러오므로 링크로만 표시한다
+    image({ href, text }) {
+      return `<a href="${esc(href).replace(/"/g, "&quot;")}">[이미지: ${esc(text)}]</a>`;
+    },
     html({ text }) {
       return esc(text);
     },

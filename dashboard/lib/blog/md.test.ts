@@ -8,3 +8,10 @@ test("frontmatter description is escaped in the blog-meta note", () => {
   assert.ok(!html.includes("<script>"));
   assert.ok(!html.includes("title:"));
 });
+
+test("images render as links, never <img>", () => {
+  const html = renderMd("![로고](https://x.test/a.png) ![bad](javascript:alert(1))");
+  assert.ok(!html.includes("<img"));
+  assert.match(html, /<a href="https:\/\/x\.test\/a\.png">\[이미지: 로고\]<\/a>/);
+  assert.ok(!html.includes("javascript:"));
+});
