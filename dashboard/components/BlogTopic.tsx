@@ -24,13 +24,16 @@ export function BlogTopic({ id }: { id: string }) {
   const [copied, setCopied] = useState(false);
   const [now, setNow] = useState(0);
 
-  const load = useCallback(async () => {
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async (): Promise<Data | null> => {
     try {
       const r = await fetch(`/api/blog/topics/${id}`);
       const j = await r.json().catch(() => null);
-      if (!r.ok) { setErr(j?.error ?? "불러오지 못했습니다"); return; }
-      setNow(Date.now()); setData(j);
-    } catch { setErr("네트워크 오류"); }
+      if (!r.ok) { setErr(j?.error ?? "불러오지 못했습니다"); return null; }
+      setErr(null); setNow(Date.now()); setData(j);
+      return j as Data;
+    } catch { setErr("네트워크 오류"); return null; }
   }, [id]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
@@ -45,16 +48,24 @@ export function BlogTopic({ id }: { id: string }) {
   const draft = versions.find((d) => d.id === draftId) ?? versions[versions.length - 1] ?? null;
 
   async function post(action: object, target = draft?.id) {
-    setErr(null);
-    const r = await fetch(`/api/blog/drafts/${target}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(action) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) setErr(j.error ?? "요청 실패");
-    else if (j.draft_id) setDraftId(String(j.draft_id));
-    await load();
-    return r.ok;
+    setErr(null); setBusy(true);
+    try {
+      const r = await fetch(`/api/blog/drafts/${target}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(action) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) { setErr(j.error ?? "요청 실패"); await load(); return false; }
+      const fresh = await load();
+      if (j.draft_id) {
+        const nid = String(j.draft_id);
+        const d = fresh?.drafts.find((x) => x.id === nid);
+        if (d) setChannel(d.channel);
+        setDraftId(nid);
+      }
+      return true;
+    } catch { setErr("요청 실패"); return false; }
+    finally { setBusy(false); }
   }
 
-  if (!data) return err ? <p role="alert" className="text-red-600 dark:text-red-400">{err}</p> : <p className="text-ink-2">불러오는 중…</p>;
+  if (!data) return err ? <div><p role="alert" className="text-red-600 dark:text-red-400">{err}</p><button onClick={load} className="mt-3 rounded-lg px-3 py-1.5 text-[13px] ring-1 ring-line">다시 불러오기</button></div> : <p className="text-ink-2">불러오는 중…</p>;
   const s = data.topic.spec;
   const isOriginal = draft && (draft.channel === "blog_ko" || draft.channel === "blog_en");
   const stuck = draft?.status === "writing" && now - new Date(draft.updated_at).getTime() > 15 * 60_000;
@@ -93,10 +104,10 @@ export function BlogTopic({ id }: { id: string }) {
             </div>
             {draft?.feedback && <p className="mt-3 rounded-lg bg-surface px-3 py-2 text-[13px] text-ink-2">이 버전의 수정 요청: {draft.feedback}</p>}
             <div className="mt-4 rounded-2xl border border-line bg-surface p-5 md:p-8">
-              {draft?.status === "writing" && <p className="text-ink-2">작성 중입니다. 웹 검색을 포함해 2~5분 걸립니다.</p>}
+              {draft?.status === "writing" && !stuck && <p className="text-ink-2">작성 중입니다. 웹 검색을 포함해 2~5분 걸립니다.</p>}
               {(draft?.status === "failed" || stuck) && (
                 <div><p className="text-red-600 dark:text-red-400">{stuck ? "15분 넘게 응답이 없습니다. 다시 시도할 수 있습니다." : `실패: ${draft?.error}`}</p>
-                  <button onClick={() => post({ action: "retry" })} className="mt-3 rounded-lg px-3 py-1.5 text-[13px] ring-1 ring-line">다시 시도</button></div>
+                  <button disabled={busy} onClick={() => post({ action: "retry" })} className="mt-3 rounded-lg px-3 py-1.5 text-[13px] ring-1 ring-line disabled:opacity-40">다시 시도</button></div>
               )}
               {draft?.body_md && draft.status !== "writing" && <article className="prose-blog" dangerouslySetInnerHTML={{ __html: renderMd(draft.body_md) }} />}
             </div>
@@ -105,14 +116,14 @@ export function BlogTopic({ id }: { id: string }) {
           {draft && (draft.status === "ready" || draft.status === "approved") && (
             <aside className="space-y-5 text-[13px]">
               <div className="flex flex-wrap gap-2">
-                <button onClick={async () => { await navigator.clipboard.writeText(draft.body_md ?? ""); setCopied(true); setTimeout(() => setCopied(false), 1500); }}
+                <button onClick={async () => { try { await navigator.clipboard.writeText(draft.body_md ?? ""); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { setErr("복사 실패"); } }}
                   className="rounded-lg px-3 py-1.5 ring-1 ring-line">{copied ? "복사됨" : "마크다운 복사"}</button>
-                {draft.status === "ready" && <button onClick={() => post({ action: "approve" })} className="rounded-lg bg-accent px-3 py-1.5 font-medium text-white">이 버전 승인</button>}
+                {draft.status === "ready" && <button disabled={busy} onClick={() => post({ action: "approve" })} className="rounded-lg bg-accent px-3 py-1.5 font-medium text-white disabled:opacity-50">이 버전 승인</button>}
               </div>
               {isOriginal && draft.status === "approved" && (
                 <div className="flex flex-wrap gap-2">
                   {(["naver", "linkedin"] as const).map((c) => (
-                    <button key={c} disabled={derived(c)} onClick={() => post({ action: "derive", channel: c })}
+                    <button key={c} disabled={busy || derived(c)} onClick={() => post({ action: "derive", channel: c })}
                       className="rounded-lg px-3 py-1.5 ring-1 ring-line disabled:opacity-40">{CHANNEL_LABEL[c]} 변형 만들기</button>
                   ))}
                 </div>
@@ -131,11 +142,11 @@ export function BlogTopic({ id }: { id: string }) {
                 <textarea id="fb" value={feedback} onChange={(e) => setFeedback(e.target.value)} rows={5} maxLength={2000}
                   placeholder="예: 도입 문단을 줄이고, 비교 표에 도입 기간 행을 추가해줘"
                   className="mt-2 w-full rounded-lg border border-line bg-surface p-2" />
-                <button disabled={!feedback.trim()} className="mt-2 rounded-lg px-3 py-1.5 ring-1 ring-line disabled:opacity-40">새 버전 만들기</button>
+                <button disabled={busy || !feedback.trim()} className="mt-2 rounded-lg px-3 py-1.5 ring-1 ring-line disabled:opacity-40">새 버전 만들기</button>
               </form>
               {draft.sources.length > 0 && (
                 <div><h2 className="font-semibold text-ink">웹 검색 출처</h2>
-                  <ul className="mt-2 space-y-1">{draft.sources.map((x) => <li key={x.url}><a href={x.url} target="_blank" rel="noreferrer" className="break-all text-accent underline">{x.title}</a></li>)}</ul></div>
+                  <ul className="mt-2 space-y-1">{draft.sources.map((x) => <li key={x.url} className="break-all">{/^https?:\/\//i.test(x.url) ? <a href={x.url} target="_blank" rel="noreferrer" className="text-accent underline">{x.title}</a> : x.title}</li>)}</ul></div>
               )}
             </aside>
           )}

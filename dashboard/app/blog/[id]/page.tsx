@@ -1,9 +1,6 @@
 import { Suspense } from "react";
 import { BlogTopic } from "@/components/BlogTopic";
 
-// Nav(layout)의 usePathname이 동적 세그먼트에서 prerender를 막는다. 비공개 대시보드라 블로킹 렌더 허용.
-export const instant = false;
-
 async function Topic({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   return <BlogTopic id={id} />;

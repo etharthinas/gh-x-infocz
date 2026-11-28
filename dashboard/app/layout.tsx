@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 import Link from "next/link";
+import { Suspense } from "react";
 import { Nav } from "@/components/Nav";
 import "./globals.css";
 
@@ -26,7 +27,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <Link href="/" className="px-3 text-[15px] font-semibold tracking-tight">
               인포시즈 <span className="text-accent">GEO</span>
             </Link>
-            <Nav />
+            <Suspense fallback={null}><Nav /></Suspense>
           </aside>
           <div className="min-w-0 flex-1">{children}</div>
         </div>
