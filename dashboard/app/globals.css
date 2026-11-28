@@ -79,3 +79,17 @@ select {
   .skeleton { animation: shimmer 1.4s linear infinite; }
 }
 @keyframes shimmer { to { background-position: -200% 0; } }
+
+.prose-blog { font-size: 15px; line-height: 1.75; color: var(--color-ink-2); }
+.prose-blog h1 { font-size: 28px; font-weight: 600; color: var(--color-ink); margin: 0 0 16px; letter-spacing: -0.01em; }
+.prose-blog h2 { font-size: 20px; font-weight: 600; color: var(--color-ink); margin: 40px 0 12px; }
+.prose-blog h3 { font-size: 16px; font-weight: 600; color: var(--color-ink); margin: 24px 0 8px; }
+.prose-blog p, .prose-blog ul, .prose-blog ol { margin: 0 0 14px; }
+.prose-blog ul { list-style: disc; padding-left: 20px; }
+.prose-blog ol { list-style: decimal; padding-left: 20px; }
+.prose-blog strong { color: var(--color-ink); font-weight: 600; }
+.prose-blog code { font-size: 13px; background: var(--color-surface); padding: 1px 5px; border-radius: 4px; }
+.prose-blog table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14px; display: block; overflow-x: auto; }
+.prose-blog th, .prose-blog td { border: 1px solid var(--color-line); padding: 6px 10px; text-align: left; vertical-align: top; }
+.prose-blog th { color: var(--color-ink); font-weight: 600; }
+.prose-blog a { color: var(--color-accent); text-decoration: underline; text-underline-offset: 2px; }

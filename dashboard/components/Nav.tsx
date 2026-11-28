@@ -1,13 +1,14 @@
 "use client";
-import { ChartLineUp, Compass, Lightbulb, ListMagnifyingGlass } from "@phosphor-icons/react";
+import { ChartLineUp, Compass, Lightbulb, ListMagnifyingGlass, PencilLine } from "@phosphor-icons/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const LINKS = [
   { href: "/", label: "개요", icon: ChartLineUp },
-  { href: "/prompts", label: "프롬프트", icon: ListMagnifyingGlass },
+  { href: "/prompts", label: "프롬프트", icon: ListMagnifyingGlass, PencilLine },
   { href: "/explore", label: "탐색", icon: Compass },
   { href: "/insights", label: "콘텐츠 제안", icon: Lightbulb },
+  { href: "/blog", label: "블로그", icon: PencilLine },
 ];
 
 export function Nav() {
