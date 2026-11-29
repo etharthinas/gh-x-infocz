@@ -4,37 +4,69 @@ import type postgres from "postgres";
 import { checkDraft } from "./check";
 import { generate, OPUS, SONNET } from "./claude";
 import { bsql } from "./db";
-import { derivePrompt, revisePrompt, systemPrompt, writePrompt } from "./prompts";
+import { chainStep } from "./internal";
+import { derivePrompt, researchPrompt, revisePrompt, systemPrompt, writePrompt } from "./prompts";
+import type { Source } from "./sources";
 import type { Channel, TopicSpec } from "./types";
 
-type DraftRow = { id: number; topic_id: number; channel: Channel; parent_id: number | null; feedback: string | null };
+type DraftRow = {
+  id: number; topic_id: number; channel: Channel; parent_id: number | null; feedback: string | null; notes: string | null; sources: Source[];
+};
+type ParentRow = { channel: Channel; body_md: string; notes: string | null; sources: Source[] };
 
-// 초안 한 건을 생성한다. 부모가 없으면 원본 작성, 부모가 같은 채널이면 수정, 다른 채널이면 파생.
-export async function runDraft(id: number) {
+const merge = (...lists: Source[][]) => [...new Map(lists.flat().map((x) => [x.url, x])).values()];
+
+// 초안 한 건의 다음 한 단계만 실행한다(Vercel Hobby 300초 한도).
+// 원본: notes 없으면 조사(웹 검색) → 저장 후 내부 호출로 다음 함수에서 집필. notes 있으면 집필(검색 없음).
+// 같은 채널 원본 수정: 부모 notes로 집필 한 번. 파생·파생 수정: SONNET 한 번.
+export async function runDraft(id: number, origin: string) {
+  const t0 = Date.now();
+  let phase = "load";
   try {
-    const [d] = await bsql<DraftRow[]>`select id, topic_id, channel, parent_id, feedback from blog.drafts where id = ${id}`;
+    const [d] = await bsql<DraftRow[]>`select id, topic_id, channel, parent_id, feedback, notes, sources from blog.drafts where id = ${id}`;
     if (!d) return console.error("runDraft: draft not found", id);
     const [t] = await bsql<{ spec: TopicSpec }[]>`select spec from blog.topics where id = ${d.topic_id}`;
     const parent = d.parent_id
-      ? (await bsql<{ channel: Channel; body_md: string }[]>`select channel, body_md from blog.drafts where id = ${d.parent_id}`)[0]
+      ? (await bsql<ParentRow[]>`select channel, body_md, notes, sources from blog.drafts where id = ${d.parent_id}`)[0]
       : null;
     const derived = d.channel === "naver" || d.channel === "linkedin";
-    const { model, user, webSearch } = !parent
-      ? { model: OPUS, user: writePrompt(t.spec, d.channel), webSearch: true }
-      : parent.channel === d.channel
-        ? derived
-          ? { model: SONNET, user: revisePrompt(t.spec, d.channel, parent.body_md, d.feedback ?? ""), webSearch: false }
-          : { model: OPUS, user: revisePrompt(t.spec, d.channel, parent.body_md, d.feedback ?? ""), webSearch: true }
-        : { model: SONNET, user: derivePrompt(t.spec, d.channel, parent.body_md), webSearch: false };
-    const out = await generate({ model, system: systemPrompt(), user, webSearch });
+    const system = systemPrompt();
+
+    if (!parent && d.notes == null) {
+      phase = "research";
+      const out = await generate({ model: OPUS, system, user: researchPrompt(t.spec, d.channel), webSearch: true, maxUses: 6, effort: "medium" });
+      await bsql`update blog.drafts set notes = ${out.text}, sources = ${bsql.json(out.sources)}, updated_at = now() where id = ${id}`;
+      console.log(`runDraft ${id} research ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+      phase = "chain";
+      await chainStep(id, origin);
+      return;
+    }
+
+    let model = SONNET, user: string, base: Source[] = [];
+    if (!parent) {
+      phase = "write";
+      model = OPUS; user = writePrompt(t.spec, d.channel, d.notes!); base = d.sources;
+    } else if (parent.channel === d.channel && !derived) {
+      phase = "revise";
+      await bsql`update blog.drafts set notes = ${parent.notes} where id = ${id}`;
+      model = OPUS; user = revisePrompt(t.spec, d.channel, parent.body_md, d.feedback ?? "", parent.notes); base = parent.sources;
+    } else if (parent.channel === d.channel) {
+      phase = "revise-derived";
+      user = revisePrompt(t.spec, d.channel, parent.body_md, d.feedback ?? "", null);
+    } else {
+      phase = "derive";
+      user = derivePrompt(t.spec, d.channel, parent.body_md);
+    }
+    const out = await generate({ model, system, user, webSearch: false });
     const checks = checkDraft(out.text, d.channel);
-    await bsql`update blog.drafts set body_md = ${out.text}, sources = ${bsql.json(out.sources)}, checks = ${bsql.json(checks)},
+    await bsql`update blog.drafts set body_md = ${out.text}, sources = ${bsql.json(merge(base, out.sources))}, checks = ${bsql.json(checks)},
                status = 'ready', error = null, updated_at = now() where id = ${id}`;
     await bsql`update blog.topics set status = 'drafted', error = null, updated_at = now() where id = ${d.topic_id} and status in ('writing', 'failed')`;
+    console.log(`runDraft ${id} ${phase} ${((Date.now() - t0) / 1000).toFixed(1)}s`);
   } catch (e) {
     const raw = e instanceof Error ? e.message : String(e);
-    const msg = (e as Error)?.name === "AbortError" || /aborted/i.test(raw) ? "생성 시간 초과 (700초). 다시 시도하세요." : raw;
-    console.error("runDraft", id, msg);
+    const msg = (e as Error)?.name === "AbortError" || /aborted/i.test(raw) ? "생성 시간 초과 (270초). 다시 시도하세요." : raw;
+    console.error(`runDraft ${id} ${phase} failed after ${((Date.now() - t0) / 1000).toFixed(1)}s:`, msg);
     try {
       await bsql`update blog.drafts set status = 'failed', error = ${msg}, updated_at = now() where id = ${id}`;
       await bsql`update blog.topics set status = 'failed', error = ${msg}, updated_at = now()
@@ -58,4 +90,4 @@ export async function startDraft(
   return row.id;
 }
 
-export const queueDraft = (id: number) => after(() => runDraft(id));
+export const queueDraft = (id: number, origin: string) => after(() => runDraft(id, origin));

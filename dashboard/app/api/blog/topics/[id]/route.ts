@@ -4,7 +4,7 @@ import { bsql } from "@/lib/blog/db";
 import { queueDraft, startDraft } from "@/lib/blog/run";
 import { channelFor, type TopicSpec } from "@/lib/blog/types";
 
-export const maxDuration = 800;
+export const maxDuration = 300;
 
 const parseId = async (ctx: { params: Promise<{ id: string }> }) => {
   const id = Number((await ctx.params).id);
@@ -40,6 +40,6 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
     return t ? startDraft(id, channelFor(t.spec.market), null, null, tx) : null;
   });
   if (draftId == null) return NextResponse.json({ error: "not in proposed state" }, { status: 409 });
-  queueDraft(draftId);
+  queueDraft(draftId, req.nextUrl.origin);
   return NextResponse.json({ ok: true, draft_id: draftId });
 }

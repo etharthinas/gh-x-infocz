@@ -28,6 +28,7 @@ create table if not exists blog.drafts (
     unique (topic_id, channel, version)
 );
 create index if not exists drafts_topic on blog.drafts (topic_id);
+alter table blog.drafts add column if not exists notes text;  -- 원본 조사 메모(null이면 아직 조사 전)
 
 -- PostgREST(anon/authenticated)로는 닿지 않게 한다
 revoke all on schema blog from public;

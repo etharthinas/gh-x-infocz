@@ -3,7 +3,7 @@ import { bsql } from "@/lib/blog/db";
 import { queueDraft, startDraft } from "@/lib/blog/run";
 import type { Channel } from "@/lib/blog/types";
 
-export const maxDuration = 800;
+export const maxDuration = 300;
 
 type Body =
   | { action: "revise"; feedback: string }
@@ -15,10 +15,10 @@ const bad = (m: string, status = 400) => NextResponse.json({ error: m }, { statu
 const isUnique = (e: unknown) => (e as { code?: string })?.code === "23505";
 
 // 같은 (topic, channel, version)을 동시에 만들면 unique 위반 → 이미 진행 중
-async function start(...a: Parameters<typeof startDraft>) {
+async function start(origin: string, ...a: Parameters<typeof startDraft>) {
   try {
     const draftId = await startDraft(...a);
-    queueDraft(draftId);
+    queueDraft(draftId, origin);
     return NextResponse.json({ ok: true, draft_id: draftId });
   } catch (e) {
     if (isUnique(e)) return bad("already in progress", 409);
@@ -47,22 +47,22 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       const fb = body.feedback.trim();
       if (!fb || fb.length > 2000) return bad("feedback must be 1-2000 chars");
       if (!["ready", "approved"].includes(d.status)) return bad("draft not ready", 409);
-      return start(d.topic_id, d.channel, id, fb);
+      return start(req.nextUrl.origin, d.topic_id, d.channel, id, fb);
     }
     case "derive":
       if (!["naver", "linkedin"].includes(body.channel)) return bad("bad channel");
       if (d.status !== "approved" || !["blog_ko", "blog_en"].includes(d.channel))
         return bad("derive needs an approved original", 409);
-      return start(d.topic_id, body.channel, id, null);
+      return start(req.nextUrl.origin, d.topic_id, body.channel, id, null);
     case "retry": {
-      // 원자적 선점: 더블클릭 방지. 15분 넘게 writing이면(함수가 중간에 죽음) 재시도 허용
+      // 원자적 선점: 더블클릭 방지. 6분 넘게 writing이면(300초 함수가 중간에 죽음) 재시도 허용
       const [r] = await bsql<{ id: number }[]>`
         update blog.drafts set status = 'writing', error = null, updated_at = now()
-        where id = ${id} and (status = 'failed' or (status = 'writing' and updated_at < now() - interval '15 minutes'))
+        where id = ${id} and (status = 'failed' or (status = 'writing' and updated_at < now() - interval '6 minutes'))
         returning id`;
       if (!r) return bad("only failed or stalled drafts", 409);
       await bsql`update blog.topics set status = 'writing', updated_at = now() where id = ${d.topic_id} and status = 'failed'`;
-      queueDraft(id);
+      queueDraft(id, req.nextUrl.origin);
       return NextResponse.json({ ok: true, draft_id: id });
     }
     default:

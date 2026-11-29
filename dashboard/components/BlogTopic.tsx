@@ -8,7 +8,7 @@ import { CHANNEL_LABEL, type Channel, type TopicSpec } from "@/lib/blog/types";
 
 type Draft = {
   id: string; channel: Channel; version: number; parent_id: string | null; body_md: string | null;
-  sources: { url: string; title: string }[]; feedback: string | null; checks: Check[];
+  sources: { url: string; title: string }[]; feedback: string | null; checks: Check[]; notes: string | null;
   status: "writing" | "ready" | "approved" | "failed"; error: string | null; created_at: string; updated_at: string;
 };
 type Data = { topic: { id: string; status: string; spec: TopicSpec; error: string | null }; drafts: Draft[] };
@@ -68,7 +68,7 @@ export function BlogTopic({ id }: { id: string }) {
   if (!data) return err ? <div><p role="alert" className="text-red-600 dark:text-red-400">{err}</p><button onClick={load} className="mt-3 rounded-lg px-3 py-1.5 text-[13px] ring-1 ring-line">다시 불러오기</button></div> : <p className="text-ink-2">불러오는 중…</p>;
   const s = data.topic.spec;
   const isOriginal = draft && (draft.channel === "blog_ko" || draft.channel === "blog_en");
-  const stuck = draft?.status === "writing" && now - new Date(draft.updated_at).getTime() > 15 * 60_000;
+  const stuck = draft?.status === "writing" && now - new Date(draft.updated_at).getTime() > 6 * 60_000;
   const derived = (c: Channel) => data.drafts.some((d) => d.channel === c);
 
   return (
@@ -104,13 +104,19 @@ export function BlogTopic({ id }: { id: string }) {
             </div>
             {draft?.feedback && <p className="mt-3 rounded-lg bg-surface px-3 py-2 text-[13px] text-ink-2">이 버전의 수정 요청: {draft.feedback}</p>}
             <div className="mt-4 rounded-2xl border border-line bg-surface p-5 md:p-8">
-              {draft?.status === "writing" && !stuck && <p className="text-ink-2">작성 중입니다. 웹 검색을 포함해 2~5분 걸립니다.</p>}
+              {draft?.status === "writing" && !stuck && <p className="text-ink-2">{!isOriginal ? "작성 중입니다. 1~3분 걸립니다." : draft.notes ? "집필 중 (2~4분)" : "조사 중 (웹 검색, 최대 4~5분)"}</p>}
               {(draft?.status === "failed" || stuck) && (
-                <div><p className="text-red-600 dark:text-red-400">{stuck ? "15분 넘게 응답이 없습니다. 다시 시도할 수 있습니다." : `실패: ${draft?.error}`}</p>
+                <div><p className="text-red-600 dark:text-red-400">{stuck ? "6분 넘게 응답이 없습니다. 다시 시도할 수 있습니다." : `실패: ${draft?.error}`}</p>
                   <button disabled={busy} onClick={() => post({ action: "retry" })} className="mt-3 rounded-lg px-3 py-1.5 text-[13px] ring-1 ring-line disabled:opacity-40">다시 시도</button></div>
               )}
               {draft?.body_md && draft.status !== "writing" && <article className="prose-blog" dangerouslySetInnerHTML={{ __html: renderMd(draft.body_md) }} />}
             </div>
+            {draft?.notes && (
+              <details className="mt-4 rounded-2xl border border-line bg-surface p-5 text-[13px]">
+                <summary className="cursor-pointer font-semibold text-ink">조사 메모</summary>
+                <div className="prose-blog mt-3" dangerouslySetInnerHTML={{ __html: renderMd(draft.notes) }} />
+              </details>
+            )}
           </section>
 
           {draft && (draft.status === "ready" || draft.status === "approved") && (

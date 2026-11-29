@@ -32,26 +32,45 @@ export function topicsPrompt(gaps: Gap[], existing: string[]) {
 const spec = (s: TopicSpec) => "<topic>\n" + JSON.stringify(s, null, 1) + "\n</topic>";
 const OUTPUT_RULE = "출력은 완성된 마크다운 문서 하나만 쓴다. 문서 앞뒤에 설명·인사·메모를 붙이지 않는다.";
 
-export function writePrompt(s: TopicSpec, channel: Channel) {
+const notesBlock = (notes: string) => "<research_notes>\n" + notes + "\n</research_notes>";
+
+// 1단계: 웹 검색으로 사실만 모은다. 본문은 2단계(writePrompt)에서 검색 없이 쓴다.
+export function researchPrompt(s: TopicSpec, channel: Channel) {
   return [
-    `아래 주제로 ${CHANNEL_LABEL[channel]}을 쓴다. 가이드 5절의 '${s.type}' 유형 구조와 6절의 채널 규칙을 따른다.`,
-    "작성 전에 웹 검색으로 외부 사실(정의, 규제, 시장 수치, 경쟁 제품)을 확인한다.",
-    "가이드 8절 점검 항목을 모두 만족시킨다.",
-    OUTPUT_RULE,
+    `아래 주제로 ${CHANNEL_LABEL[channel]}을 쓰기 위한 조사 메모를 만든다. 본문은 쓰지 않는다.`,
+    "웹 검색으로 외부 사실을 확인한다: 용어 정의, 통계·시장 수치, 규제 조문, 경쟁 제품 사실, 업계 사례.",
+    "인포시즈 관련 사실은 팩트 시트에 있는 것만 적고 출처를 '팩트 시트'로 표시한다.",
+    "형식: 주제별 마크다운 불릿. 사실 하나에 불릿 하나, 각 불릿 끝에 출처 URL을 붙인다. 확인하지 못한 것은 적지 않는다.",
+    "출력은 조사 메모만 쓴다. 앞뒤 설명·인사는 붙이지 않는다. 4,000자 이내.",
     spec(s),
   ].join("\n");
 }
 
-export function revisePrompt(s: TopicSpec, channel: Channel, prev: string, feedback: string) {
+export function writePrompt(s: TopicSpec, channel: Channel, notes: string) {
+  return [
+    `아래 주제로 ${CHANNEL_LABEL[channel]}을 쓴다. 가이드 5절의 '${s.type}' 유형 구조와 6절의 채널 규칙을 따른다.`,
+    "웹 검색은 하지 않는다. 외부 사실은 아래 조사 메모에 있는 것만, 인포시즈 사실은 팩트 시트에 있는 것만 쓴다.",
+    "참고 자료에는 조사 메모의 URL을 쓴다.",
+    "가이드 8절 점검 항목을 모두 만족시킨다.",
+    OUTPUT_RULE,
+    spec(s),
+    notesBlock(notes),
+  ].join("\n");
+}
+
+export function revisePrompt(s: TopicSpec, channel: Channel, prev: string, feedback: string, notes: string | null) {
   const derived = channel === "naver" || channel === "linkedin";
   return [
     `아래 ${CHANNEL_LABEL[channel]} 초안을 수정 요청에 맞게 고친다. 요청과 관계없는 부분은 유지한다.`,
-    derived ? "원본에 없는 사실은 추가하지 않는다. 가이드 규칙은 계속 지킨다." : "새 사실이 필요하면 웹 검색으로 확인한다. 가이드 규칙은 계속 지킨다.",
+    derived || !notes
+      ? "원본에 없는 사실은 추가하지 않는다. 가이드 규칙은 계속 지킨다."
+      : "웹 검색은 하지 않는다. 새 사실이 필요하면 아래 조사 메모에 있는 것만 쓴다. 가이드 규칙은 계속 지킨다.",
     OUTPUT_RULE,
     spec(s),
     "<draft>\n" + prev + "\n</draft>",
     "<feedback>\n" + feedback + "\n</feedback>",
-  ].join("\n");
+    !derived && notes ? notesBlock(notes) : "",
+  ].filter(Boolean).join("\n");
 }
 
 export function derivePrompt(s: TopicSpec, channel: Channel, source: string) {

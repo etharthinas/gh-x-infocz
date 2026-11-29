@@ -22,6 +22,7 @@
 | `DASHBOARD_PASSWORD` | Basic 인증 비밀번호 (아이디는 아무거나). 프로덕션에서 없으면 500 |
 | `BLOG_DATABASE_URL` | `postgres://blog_rw.<ref>:<pw>@aws-0-ap-southeast-2.pooler.supabase.com:6543/postgres` (블로그 쓰기 계정, `blog` 스키마만) |
 | `ANTHROPIC_API_KEY` | 블로그 주제·초안 생성용 |
+| `BLOG_INTERNAL_SECRET` | 초안 생성 단계(조사 → 집필)를 잇는 서버 자기 호출용 비밀값. `python -c 'import secrets; print(secrets.token_urlsafe(32))'` |
 
 `dash_ro`는 `dash` 스키마 읽기 권한만 있다. 비밀번호는 루트 `.env`의 `dash_ro_password`.
 
@@ -42,6 +43,7 @@ vercel env add DATABASE_URL production
 vercel env add DASHBOARD_PASSWORD production
 vercel env add BLOG_DATABASE_URL production
 vercel env add ANTHROPIC_API_KEY production
+vercel env add BLOG_INTERNAL_SECRET production
 vercel deploy --prod
 ```
 
