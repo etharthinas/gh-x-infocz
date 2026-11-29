@@ -1451,3 +1451,55 @@ python3 -c "from dotenv import dotenv_values; print(dotenv_values('../.env')['AN
 - `blog_rw` 역할
 - `BLOG_DATABASE_URL`, `ANTHROPIC_API_KEY` 환경변수
 - 가이드·팩트 시트 위치
+
+---
+
+### Task 9: Vercel Hobby(300초)에 맞춘 단계별 생성
+
+배경: 프로젝트가 Hobby 플랜이라 함수 최대 실행 시간이 300초다. 원본 한 편 생성이 로컬에서 약 10분 걸렸다. 사용자 결정에 따라 원본 작성을 **조사 → 집필** 두 단계로 나누고, 단계마다 별도 함수 호출로 실행한다. 단계 사이는 서버가 내부 엔드포인트를 호출해 잇는다(브라우저를 닫아도 진행).
+
+**Files:**
+- Modify: `db/blog.sql` (컬럼 추가, 멱등)
+- Modify: `dashboard/lib/blog/claude.ts` (예산·검색 횟수·effort 인자, proposeTopics 타임아웃)
+- Modify: `dashboard/lib/blog/prompts.ts` (researchPrompt 추가, writePrompt·revisePrompt에 notes)
+- Modify: `dashboard/lib/blog/run.ts` (한 번에 한 단계, chain)
+- Create: `dashboard/lib/blog/internal.ts` (내부 호출 비밀값 검사·호출, server-only 아님 → proxy에서 사용)
+- Create: `dashboard/app/api/blog/internal/step/route.ts`
+- Modify: `dashboard/proxy.ts` (내부 경로 예외)
+- Modify: 모든 blog API route의 `maxDuration` → 300, retry stale 기준 15분 → 6분
+- Modify: `dashboard/components/BlogTopic.tsx` (단계 표시, 조사 메모 보기, stale 기준 6분)
+- Modify: `dashboard/README.md` (`BLOG_INTERNAL_SECRET`)
+- Test: `dashboard/lib/blog/internal.test.ts`
+
+**Interfaces:**
+- DB: `blog.drafts.notes text` (조사 메모, null이면 아직 조사 전). `alter table blog.drafts add column if not exists notes text;`
+- `generate(opts: { model; system; user; webSearch: boolean; maxUses?: number; effort?: "low"|"medium"|"high"; budgetMs?: number })` — 기본 `maxUses 6`, `effort "high"`, `budgetMs 270_000`.
+- `researchPrompt(spec, channel): string` — 웹 검색으로 사실을 조사해 **조사 메모만** 출력. 형식: 항목별 불릿, 각 사실 끝에 출처 URL. 정의·통계·규제 조문·경쟁 제품 사실·업계 사례. 인포시즈 관련 사실은 팩트 시트 것만 적고 출처를 팩트 시트로 표시. 본문은 쓰지 않는다. 4,000자 이내.
+- `writePrompt(spec, channel, notes)` — 웹 검색 없이 조사 메모·팩트 시트에 있는 사실만 쓴다. 참고 자료는 메모의 URL을 쓴다.
+- `revisePrompt(spec, channel, prev, feedback, notes | null)` — 원본 채널 수정은 웹 검색 없이 notes 기반.
+- `runDraft(id, origin)` — 한 번 호출에 한 단계만:
+  - 부모 없음 + `notes` null → 조사(OPUS, webSearch, maxUses 6, effort "medium") → `notes`, `sources` 저장(상태는 'writing' 유지, updated_at 갱신) → `chainStep(id, origin)`.
+  - 부모 없음 + `notes` 있음 → 집필(OPUS, webSearch false) → body/checks/sources(메모 출처 ∪ 본문 URL), status 'ready'.
+  - 같은 채널 원본(blog_ko/blog_en) 수정 → 부모 `notes`를 이 초안 `notes`에 복사, 집필 한 번(OPUS, 검색 없음).
+  - 파생·파생 수정 → 지금처럼 SONNET 한 번.
+  - 실패 처리·문구는 지금과 같게. 시간 초과 문구의 "700초"는 "270초"로.
+- `queueDraft(id, origin)` — `after(() => runDraft(id, origin))`. 모든 호출부는 `req.nextUrl.origin`을 넘긴다.
+- `lib/blog/internal.ts`:
+  - `isInternalPath(pathname)`: `/api/blog/internal/`로 시작하면 true.
+  - `internalAuthorized(headerValue, secret)`: secret이 비어 있으면 false, 길이 비교 후 상수 시간 비교.
+  - `chainStep(id, origin)`: `fetch(origin + "/api/blog/internal/step", { method: "POST", headers: { "x-blog-internal": secret, "content-type": "application/json" }, body: JSON.stringify({ id }) })`. 2xx가 아니면 throw → runDraft catch가 실패로 기록(재시도 시 notes가 있어 집필부터 이어감).
+- `POST /api/blog/internal/step` (maxDuration 300): body `{ id }` 검증 → 해당 초안이 `status='writing'`이고 `notes`가 있을 때만 `queueDraft(id, origin)` 후 202, 아니면 409.
+- `proxy.ts`: `isInternalPath`이면 Basic 인증·CSRF 대신 `internalAuthorized(req.headers.get("x-blog-internal"), process.env.BLOG_INTERNAL_SECRET)`만 검사(실패 401). 그 외 경로는 지금 그대로.
+- `proposeTopics`: `AbortSignal.timeout(270_000)`.
+- retry: stale 'writing' 기준 6분(300초 함수가 죽고도 남는 시간). UI도 같은 기준.
+- UI: status 'writing'이고 원본 채널일 때 `notes`가 없으면 "조사 중 (웹 검색, 최대 4~5분)", 있으면 "집필 중 (2~4분)". 초안 아래 `<details>`로 "조사 메모"를 `renderMd`로 보여준다.
+
+**Steps:**
+- [ ] `db/blog.sql`에 `notes` 컬럼 추가 → `uv run -q --with "psycopg[binary]" --with python-dotenv python scripts/setup_db.py` 적용(루트에서, 약 2분).
+- [ ] `BLOG_INTERNAL_SECRET`(32바이트 랜덤)을 루트 `.env`와 `dashboard/.env.local`에 추가(출력하지 않음).
+- [ ] `internal.test.ts` 먼저(RED): isInternalPath, internalAuthorized(빈 secret 거부, 다른 값 거부, 같은 값 허용) → 구현(GREEN).
+- [ ] claude.ts, prompts.ts, run.ts, routes, proxy.ts, BlogTopic.tsx, README 수정.
+- [ ] `npx tsc --noEmit`, `npm run build`, `node --test lib/blog/*.test.ts`.
+- [ ] 로컬 전체 흐름(유료, 약 $2): `npx next dev -p 3917`, 기존 'proposed' 주제 하나 승인(없으면 주제 생성 1회) → 조사 단계 완료 시 notes 저장 확인 → 내부 호출로 집필 단계 자동 시작 확인 → ready. **각 단계 소요 시간을 서버 로그로 재서 둘 다 270초 미만인지** 기록. 그다음 수정 요청 1회(검색 없음, 단계 1개) 소요 시간 기록. 외부(크로스사이트·비밀값 없음) POST `/api/blog/internal/step` → 401 확인. 시작한 dev 서버만 PID로 종료.
+- [ ] 단계 하나라도 270초에 가까우면(240초 초과) 조사 maxUses·effort를 낮추는 쪽으로 조정하고 사용자 보고 사항에 적는다.
+- [ ] 커밋(바뀐 파일만).
