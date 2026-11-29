@@ -12,10 +12,17 @@ export function internalAuthorized(value: string | null | undefined, secret: str
 
 // 다음 단계를 새 함수 호출로 띄운다. 2xx가 아니면 throw → runDraft가 실패로 기록(재시도 시 notes가 있어 집필부터).
 export async function chainStep(id: number, origin: string) {
-  const res = await fetch(origin + "/api/blog/internal/step", {
+  // 프로덕션은 고정 도메인으로 부른다(배포별 URL은 Deployment Protection에 막힐 수 있음). VERCEL_URL은 쓰지 않는다.
+  const prod = process.env.VERCEL_ENV === "production" && process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  const base = prod ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : origin;
+  const res = await fetch(base + "/api/blog/internal/step", {
     method: "POST",
     headers: { [HEADER]: process.env.BLOG_INTERNAL_SECRET ?? "", "content-type": "application/json" },
     body: JSON.stringify({ id }),
+    signal: AbortSignal.timeout(15_000),
+  }).catch((e) => {
+    // 생성 시간 초과 문구와 섞이지 않게 원인을 바꿔 쓴다
+    throw new Error(`다음 단계 호출 실패 (${(e as Error)?.name === "TimeoutError" ? "15초 응답 없음" : "네트워크"})`);
   });
   if (!res.ok) throw new Error(`다음 단계 호출 실패 (${res.status})`);
 }

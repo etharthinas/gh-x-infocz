@@ -104,7 +104,7 @@ export function BlogTopic({ id }: { id: string }) {
             </div>
             {draft?.feedback && <p className="mt-3 rounded-lg bg-surface px-3 py-2 text-[13px] text-ink-2">이 버전의 수정 요청: {draft.feedback}</p>}
             <div className="mt-4 rounded-2xl border border-line bg-surface p-5 md:p-8">
-              {draft?.status === "writing" && !stuck && <p className="text-ink-2">{!isOriginal ? "작성 중입니다. 1~3분 걸립니다." : draft.notes ? "집필 중 (2~4분)" : "조사 중 (웹 검색, 최대 4~5분)"}</p>}
+              {draft?.status === "writing" && !stuck && <p className="text-ink-2">{!isOriginal ? "작성 중입니다. 1~3분 걸립니다." : !draft.parent_id && !draft.notes ? "조사 중 (웹 검색, 최대 4~5분)" : "집필 중 (2~4분)"}</p>}
               {(draft?.status === "failed" || stuck) && (
                 <div><p className="text-red-600 dark:text-red-400">{stuck ? "6분 넘게 응답이 없습니다. 다시 시도할 수 있습니다." : `실패: ${draft?.error}`}</p>
                   <button disabled={busy} onClick={() => post({ action: "retry" })} className="mt-3 rounded-lg px-3 py-1.5 text-[13px] ring-1 ring-line disabled:opacity-40">다시 시도</button></div>

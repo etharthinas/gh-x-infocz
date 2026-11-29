@@ -35,6 +35,7 @@ export async function runDraft(id: number, origin: string) {
     if (!parent && d.notes == null) {
       phase = "research";
       const out = await generate({ model: OPUS, system, user: researchPrompt(t.spec, d.channel), webSearch: true, maxUses: 6, effort: "medium" });
+      if (!out.text.trim()) throw new Error("empty research notes");
       await bsql`update blog.drafts set notes = ${out.text}, sources = ${bsql.json(out.sources)}, updated_at = now() where id = ${id}`;
       console.log(`runDraft ${id} research ${((Date.now() - t0) / 1000).toFixed(1)}s`);
       phase = "chain";
@@ -59,8 +60,10 @@ export async function runDraft(id: number, origin: string) {
     }
     const out = await generate({ model, system, user, webSearch: false });
     const checks = checkDraft(out.text, d.channel);
-    await bsql`update blog.drafts set body_md = ${out.text}, sources = ${bsql.json(merge(base, out.sources))}, checks = ${bsql.json(checks)},
-               status = 'ready', error = null, updated_at = now() where id = ${id}`;
+    // status = 'writing' 조건: 중복 실행이 이미 끝난 결과를 덮어쓰지 않게
+    const [done] = await bsql`update blog.drafts set body_md = ${out.text}, sources = ${bsql.json(merge(base, out.sources))}, checks = ${bsql.json(checks)},
+               status = 'ready', error = null, updated_at = now() where id = ${id} and status = 'writing' returning id`;
+    if (!done) return console.warn(`runDraft ${id} ${phase}: draft no longer writing, result dropped`);
     await bsql`update blog.topics set status = 'drafted', error = null, updated_at = now() where id = ${d.topic_id} and status in ('writing', 'failed')`;
     console.log(`runDraft ${id} ${phase} ${((Date.now() - t0) / 1000).toFixed(1)}s`);
   } catch (e) {
@@ -68,8 +71,8 @@ export async function runDraft(id: number, origin: string) {
     const msg = (e as Error)?.name === "AbortError" || /aborted/i.test(raw) ? "생성 시간 초과 (270초). 다시 시도하세요." : raw;
     console.error(`runDraft ${id} ${phase} failed after ${((Date.now() - t0) / 1000).toFixed(1)}s:`, msg);
     try {
-      await bsql`update blog.drafts set status = 'failed', error = ${msg}, updated_at = now() where id = ${id}`;
-      await bsql`update blog.topics set status = 'failed', error = ${msg}, updated_at = now()
+      const [f] = await bsql`update blog.drafts set status = 'failed', error = ${msg}, updated_at = now() where id = ${id} and status = 'writing' returning id`;
+      if (f) await bsql`update blog.topics set status = 'failed', error = ${msg}, updated_at = now()
                  where id = (select topic_id from blog.drafts where id = ${id}) and status = 'writing'`;
     } catch (e2) {
       console.error("runDraft: could not record failure", id, e2);
