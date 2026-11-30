@@ -15,3 +15,10 @@ test("images render as links, never <img>", () => {
   assert.match(html, /<a href="https:\/\/x\.test\/a\.png">\[이미지: 로고\]<\/a>/);
   assert.ok(!html.includes("javascript:"));
 });
+
+test("single tildes stay literal; double tildes strike through", () => {
+  const html = renderMd("21~34% 와 1,500~2,500자");
+  assert.ok(!html.includes("<del>"));
+  assert.ok(html.includes("21~34%") && html.includes("1,500~2,500자"));
+  assert.ok(renderMd("~~x~~").includes("<del>x</del>"));
+});

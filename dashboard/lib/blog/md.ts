@@ -14,6 +14,11 @@ const marked = new Marked({
     image({ href, text }) {
       return `<a href="${esc(href).replace(/"/g, "&quot;")}">[이미지: ${esc(text)}]</a>`;
     },
+    // GFM은 단일 ~도 취소선으로 본다("21~34%"). ~~만 취소선으로 인정
+    del({ raw, tokens }) {
+      const inner = this.parser.parseInline(tokens);
+      return raw.startsWith("~~") ? `<del>${inner}</del>` : `~${inner}~`;
+    },
     html({ text }) {
       return esc(text);
     },

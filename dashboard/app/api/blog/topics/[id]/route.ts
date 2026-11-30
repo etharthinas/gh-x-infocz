@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connection } from "next/server";
 import { bsql } from "@/lib/blog/db";
 import { queueDraft, startDraft } from "@/lib/blog/run";
+import { checkDraft } from "@/lib/blog/check";
 import { channelFor, type TopicSpec } from "@/lib/blog/types";
 
 export const maxDuration = 300;
@@ -18,7 +19,9 @@ export async function GET(_: NextRequest, ctx: { params: Promise<{ id: string }>
   if (!id) return bad("bad id");
   const [topic] = await bsql`select * from blog.topics where id = ${id}`;
   if (!topic) return NextResponse.json({ error: "not found" }, { status: 404 });
-  const drafts = await bsql`select * from blog.drafts where topic_id = ${id} order by channel, version`;
+  const rows = await bsql`select * from blog.drafts where topic_id = ${id} order by channel, version`;
+  // 저장된 checks는 생성 시점 기준이라 낡을 수 있다. 표시용은 항상 다시 계산한다
+  const drafts = rows.map((d) => ({ ...d, checks: d.body_md ? checkDraft(d.body_md, d.channel) : d.checks }));
   return NextResponse.json({ topic, drafts });
 }
 

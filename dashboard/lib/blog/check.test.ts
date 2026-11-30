@@ -91,3 +91,10 @@ test("leading YAML frontmatter is ignored by checks", () => {
   assert.equal(r.title, true);
   assert.equal(r.answer_first, true);
 });
+
+test("blog_en answer-first uses a 120-word limit", () => {
+  const en = (n: number) => Array(n).fill("word").join(" ") + ".";
+  const md = (n: number) => `# Title\n\n${en(n)}\n\n## A\n\nbody 1`;
+  assert.equal(byKey(md(110), "blog_en").answer_first, true);
+  assert.equal(byKey(md(130), "blog_en").answer_first, false);
+});

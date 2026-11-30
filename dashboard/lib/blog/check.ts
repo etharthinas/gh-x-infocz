@@ -41,7 +41,7 @@ export function checkDraft(raw: string, channel: Channel): Check[] {
     // H1 다음 첫 비어 있지 않은 블록이 소제목·표·목록이 아닌 문단이어야 한다
     const first = body.split(/\n\s*\n/).slice(1).find((b) => b.trim()) ?? "";
     const isPara = !!first && !/^(#|\||[-*] |\d+\. )/.test(first.trim());
-    out.push({ key: "answer_first", label: "첫 문단에 답", ok: isPara && first.length <= 600, detail: first.slice(0, 120) });
+    out.push({ key: "answer_first", label: "첫 문단에 답", ok: isPara && (channel === "blog_en" ? first.split(/\s+/).filter(Boolean).length <= 120 : first.length <= 600), detail: first.slice(0, 120) });
   }
   out.push({ key: "headings", label: "소제목 수", ok: h2 >= r.h2[0] && h2 <= r.h2[1], detail: `${h2}개 (기준 ${r.h2[0]}~${r.h2[1]})` });
   if (channel !== "linkedin") {
