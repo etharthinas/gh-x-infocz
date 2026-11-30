@@ -94,3 +94,11 @@ select {
 .prose-blog th, .prose-blog td { border: 1px solid var(--color-line); padding: 6px 10px; text-align: left; vertical-align: top; }
 .prose-blog th { color: var(--color-ink); font-weight: 600; }
 .prose-blog a { color: var(--color-accent); text-decoration: underline; text-underline-offset: 2px; }
+/* 가이드 번호 항목과 근거 차트 */
+.g-id { display: inline-block; margin-right: 2px; padding: 0 6px; border-radius: 4px; background: var(--color-surface-2); color: var(--color-ink-3); font-size: 12px; line-height: 1.6; font-variant-numeric: tabular-nums; vertical-align: 1px; }
+.g-item { scroll-margin-top: 80px; }
+.g-item:target { background: var(--color-accent-soft); }
+.g-ev { margin-left: 2px; padding: 0 8px; border-radius: 999px; border: 1px solid var(--color-line); color: var(--color-accent); font-size: 12px; line-height: 1.6; vertical-align: 1px; }
+.g-ev:hover, .g-ev[aria-expanded="true"] { background: var(--color-accent-soft); }
+/* 패널 안 차트는 위 본문 스타일 대신 Tailwind 유틸리티를 따른다(레이어 밖 규칙을 되돌림) */
+.prose-blog .g-panel :is(p, ul, ol, li, table, th, td, a) { all: revert-layer; }

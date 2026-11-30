@@ -2,6 +2,7 @@ import "server-only";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { getGuide } from "./guide";
+import { numberedGuide } from "./guide-items";
 import type { Gap } from "./gaps";
 import { CHANNEL_LABEL, type Channel, type TopicSpec } from "./types";
 
@@ -13,7 +14,8 @@ export async function systemPrompt() {
     "당신은 인포시즈(INFOCZ)의 콘텐츠 에디터다. 아래 작성 가이드와 팩트 시트를 지켜 글을 쓴다.",
     "인포시즈에 관한 수치·고객·성과는 팩트 시트에 있는 것만 쓴다. 없으면 문장 끝에 [확인 필요: 무엇] (영문은 [verify: what])을 붙인다.",
     "외부 사실은 웹 검색으로 확인한 것만 쓰고, 본문 끝 '## 참고 자료'(영문은 '## References')에 URL을 단다.",
-    "<guide>\n" + (await getGuide()).body_md + "\n</guide>",
+    "가이드 항목 앞의 [1-3] 같은 표시는 항목 번호다. 본문에 옮겨 쓰지 않는다.",
+    "<guide>\n" + numberedGuide((await getGuide()).body_md) + "\n</guide>",
     "<facts>\n" + read("facts.md") + "\n</facts>",
   ].join("\n\n");
 }

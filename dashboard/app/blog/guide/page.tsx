@@ -1,7 +1,8 @@
 import { Suspense } from "react";
 import { GuideEditor } from "@/components/GuideEditor";
+import { GuideEvidence } from "@/components/GuideEvidence";
 import { getGuide } from "@/lib/blog/guide";
-import { renderMd } from "@/lib/blog/md";
+import { renderGuide } from "@/lib/blog/md";
 
 export const metadata = { title: "작성 가이드 | 인포시즈 GEO" };
 
@@ -9,7 +10,7 @@ async function Guide() {
   const g = await getGuide();
   return (
     <GuideEditor body={g.body_md} note={g.note} at={g.created_at}>
-      <article className="prose-blog" dangerouslySetInnerHTML={{ __html: renderMd(g.body_md) }} />
+      <GuideEvidence key={g.id ?? 0} html={renderGuide(g.body_md)} />
     </GuideEditor>
   );
 }

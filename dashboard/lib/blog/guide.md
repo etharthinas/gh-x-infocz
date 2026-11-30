@@ -6,22 +6,22 @@
 
 ## 1. 데이터에서 나온 원칙
 
-1. **첫 문단에 답을 둔다.** 정의형 문장이 인용되면 답변 상위 3번째 안에 들 확률이 38.8%로 가장 높다(목록 35.1%). 질의와 내용이 잘 맞는 페이지는 60.2%, 안 맞는 페이지는 55.4%. 지금 블로그의 해설 글은 정의가 셋째 문단 이후에 나온다.
-2. **수치를 넣는다.** 국내 시장에서 인용된 페이지의 21~34%가 통계를 담고 있고, Claude는 35%, 네이버는 31%다. 블로그 해설 글에는 수치가 거의 없다.
-3. **소제목은 필수다.** 소제목·구조화 마크업이 전혀 없는 페이지는 상위 3위 비율이 45.9%, 있는 페이지는 57.7%다.
-4. **길이는 짧은 쪽이 안전하다.** 국내 인용 페이지의 76~89%가 1,500어절 미만이다. 500~3,000어절 구간의 상위 3위 비율이 59.1%로 가장 높고, 500어절 미만은 55.4%다. 국문 원본은 4,000~6,000자(약 1,200~1,800어절)로 쓴다.
-5. **제3자가 인포시즈를 다룬 글처럼 쓴다.** 인용 시 인포시즈 언급률이 높은 형식은 회사 소개(12.3%), 뉴스(5.8%), 비교 목록(5.0%), 고객 사례(4.5%)다. 기술 문서(0.6%), FAQ(0.3%), 포럼(0.2%)은 인용돼도 언급으로 이어지지 않는다. 그래서 일반론으로 끝내지 말고, 본문 안에서 인포시즈를 구체적 해법의 예로 이름과 함께 등장시킨다. 홍보문처럼 되면 안 된다(아래 3절).
-6. **질문과 같은 언어로 쓴다.** 인용의 80%가 질문과 같은 언어의 페이지다. 미국 보안 질문에는 영문 원본이 따로 있어야 한다.
+1. **첫 문단에 답을 둔다.** 정의형 문장이 인용되면 답변 상위 3번째 안에 들 확률이 38.8%로 가장 높다(목록 35.1%). [근거](/?m=top3&x=passage_type&f={"!passage_type":["__null"]}) 질의와 내용이 잘 맞는 페이지는 60.2%, 안 맞는 페이지는 55.4%. [근거](/?m=top3&x=query_match&f={"!query_match":["__null"]}) 지금 블로그의 해설 글은 정의가 셋째 문단 이후에 나온다.
+2. **수치를 넣는다.** 국내 시장에서 인용된 페이지의 21~34%가 통계를 담고 있고, Claude는 35%, 네이버는 31%다. [근거](/?m=share&x=stage&s=evidence&f={"market":["kr_ax"],"!evidence":["__null"]}) [근거](/?m=share&x=stage&s=evidence&f={"market":["kr_security"],"!evidence":["__null"]}) [근거](/?m=share&x=engine&s=evidence&f={"!evidence":["__null"]}) 블로그 해설 글에는 수치가 거의 없다.
+3. **소제목은 필수다.** 소제목·구조화 마크업이 전혀 없는 페이지는 상위 3위 비율이 45.9%, 있는 페이지는 57.7%다. [근거](/?m=top3&x=markup&f={"!markup":["__null"]})
+4. **길이는 짧은 쪽이 안전하다.** 국내 인용 페이지의 76~89%가 1,500어절 미만이다. [근거](/?m=share&x=stage&s=length&f={"market":["kr_ax","kr_security"],"!length":["__null"]}) 500~3,000어절 구간의 상위 3위 비율이 59.1%로 가장 높고, 500어절 미만은 55.4%다. [근거](/?m=top3&x=length&f={"!length":["__null"]}) 국문 원본은 4,000~6,000자(약 1,200~1,800어절)로 쓴다.
+5. **제3자가 인포시즈를 다룬 글처럼 쓴다.** 인용 시 인포시즈 언급률이 높은 형식은 회사 소개(12.3%), 뉴스(5.8%), 비교 목록(5.0%), 고객 사례(4.5%)다. 기술 문서(0.6%), FAQ(0.3%), 포럼(0.2%)은 인용돼도 언급으로 이어지지 않는다. [근거](/?m=mention&x=format&f={"!format":["__null"]}) 그래서 일반론으로 끝내지 말고, 본문 안에서 인포시즈를 구체적 해법의 예로 이름과 함께 등장시킨다. 홍보문처럼 되면 안 된다(아래 3절).
+6. **질문과 같은 언어로 쓴다.** 인용의 80%가 질문과 같은 언어의 페이지다. [근거](/?m=share&x=lang_match&f={"!lang_match":["__null"]}) 미국 보안 질문에는 영문 원본이 따로 있어야 한다.
 
 ## 2. 퍼널 단계별로 쓸 글 유형
 
 | 시장 | 문제 인지 (problem) | 기술명 인지 (tech_name) | 기술 상세 (tech_detail) | 업체 탐색 (vendor) |
 |---|---|---|---|---|
-| 국내 AX | 해설 (뉴스 34%, 블로그 22%가 인용) | 해설 | 해설, 비교 | 사례, 비교 |
-| 국내 보안 | 실무·규제 가이드 (정부 사이트 13%) | 해설 | 실무 가이드 (기술 문서 17%, 표 35%) | 비교, 사례 (제품 페이지 34%) |
-| 미국 보안 | Explainer | Explainer | Practitioner guide | Comparison (비교 목록 21%) |
+| 국내 AX [근거](/?m=share&x=stage&s=format&f={"market":["kr_ax"],"!format":["__null"]}) | 해설 (뉴스 34%, 블로그 22%가 인용) | 해설 | 해설, 비교 | 사례, 비교 |
+| 국내 보안 [근거](/?m=share&x=stage&s=format&f={"market":["kr_security"],"!format":["__null"]}) [근거](/?m=share&x=stage&s=publisher&f={"market":["kr_security"],"!publisher":["__null"]}) [근거](/?m=share&x=stage&s=visual&f={"market":["kr_security"],"!visual":["__null"]}) | 실무·규제 가이드 (정부 사이트 13%) | 해설 | 실무 가이드 (기술 문서 17%, 표 35%) | 비교, 사례 (제품 페이지 34%) |
+| 미국 보안 [근거](/?m=share&x=stage&s=format&f={"market":["us_security"],"!format":["__null"]}) | Explainer | Explainer | Practitioner guide | Comparison (비교 목록 21%) |
 
-인포시즈 언급률이 0%인 문제 인지·기술명 인지 단계가 가장 큰 기회다. 주제를 제안할 때 이 두 단계를 우선한다.
+인포시즈 언급률이 0%인 문제 인지·기술명 인지 단계가 가장 큰 기회다. [근거](/?m=mention&x=stage&s=market) 주제를 제안할 때 이 두 단계를 우선한다.
 
 ## 3. 공통 보이스
 
@@ -108,7 +108,7 @@ blog.infocz.ai 해설 글(온톨로지, 지식그래프와 RDB, 기업 AI 도입
 - 메타 설명(120자 이내): 첫 문단 답변을 요약한다.
 
 ### 6.2 네이버 블로그 (국문 변형)
-네이버 AI 브리핑이 가장 많이 인용하는 출처가 네이버 블로그다(blog.naver.com 4,889건, 2위 Microsoft Learn 715건). 네이버 인용 페이지는 500~1,500어절이 45%, 표 포함이 30%다.
+네이버 AI 브리핑이 가장 많이 인용하는 출처가 네이버 블로그다(blog.naver.com 4,889건, 2위 Microsoft Learn 715건). [근거](/?m=citations&x=domain&f={"engine":["naver_ai_briefing"]}) 네이버 인용 페이지는 500~1,500어절이 45%, 표 포함이 30%다. [근거](/?m=share&x=length&f={"engine":["naver_ai_briefing"],"!length":["__null"]}) [근거](/?m=share&x=visual&f={"engine":["naver_ai_briefing"],"!visual":["__null"]})
 - 2,500~4,000자. 원본에서 한 가지 질문에 집중해 줄인다.
 - 제목에 검색 질문을 그대로 넣는다.
 - 첫 2~3문장에 답을 둔다.
@@ -119,7 +119,7 @@ blog.infocz.ai 해설 글(온톨로지, 지식그래프와 RDB, 기업 AI 도입
 - 끝에 원본 링크와 태그 5~10개(검색 질문의 핵심 명사).
 
 ### 6.3 LinkedIn
-Google AI 개요의 상위 인용 출처에 LinkedIn이 있다.
+Google AI 개요의 상위 인용 출처에 LinkedIn이 있다. [근거](/?m=citations&x=domain&f={"engine":["google_aio"]})
 - 900~1,500자.
 - 마크다운 소제목은 쓰지 않는다.
 - 첫 두 줄: 결론이나 수치로 시작한다(피드에서 잘리는 지점).
@@ -130,7 +130,7 @@ Google AI 개요의 상위 인용 출처에 LinkedIn이 있다.
 - GOS 영문 원본에서 파생할 때는 영문으로 쓴다.
 
 ### 6.4 영문 GOS (미국 보안 원본)
-미국 보안 질문에서는 브랜드 자사 페이지 인용이 66~72%다. 제품 페이지·블로그·비교 목록이 주로 인용되고, 실무자 대상이 52~65%다. 인용 페이지의 31~40%가 1,500단어 이상으로 국문보다 길고, 구조화 마크업이 풍부한 비중도 46~54%로 높다.
+미국 보안 질문에서는 브랜드 자사 페이지 인용이 66~72%다. [근거](/?m=share&x=stage&s=publisher&f={"market":["us_security"],"!publisher":["__null"]}) 제품 페이지·블로그·비교 목록이 주로 인용되고, 실무자 대상이 52~65%다. [근거](/?m=share&x=stage&s=page_persona&f={"market":["us_security"],"!page_persona":["__null"]}) 인용 페이지의 31~40%가 1,500단어 이상으로 국문보다 길고, 구조화 마크업이 풍부한 비중도 46~54%로 높다. [근거](/?m=share&x=stage&s=length&f={"market":["us_security"],"!length":["__null"]}) [근거](/?m=share&x=stage&s=markup&f={"market":["us_security"],"!markup":["__null"]})
 - 1,200~2,000 words.
 - Answer-first opening paragraph.
 - H2 per question.
@@ -144,11 +144,11 @@ Google AI 개요의 상위 인용 출처에 LinkedIn이 있다.
 
 | 엔진 | 많이 인용하는 것 | 글에 반영할 점 |
 |---|---|---|
-| ChatGPT | 제품 페이지 34%, 기술 문서 17% | 정의·스펙을 표와 목록으로 구조화 |
-| Claude | 뉴스 54%, 통계 35%, 인용문 16% | 수치와 출처, 전문가 발언 |
-| Gemini | 제품 페이지·뉴스 각 26%, 블로그 17% | 해설 글 자체가 인용 대상 |
-| Google AI 개요 | 뉴스 32%, YouTube·LinkedIn | LinkedIn 변형 필수 |
-| 네이버 AI 브리핑 | 블로그 30%, 500~1,500어절 45% | 네이버 변형 필수 |
+| ChatGPT | 제품 페이지 34%, 기술 문서 17% [근거](/?m=share&x=format&f={"engine":["chatgpt"],"!format":["__null"]}) | 정의·스펙을 표와 목록으로 구조화 |
+| Claude | 뉴스 54%, 통계 35%, 인용문 16% [근거](/?m=share&x=format&f={"engine":["claude"],"!format":["__null"]}) [근거](/?m=share&x=evidence&f={"engine":["claude"],"!evidence":["__null"]}) | 수치와 출처, 전문가 발언 |
+| Gemini | 제품 페이지·뉴스 각 26%, 블로그 17% [근거](/?m=share&x=format&f={"engine":["gemini"],"!format":["__null"]}) | 해설 글 자체가 인용 대상 |
+| Google AI 개요 | 뉴스 32%, YouTube·LinkedIn [근거](/?m=share&x=format&f={"engine":["google_aio"],"!format":["__null"]}) [근거](/?m=citations&x=domain&f={"engine":["google_aio"]}) | LinkedIn 변형 필수 |
+| 네이버 AI 브리핑 | 블로그 30%, 500~1,500어절 45% [근거](/?m=share&x=format&f={"engine":["naver_ai_briefing"],"!format":["__null"]}) [근거](/?m=share&x=length&f={"engine":["naver_ai_briefing"],"!length":["__null"]}) | 네이버 변형 필수 |
 
 ## 8. 제출 전 점검 (자동 검증과 같은 항목)
 
