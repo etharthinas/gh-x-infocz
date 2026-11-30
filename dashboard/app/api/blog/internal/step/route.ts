@@ -9,7 +9,8 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => null);
   const id = Number((body as { id?: unknown } | null)?.id);
   if (!Number.isSafeInteger(id) || id <= 0) return NextResponse.json({ error: "bad id" }, { status: 400 });
-  // 원자적 선점: 같은 초안에 대한 중복 호출은 하나만 통과(updated_at 갱신으로 stale 판정도 늦춘다)
+  // writing인 초안만 받는다(updated_at 갱신으로 stale 판정도 늦춘다). 중복 호출을 막지는 않는다:
+  // 단계별 저장이 각자 전제 조건(body_md is null, not fixed, status = 'writing')으로 가드한다
   const [d] = await bsql`update blog.drafts set updated_at = now()
     where id = ${id} and status = 'writing' returning id`;
   if (!d) return NextResponse.json({ error: "not writing" }, { status: 409 });

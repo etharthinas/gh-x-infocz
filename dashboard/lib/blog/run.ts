@@ -96,7 +96,7 @@ export async function runDraft(id: number, origin: string) {
       const out = await generate({ model, system: await systemPrompt(), user, webSearch: false });
       if (!saved(await bsql`update blog.drafts set body_md = ${out.text}, sources = ${bsql.json(merge(base, out.sources))},
                  checks = ${bsql.json(checkDraft(out.text, d.channel))}, updated_at = now()
-                 where id = ${id} and status = 'writing' returning id`)) return;
+                 where id = ${id} and status = 'writing' and body_md is null returning id`)) return;
       return await next();
     }
 
@@ -104,13 +104,22 @@ export async function runDraft(id: number, origin: string) {
     if (!d.fixed && checks.some((c) => !c.ok)) {
       // 2단계와 같은 모델: 원본·원본 수정은 OPUS + 조사 메모(수정본은 2단계에서 부모 notes를 복사해 둠), 파생은 SONNET
       phase = "fix";
-      const out = await generate({
-        model: derived ? SONNET : OPUS, system: await systemPrompt(), webSearch: false,
-        user: revisePrompt(t.spec, d.channel, d.body_md, fixFeedback(checks), derived ? null : d.notes),
-      });
-      if (!saved(await bsql`update blog.drafts set body_md = ${out.text}, sources = ${bsql.json(merge(d.sources, out.sources))},
+      // 선택 단계: 실패·시간 초과면 2단계 본문을 그대로 두고 추적으로 넘어간다
+      let out: Awaited<ReturnType<typeof generate>> | null = null;
+      try {
+        out = await generate({
+          model: derived ? SONNET : OPUS, system: await systemPrompt(), webSearch: false,
+          user: revisePrompt(t.spec, d.channel, d.body_md, fixFeedback(checks), derived ? null : d.notes),
+        });
+      } catch (e) {
+        console.error(`runDraft ${id} fix failed, keeping unfixed body:`, e);
+      }
+      // and not fixed: 늦게 끝난 중복 실행이 이미 고친 본문을 덮어쓰지 않게
+      if (!saved(out
+        ? await bsql`update blog.drafts set body_md = ${out.text}, sources = ${bsql.json(merge(d.sources, out.sources))},
                  checks = ${bsql.json(checkDraft(out.text, d.channel))}, fixed = true, updated_at = now()
-                 where id = ${id} and status = 'writing' returning id`)) return;
+                 where id = ${id} and status = 'writing' and not fixed returning id`
+        : await bsql`update blog.drafts set fixed = true, updated_at = now() where id = ${id} and status = 'writing' and not fixed returning id`)) return;
       return await next();
     }
 

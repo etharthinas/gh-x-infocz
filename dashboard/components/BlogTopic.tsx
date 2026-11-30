@@ -196,13 +196,20 @@ function TraceView({ body, trace }: { body: string; trace: Trace }) {
           <div key={i} className="md:grid md:grid-cols-[minmax(0,1fr)_120px] md:gap-4">
             <div className="prose-blog min-w-0" dangerouslySetInnerHTML={{ __html: renderMd(block) }} />
             {t && (
-              <div tabIndex={0} className="group -mt-2 mb-4 flex flex-wrap content-start items-start gap-1 text-[12px] leading-snug outline-none md:mt-1 md:mb-0">
-                {t.ids.map((id) => (
-                  <a key={id} href={`/blog/guide#g-${id}`} title={text.get(id)}
-                    className="rounded bg-accent-soft px-1.5 py-0.5 font-medium text-accent hover:ring-1 hover:ring-accent">{id}</a>
-                ))}
-                {t.why && <p className="hidden w-full text-ink-2 group-hover:block group-focus-within:block">{t.why}</p>}
-              </div>
+              // 배지를 누르면(터치 포함) 이유와 항목 링크가 펼쳐진다. 가이드 항목은 펼친 목록의 링크로 연다
+              <details className="-mt-2 mb-4 text-[12px] leading-snug md:mt-1 md:mb-0">
+                <summary className="flex cursor-pointer list-none flex-wrap gap-1 [&::-webkit-details-marker]:hidden" title={t.why}>
+                  {t.ids.map((id) => (
+                    <span key={id} title={text.get(id)} className="rounded bg-accent-soft px-1.5 py-0.5 font-medium text-accent hover:ring-1 hover:ring-accent">{id}</span>
+                  ))}
+                </summary>
+                <div className="mt-1.5 space-y-1 text-ink-2">
+                  {t.why && <p>{t.why}</p>}
+                  {t.ids.map((id) => (
+                    <a key={id} href={`/blog/guide#g-${id}`} className="block text-accent underline underline-offset-2">{id} · {text.get(id)}</a>
+                  ))}
+                </div>
+              </details>
             )}
           </div>
         );
