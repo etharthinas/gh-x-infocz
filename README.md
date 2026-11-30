@@ -18,8 +18,14 @@ scripts/db.py           DB 연결 헬퍼 — 모든 코드는 이걸로 연결
 scripts/setup_db.py     빈 DB에 스키마 + 참조 데이터 생성
 scripts/import_queries.py   TSV → queries (upsert)
 scripts/export_queries.py   queries → TSV (stdout, 백업·검토용)
+scripts/export_cookies.py   (화면 있는 PC) 로그인 → data/cookies/<engine>.json
+scripts/import_cookies.sh   (서버) 쿠키 JSON → 크롤러 프로필
 crawler/                웹 UI 기반 측정 크롤러 (Playwright) → responses 등에 저장
-data/                   크롤러 로그인 프로필·증거 파일 (gitignore)
+db/crawl_ext.sql        크롤링 확장 테이블·뷰 (pages, page_labels, response_labels, v_* 뷰). 멱등이라 setup_db.py가 매번 적용
+db/analysis.sql        분석용 분류 축 스키마 `analysis` (페이지·도메인·인용·응답 라벨, 자동 축, 분석 뷰). crawl_ext.sql 다음에 적용
+analysis/               인용 페이지 수집 · LLM 라벨링 · 집계 CSV (`python -m analysis --help`)
+tests/test_analysis.py  분석 코드의 외부 호출 없는 점검 (`python tests/test_analysis.py`)
+data/                   크롤러 로그인 프로필·증거 파일, 분석 CSV 출력 (gitignore)
 ```
 
 **쿼리의 원본은 DB다.** 저장소에는 쿼리 파일이 없다. 필요하면 `export_queries.py`로 덤프한다.
@@ -97,6 +103,20 @@ group by 1,2,3,4,5;
 .venv/bin/python -m crawler run chatgpt --batch baseline-2026-10 --runs 3 --market kr_ax --limit 10
 ```
 
+- 구현된 채널: `chatgpt`(로그인 선택), `claude`(로그인 필수), `gemini`(비로그인 전용).
+- **답변 맞춤화 금지.** 로그인 계정은 ChatGPT 임시 채팅·Claude 시크릿 채팅으로 묻고, 세션 시작 때 계정 설정을 확인해 하나라도 켜져 있으면 `PersonalizationError`로 그 채널을 중단한다. 확인 결과는 `responses.settings.personalization`에 남는다.
+  - ChatGPT: 저장된 메모리 참조(`sunshine`)·채팅 기록 참조(`moonshine`) 꺼짐, 맞춤 지침 비어 있음, 저장된 메모리 0
+  - Claude: 메모리 생성·과거 대화 검색(`enabled_saffron*`, `enabled_melange`) 꺼짐, 개인 선호 지침·저장된 메모리 비어 있음
+  - Gemini: Google 세션은 서버로 옮기면 무효화되고 맞춤화를 확인할 방법도 없어 비로그인으로만 측정한다. 로그인 상태가 감지되면 중단
+- claude.ai는 headless 브라우저를 Cloudflare로 막는다. 서버에서는 `xvfb-run -a .venv/bin/python -m crawler run claude …`처럼 헤드풀로 실행한다.
+- 화면 없는 서버에서는 헤드풀 로그인 대신 화면 있는 PC에서 로그인해 쿠키를 옮긴다 (`data/cookies/`는 커밋 금지, gitignore됨):
+  ```bash
+  python scripts/export_cookies.py claude chatgpt            # PC: 엔진마다 Chrome이 뜨면 로그인 → Enter → data/cookies/<engine>.json
+  scp data/cookies/*.json <server>:gh-x-infocz/data/cookies/
+  scripts/import_cookies.sh                                  # 서버: 프로필에 넣고 로그인 확인 (= python -m crawler login <engine> --cookies …)
+  ```
+  Cookie-Editor 확장으로 내보낸 JSON 배열도 `--cookies`에 그대로 넣을 수 있다. 세션이 만료되면 다시 내보낸다. 헤드풀 실행이 필요하면 `xvfb-run -a`로 감싼다.
+- 엔진별로 얻을 수 있는 것: ChatGPT 비로그인은 인용은 있지만 하위 검색어(fanout)·모델명이 노출되지 않는다. Gemini는 fanout이 없고 `model`에 모드 이름(예: Flash-Lite)을 남긴다. Claude는 검색어·인용·모델을 스트림에서 모두 얻는다.
 - `--batch`는 측정 회차 라벨이다. 같은 `(batch, query, engine, run_no)`는 건너뛰므로 중단 후 다시 실행해도 된다.
 - 채널(엔진별 크롤러)은 `crawler/channels/`에 `BaseCrawler`를 상속해 `submit` / `wait_until_done` / `extract`만 구현한다. `engine` 값은 `engines.code`와 같아야 한다. 저장·엔티티 매칭·증거 보관은 `BaseCrawler`가 맡는다.
 - 미국 시장(영문) 측정은 locale만 바뀌고 IP 지역은 그대로다. VPN을 쓰면 `settings`에 남긴다.
@@ -136,6 +156,34 @@ group by 1,2,3,4,5;
 ```
 
 `--reset`은 쿼리·응답·인용을 모두 지운다. 사용자 확인 없이 실행하지 않는다.
+
+### 6. 분석 (인용 페이지 수집 → 라벨링 → 집계)
+
+`.env`에 `ANTHROPIC_API_KEY`가 필요하다. 분석 대상은 `--batch`(기본 `baseline-2026-10`)로 정한다. 단계마다 이미 처리한 항목은 건너뛰므로 중단 후 다시 실행해도 된다.
+
+```bash
+.venv/bin/python scripts/setup_db.py                       # 분석 테이블·뷰 적용 (기존 데이터는 그대로)
+.venv/bin/python -m analysis fetch --limit 200 --random    # 파일럿 → 인용 URL 본문 수집 + 규칙 기반 특징 (많이 인용된 순이 기본)
+.venv/bin/python -m analysis overlap                       # 질문-페이지 정합성 (citations.query_overlap)
+.venv/bin/python -m analysis label-pages --limit 100       # 소량은 직접 호출, 전체는 --api-batch (Batches API, 비용 50%)
+.venv/bin/python -m analysis label-responses --limit 100   # 감정·키워드·서술 정확도(responses.accuracy는 비어 있을 때만 채움)
+.venv/bin/python -m analysis normalize-keywords            # 키워드 사전 백필 (아래 '키워드 정규화')
+.venv/bin/python -m analysis report                        # data/analysis/*.csv
+```
+
+- 분류 값 목록과 프롬프트는 `analysis/label.py`에 있다. 바꾸면 `VERSION`을 올려야 기존 항목을 다시 라벨링한다 (조회는 가장 최근 라벨).
+- 출처 유형(`own_brand` / `competitor_brand` / `true_third_party`)은 열이 아니라 `v_citations`에서 `entities.role`로 계산한다.
+- 수집하지 못한 URL(403, PDF, 연결 실패)은 `pages.http_status`만 남고 라벨이 없다. 집계에서는 "미분류"이며, 비율은 `report`의 `label_coverage.csv`로 확인한다.
+- `pages.text`는 앞 4,000자만 보관한다 (DB 용량).
+
+#### 키워드 정규화
+
+`response_labels.keywords`와 `analysis.page_label.topic_keywords`는 원래 표기 그대로 두고, 같은 뜻의 표기를 사전(`analysis.keyword` 대표 키워드 · `analysis.keyword_alias` 표기)으로 묶는다. 새 키워드는 ① 표면 키(공백·구두점·대소문자 무시)가 같으면 그대로 붙고, ② 아니면 로컬 bge-m3 임베딩으로 가까운 대표 키워드 후보(코사인 거리 ≤ 0.35, 최대 5개)를 찾아 ③ Haiku가 '같은 용어'(번역·표기·줄임말·어순)라고 고른 후보에 붙으며, ④ 없으면 새 대표 키워드가 된다. 임베딩 거리만으로는 정하지 않는다. 기존 키워드로 보정해 보니 더 좁은 용어(팔란티어 온톨로지 → 온톨로지 0.19)나 관련 용어(미탐률 → 오탐률 0.22)가 진짜 변이(팔란티어 ↔ Palantir 0.275)보다 가까웠다.
+
+- 임베딩은 로컬에서 만든다: `.venv/bin/pip install -r requirements-embed.txt` (torch + 모델 약 2.2GB, 서버에는 설치하지 않는다). 없으면 라벨링은 그대로 되고 사전 등록만 건너뛴다.
+- `label-responses` · `label-keywords`가 저장할 때마다 새 키워드를 사전에 넣는다. 기존 라벨은 `normalize-keywords`로 채운다.
+- 판정은 Haiku(effort medium)라 오병합이 몇 개 남는다(전체 재구축 기준 116개 중 4개). `v_keyword_groups`를 훑어보고 `python -m analysis keyword-alias "표기"`로 떼어 내거나 `--to "대표 표기"`로 옮긴다. 이렇게 정한 대응(`method = 'manual'`)은 `--rebuild`에도 남는다.
+- 뷰: `v_response_keyword` · `v_page_keyword`(행별 원래 표기 → 대표 키워드), `v_keyword_groups`(검토용), `v_keyword_variant_citations`(대표 키워드 안에서 표기별 인용 수와 비중).
 
 ## 분석 예시
 

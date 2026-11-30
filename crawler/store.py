@@ -25,6 +25,17 @@ def guess_language(text: str) -> str:
     return "ko" if _HANGUL.search(text) else "en"
 
 
+def strip_nul(v: Any) -> Any:
+    """Postgres text/jsonb는 NUL(\\x00)을 받지 않는다. 답변에 섞여 오면 저장이 매번 실패해 수집이 멈춘다."""
+    if isinstance(v, str):
+        return v.replace("\x00", "")
+    if isinstance(v, dict):
+        return {strip_nul(k): strip_nul(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [strip_nul(x) for x in v]
+    return v
+
+
 @dataclass
 class ResponseRecord:
     query: Query
@@ -108,7 +119,8 @@ class Store:
                 returning id
                 """,
                 (r.query.id, r.engine, r.model, r.batch, r.run_no, Jsonb(r.settings), r.executed_at,
-                 r.response_text, Jsonb(r.raw), r.infocz_mentioned, r.infocz_rank, r.notes),
+                 strip_nul(r.response_text), Jsonb(strip_nul(r.raw)), r.infocz_mentioned, r.infocz_rank,
+                 r.notes),
             ).fetchone()
 
             fanout_ids: dict[str, int] = {}
@@ -136,14 +148,15 @@ class Store:
                     insert into citations (response_id, url, title, position, snippet, fanout_query_id, entity_id)
                     values (%s, %s, %s, %s, %s, %s, %s)
                     """,
-                    (response_id, citation.url, citation.title, position, citation.snippet, fanout_id,
+                    (response_id, citation.url, strip_nul(citation.title), position, strip_nul(citation.snippet),
+                     fanout_id,
                      entity.id if entity else None),
                 )
 
             for m in r.mentions:
                 self.conn.execute(
                     "insert into response_mentions (response_id, entity_id, rank, context) values (%s, %s, %s, %s)",
-                    (response_id, m.entity.id, m.rank, m.context),
+                    (response_id, m.entity.id, m.rank, strip_nul(m.context)),
                 )
         return response_id
 

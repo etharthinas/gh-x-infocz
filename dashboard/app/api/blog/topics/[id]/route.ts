@@ -1,0 +1,48 @@
+import { NextRequest, NextResponse } from "next/server";
+import { connection } from "next/server";
+import { bsql } from "@/lib/blog/db";
+import { queueDraft, startDraft } from "@/lib/blog/run";
+import { checkDraft } from "@/lib/blog/check";
+import { channelFor, type TopicSpec } from "@/lib/blog/types";
+
+export const maxDuration = 300;
+
+const parseId = async (ctx: { params: Promise<{ id: string }> }) => {
+  const id = Number((await ctx.params).id);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+};
+const bad = (m: string) => NextResponse.json({ error: m }, { status: 400 });
+
+export async function GET(_: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+  await connection();
+  const id = await parseId(ctx);
+  if (!id) return bad("bad id");
+  const [topic] = await bsql`select * from blog.topics where id = ${id}`;
+  if (!topic) return NextResponse.json({ error: "not found" }, { status: 404 });
+  const rows = await bsql`select * from blog.drafts where topic_id = ${id} order by channel, version`;
+  // 저장된 checks는 생성 시점 기준이라 낡을 수 있다. 표시용은 항상 다시 계산한다
+  const drafts = rows.map((d) => ({ ...d, checks: d.body_md ? checkDraft(d.body_md, d.channel) : d.checks }));
+  return NextResponse.json({ topic, drafts });
+}
+
+export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
+  const id = await parseId(ctx);
+  if (!id) return bad("bad id");
+  const body = await req.json().catch(() => null);
+  if (!body || typeof body !== "object") return bad("bad body");
+  const { action } = body as { action?: string };
+  if (action === "reject") {
+    await bsql`update blog.topics set status = 'rejected', updated_at = now() where id = ${id} and status = 'proposed'`;
+    return NextResponse.json({ ok: true });
+  }
+  if (action !== "approve") return NextResponse.json({ error: "bad action" }, { status: 400 });
+  // 주제 상태 변경과 초안 행 생성은 한 트랜잭션: 하나라도 실패하면 주제가 writing에 갇히지 않는다
+  const draftId = await bsql.begin(async (tx) => {
+    const [t] = await tx<{ spec: TopicSpec }[]>`
+      update blog.topics set status = 'writing', updated_at = now() where id = ${id} and status = 'proposed' returning spec`;
+    return t ? startDraft(id, channelFor(t.spec.market), null, null, tx) : null;
+  });
+  if (draftId == null) return NextResponse.json({ error: "not in proposed state" }, { status: 409 });
+  queueDraft(draftId, req.nextUrl.origin);
+  return NextResponse.json({ ok: true, draft_id: draftId });
+}

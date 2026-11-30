@@ -1,3 +1,10 @@
 psycopg[binary]
 python-dotenv
 playwright
+anthropic
+typesafe-sdk
+httpx
+numpy  # analysis/keywords.py (label-responses가 import)
+trafilatura
+lxml
+lxml_html_clean  # trafilatura → justext가 쓰는 lxml.html.clean이 lxml에서 분리됨

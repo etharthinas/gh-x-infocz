@@ -1,0 +1,103 @@
+import "server-only";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { getGuide } from "./guide";
+import { numberedGuide } from "./guide-items";
+import type { Gap } from "./gaps";
+import { CHANNEL_LABEL, type Channel, type TopicSpec } from "./types";
+
+const read = (f: string) => readFileSync(path.join(process.cwd(), "lib/blog", f), "utf8");
+
+// 가이드는 DB의 최신 버전, 팩트 시트는 배포 고정. 둘 다 system에 두고 캐시한다
+export async function systemPrompt() {
+  return [
+    "당신은 인포시즈(INFOCZ)의 콘텐츠 에디터다. 아래 작성 가이드와 팩트 시트를 지켜 글을 쓴다.",
+    "인포시즈에 관한 수치·고객·성과는 팩트 시트에 있는 것만 쓴다. 없으면 문장 끝에 [확인 필요: 무엇] (영문은 [verify: what])을 붙인다.",
+    "외부 사실은 웹 검색으로 확인한 것만 쓰고, 본문 끝 '## 참고 자료'(영문은 '## References')에 URL을 단다.",
+    "가이드 항목 앞의 [1-3] 같은 표시는 항목 번호다. 본문에 옮겨 쓰지 않는다.",
+    "<guide>\n" + numberedGuide((await getGuide()).body_md) + "\n</guide>",
+    "<facts>\n" + read("facts.md") + "\n</facts>",
+  ].join("\n\n");
+}
+
+export function topicsPrompt(gaps: Gap[], existing: string[]) {
+  return [
+    "GEO 측정 데이터에서 인포시즈가 언급되지 않는데 인용이 많은 질문군 목록이다. 여기서 블로그 주제 5개를 제안하라.",
+    "- 가이드 2절 표에 따라 시장·퍼널 단계에 맞는 글 유형(type)을 고른다. problem·tech_name 단계를 우선한다.",
+    "- 보도자료형은 제안하지 않는다. case 유형은 팩트 시트에 해당 사례 수치가 있을 때만 제안한다.",
+    "- 아래 '이미 있는 주제'와 겹치는 주제는 내지 않는다.",
+    "- queries에는 입력 데이터의 질의 문장을 그대로 쓴다. rationale에는 입력 데이터의 수치를 인용한다.",
+    "<gaps>\n" + JSON.stringify(gaps, null, 1) + "\n</gaps>",
+    "<existing_titles>\n" + (existing.join("\n") || "(없음)") + "\n</existing_titles>",
+  ].join("\n");
+}
+
+const spec = (s: TopicSpec) => "<topic>\n" + JSON.stringify(s, null, 1) + "\n</topic>";
+const OUTPUT_RULE = "출력은 완성된 마크다운 문서 하나만 쓴다. 문서 앞뒤에 설명·인사·메모를 붙이지 않는다.";
+
+const notesBlock = (notes: string) => "<research_notes>\n" + notes + "\n</research_notes>";
+
+// 1단계: 웹 검색으로 사실만 모은다. 본문은 2단계(writePrompt)에서 검색 없이 쓴다.
+export function researchPrompt(s: TopicSpec, channel: Channel) {
+  return [
+    `아래 주제로 ${CHANNEL_LABEL[channel]}을 쓰기 위한 조사 메모를 만든다. 본문은 쓰지 않는다.`,
+    "웹 검색으로 외부 사실을 확인한다: 용어 정의, 통계·시장 수치, 규제 조문, 경쟁 제품 사실, 업계 사례.",
+    "인포시즈 관련 사실은 팩트 시트에 있는 것만 적고 출처를 '팩트 시트'로 표시한다.",
+    "형식: 주제별 마크다운 불릿. 사실 하나에 불릿 하나, 각 불릿 끝에 출처 URL을 붙인다. 확인하지 못한 것은 적지 않는다.",
+    "출력은 조사 메모만 쓴다. 앞뒤 설명·인사는 붙이지 않는다. 4,000자 이내.",
+    spec(s),
+  ].join("\n");
+}
+
+export function writePrompt(s: TopicSpec, channel: Channel, notes: string) {
+  return [
+    `아래 주제로 ${CHANNEL_LABEL[channel]}을 쓴다. 가이드 5절의 '${s.type}' 유형 구조와 6절의 채널 규칙을 따른다.`,
+    "웹 검색은 하지 않는다. 외부 사실은 아래 조사 메모에 있는 것만, 인포시즈 사실은 팩트 시트에 있는 것만 쓴다.",
+    "참고 자료에는 조사 메모의 URL을 쓴다.",
+    "가이드 8절 점검 항목을 모두 만족시킨다.",
+    OUTPUT_RULE,
+    spec(s),
+    notesBlock(notes),
+  ].join("\n");
+}
+
+export function revisePrompt(s: TopicSpec, channel: Channel, prev: string, feedback: string, notes: string | null) {
+  const derived = channel === "naver" || channel === "linkedin";
+  return [
+    `아래 ${CHANNEL_LABEL[channel]} 초안을 수정 요청에 맞게 고친다. 요청과 관계없는 부분은 유지한다.`,
+    derived || !notes
+      ? "원본에 없는 사실은 추가하지 않는다. 가이드 규칙은 계속 지킨다."
+      : "웹 검색은 하지 않는다. 새 사실이 필요하면 아래 조사 메모에 있는 것만 쓴다. 가이드 규칙은 계속 지킨다.",
+    OUTPUT_RULE,
+    spec(s),
+    "<draft>\n" + prev + "\n</draft>",
+    "<feedback>\n" + feedback + "\n</feedback>",
+    !derived && notes ? notesBlock(notes) : "",
+  ].filter(Boolean).join("\n");
+}
+
+export function derivePrompt(s: TopicSpec, channel: Channel, source: string) {
+  return [
+    `아래 승인된 원본을 ${CHANNEL_LABEL[channel]}용으로 다시 쓴다. 가이드 6절의 해당 채널 규칙을 따른다.`,
+    "원본에 없는 사실은 추가하지 않는다. 원본 링크 자리에는 [원본 링크]라고 쓴다.",
+    s.market === "us_security" ? "영문으로 쓴다." : "한국어로 쓴다.",
+    OUTPUT_RULE,
+    spec(s),
+    "<source>\n" + source + "\n</source>",
+  ].filter(Boolean).join("\n");
+}
+
+// 가이드 반영 추적: 블록마다 실제로 따른 가이드 항목 번호를 고른다
+export function tracePrompt(guide: string, blocks: string[]) {
+  return {
+    system: [
+      "블로그 초안의 각 블록이 아래 작성 가이드의 어느 번호 항목을 따르는지 표시한다.",
+      "- 블록이 그 항목을 실제로 반영한 경우만 고른다. 블록마다 0~4개, 근거가 약하면 비워 둔다.",
+      "- ids에는 가이드의 [1-3] 같은 번호를 대괄호 없이 그대로 쓴다. 없는 번호는 쓰지 않는다.",
+      "- why는 한국어 한 문장(80자 이내)으로 무엇을 어떻게 반영했는지 쓴다.",
+      "- 따르는 항목이 없는 블록은 출력하지 않는다.",
+      "<guide>\n" + guide + "\n</guide>",
+    ].join("\n"),
+    user: blocks.map((b, i) => `<block i="${i}">\n${b}\n</block>`).join("\n"),
+  };
+}

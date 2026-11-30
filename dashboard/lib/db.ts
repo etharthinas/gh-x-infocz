@@ -1,0 +1,104 @@
+import "server-only";
+import { cacheLife } from "next/cache";
+import postgres from "postgres";
+import { AXIS, METRIC, NULL, OTHER, type Filters } from "./axes";
+
+// Supabase 트랜잭션 풀러(6543)라 prepared statement를 쓰지 않는다. 읽기 전용 계정 dash_ro.
+const g = globalThis as unknown as { _sql?: postgres.Sql };
+export const sql = (g._sql ??= postgres(process.env.DATABASE_URL!, { prepare: false, max: 3, idle_timeout: 20, ssl: "require" }));
+
+// 데이터는 매시 :07에 새로 고쳐진다(pg_cron). 같은 쿼리는 Vercel 공유 캐시에서 바로 돌려준다 (배포마다 비워짐).
+export async function run<T = Record<string, unknown>>(text: string, params: unknown[] = []): Promise<T[]> {
+  "use cache: remote";
+  cacheLife({ stale: 300, revalidate: 1800, expire: 86400 });
+  return JSON.parse(JSON.stringify(await sql.unsafe(text, params as never[])));
+}
+
+// 식별자는 AXIS 화이트리스트에서만 온다. 값은 전부 $n 파라미터.
+export function col(key: string) {
+  if (!AXIS[key]) throw new Error(`unknown axis: ${key}`);
+  return `${key}::text`;
+}
+
+export function parseFilters(raw: string | null): Filters {
+  if (!raw) return {};
+  const f = JSON.parse(raw) as Filters;
+  for (const k of Object.keys(f)) {
+    // '!축' 키는 제외 조건 (차트의 '기타' 막대를 누를 때)
+    if (!AXIS[k.replace(/^!/, "")] || !Array.isArray(f[k]) || f[k].length === 0) delete f[k];
+    else f[k] = f[k].map(String);
+  }
+  return f;
+}
+
+export class Q {
+  params: unknown[] = [];
+  p(v: unknown) {
+    this.params.push(v);
+    return `$${this.params.length}`;
+  }
+  // 값 목록 일치. NULL은 '미분류' 값으로 고른다.
+  match(key: string, vals: string[]) {
+    const c = col(key);
+    const real = vals.filter((v) => v !== NULL);
+    const parts: string[] = [];
+    if (real.length) parts.push(`${c} = any(${this.p(real)}::text[])`);
+    if (vals.includes(NULL)) parts.push(`${key} is null`);
+    return `(${parts.join(" or ") || "false"})`;
+  }
+  where(f: Filters, extra: string[] = []) {
+    const w = Object.entries(f).map(([k, v]) => (k.startsWith("!") ? `not coalesce(${this.match(k.slice(1), v)}, false)` : this.match(k, v)));
+    w.push(...extra);
+    return w.length ? `where ${w.join(" and ")}` : "";
+  }
+  // 수집일 범위 (YYYY-MM-DD, 양 끝 포함)
+  dates(from: string | null, to: string | null) {
+    const w: string[] = [];
+    if (from) w.push(`executed_at >= ${this.p(from)}::date`);
+    if (to) w.push(`executed_at < ${this.p(to)}::date + 1`);
+    return w;
+  }
+}
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+export function parseDate(v: string | null) {
+  return v && DAY.test(v) ? v : null;
+}
+
+export function grainOf(keys: string[], metric?: string) {
+  keys = keys.map((k) => k.replace(/^!/, ""));
+  return (metric && METRIC[metric]?.grain === "c") || keys.some((k) => AXIS[k]?.grain === "c") ? "c" : "r";
+}
+
+export const TABLE = { r: "dash.response_fact", c: "dash.citation_fact" } as const;
+
+// 응답 단위 지표. 인용 테이블에서는 응답이 여러 행으로 늘어나므로 distinct로 센다.
+export function metricExpr(metric: string, grain: "r" | "c", hasSeries: boolean) {
+  const resp = grain === "r" ? "count(*)" : "count(distinct response_id)";
+  const rate = (flag: string) =>
+    grain === "r"
+      ? `avg(${flag}::int)::float8`
+      : `(count(distinct response_id) filter (where ${flag}))::float8 / nullif(count(distinct response_id), 0)`;
+  switch (metric) {
+    case "mention": return rate("mentioned");
+    case "own": return rate("own_cited");
+    case "responses": return `${resp}::float8`;
+    case "citations": return "count(*)::float8";
+    case "top3": return "avg((position <= 3)::int)::float8"; // 인용 단위 지표(grain 'c')
+    case "share": return hasSeries
+      ? "count(*)::float8 / sum(count(*)) over (partition by x)"
+      : "count(*)::float8 / sum(count(*)) over ()";
+    default: throw new Error(`unknown metric: ${metric}`);
+  }
+}
+
+// 축 값 정규화: null → '__null'. 값이 많은 축(top)은 상위 N개 밖을 '__other'로 접는다.
+export function folded(key: string, alias: string, limit: number | undefined, from: string, where: string) {
+  const c = col(key);
+  const base = `coalesce(${c}, '${NULL}')`;
+  if (!limit) return { expr: base, cte: "" };
+  const cte = `${alias}_top as (select coalesce(${c}, '${NULL}') v from ${from} ${where} group by 1 order by count(*) desc limit ${limit})`;
+  return { expr: `case when ${base} in (select v from ${alias}_top) then ${base} else '${OTHER}' end`, cte };
+}
+
+export { NULL, OTHER };
