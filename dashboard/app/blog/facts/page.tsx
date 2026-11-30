@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import Link from "next/link";
 import { Suspense } from "react";
 import { GuideEditor } from "@/components/GuideEditor";
@@ -7,6 +8,7 @@ import { renderMd } from "@/lib/blog/md";
 export const metadata = { title: "팩트 시트 | 인포시즈 GEO" };
 
 async function Facts() {
+  await connection(); // 빌드 때 DB를 읽지 않는다(편집 내용이 바로 보이게, 미리보기 배포에는 DB가 없음)
   const f = await getDoc("facts");
   return (
     <GuideEditor kind="facts" body={f.body_md} note={f.note} at={f.created_at}>

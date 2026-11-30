@@ -29,7 +29,7 @@ export async function POST() {
       findGaps(),
       bsql<{ title: string }[]>`select spec->>'title' as title from blog.topics where status <> 'rejected'`,
     ]);
-    const topics = await proposeTopics(await systemPrompt(), topicsPrompt(gaps, existing.map((r) => r.title)));
+    const topics = await proposeTopics(await systemPrompt(), topicsPrompt(gaps, existing.map((r) => r.title)), { phase: "propose" });
     const ids: number[] = [];
     for (const s of topics) {
       // 키워드는 같은 시장·단계 질문군의 근거 후보 안에서만, 근거 수치는 데이터에서 붙인다

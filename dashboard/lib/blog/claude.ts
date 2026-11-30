@@ -5,6 +5,21 @@ import { z } from "zod";
 import { extractSources, finalText } from "./sources";
 import type { TraceBlock } from "./guide-items";
 import { TopicSpecSchema, type TopicSpec } from "./types";
+import { bsql } from "./db";
+import { addUsage, costUsd, ZERO, type Usage } from "./usage";
+
+export type UsageTag = { phase: string; topic_id?: number | null; draft_id?: number | null };
+
+// 호출 비용 기록. 실패해도 생성 흐름은 막지 않는다
+async function record(tag: UsageTag | undefined, model: string, u: Usage) {
+  if (!tag) return;
+  try {
+    await bsql`insert into blog.usage (topic_id, draft_id, phase, model, input, output, cache_write, cache_read, searches, cost_usd)
+      values (${tag.topic_id ?? null}, ${tag.draft_id ?? null}, ${tag.phase}, ${model}, ${u.input}, ${u.output}, ${u.cache_write}, ${u.cache_read}, ${u.searches}, ${costUsd(model, u)})`;
+  } catch (e) {
+    console.error("usage record failed", e);
+  }
+}
 
 const client = new Anthropic(); // ANTHROPIC_API_KEY
 
@@ -14,12 +29,13 @@ export const SONNET = "claude-sonnet-5-5";
 // 웹 검색이 길어지면 pause_turn으로 멈춘다. 같은 대화를 다시 보내면 서버가 이어서 한다.
 export async function generate(opts: {
   model: string; system: string; user: string; webSearch: boolean;
-  maxUses?: number; effort?: "low" | "medium" | "high"; budgetMs?: number;
+  maxUses?: number; effort?: "low" | "medium" | "high"; budgetMs?: number; tag?: UsageTag;
 }) {
   const { maxUses = 6, effort = "high", budgetMs = 270_000 } = opts;
   const messages: Anthropic.Beta.BetaMessageParam[] = [{ role: "user", content: opts.user }];
   const allBlocks: unknown[] = [];
   const start = Date.now();
+  let usage = ZERO;
   for (let i = 0; i < 6; i++) {
     // Vercel maxDuration(300s) 전에 우리 쪽에서 끊어 catch가 실패를 기록하게 한다
     const left = budgetMs - (Date.now() - start);
@@ -38,6 +54,8 @@ export async function generate(opts: {
       .finalMessage();
 
     allBlocks.push(...msg.content);
+    usage = addUsage(usage, msg.usage);
+    if (msg.stop_reason !== "pause_turn") await record(opts.tag, opts.model, usage);
     if (msg.stop_reason === "pause_turn") {
       messages.push({ role: "assistant", content: msg.content });
       continue;
@@ -52,21 +70,25 @@ export async function generate(opts: {
   throw new Error("too many pause_turn continuations");
 }
 
-export async function proposeTopics(system: string, user: string): Promise<TopicSpec[]> {
-  const res = await client.messages.parse({
+export async function proposeTopics(system: string, user: string, tag?: UsageTag): Promise<TopicSpec[]> {
+  // 출력이 길어(주제 5개 × 키워드 근거) 스트리밍으로 받는다. 비용은 파싱 전에 기록
+  const Schema = z.object({ topics: z.array(TopicSpecSchema) });
+  const msg = await client.messages.stream({
     model: OPUS,
-    max_tokens: 16000,
-    output_config: { effort: "high", format: zodOutputFormat(z.object({ topics: z.array(TopicSpecSchema) })) },
+    max_tokens: 32000,
+    output_config: { effort: "high", format: zodOutputFormat(Schema) },
     system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
     messages: [{ role: "user", content: user }],
-  }, { signal: AbortSignal.timeout(270_000) });
-  if (!res.parsed_output) throw new Error(`no parsed output (stop_reason: ${res.stop_reason})`);
-  return res.parsed_output.topics;
+  }, { signal: AbortSignal.timeout(270_000) }).finalMessage();
+  await record(tag, OPUS, addUsage(ZERO, msg.usage));
+  if (msg.stop_reason !== "end_turn") throw new Error(`topic proposal stopped: ${msg.stop_reason}`);
+  const text = msg.content.flatMap((b) => (b.type === "text" ? [b.text] : [])).join("");
+  return Schema.parse(JSON.parse(text)).topics;
 }
 
 const TraceSchema = z.object({ blocks: z.array(z.object({ i: z.number(), ids: z.array(z.string()), why: z.string() })) });
 
-export async function traceBlocks(p: { system: string; user: string }): Promise<TraceBlock[]> {
+export async function traceBlocks(p: { system: string; user: string }, tag?: UsageTag): Promise<TraceBlock[]> {
   const res = await client.messages.parse({
     model: SONNET,
     max_tokens: 16000,
@@ -74,6 +96,7 @@ export async function traceBlocks(p: { system: string; user: string }): Promise<
     system: [{ type: "text", text: p.system, cache_control: { type: "ephemeral" } }],
     messages: [{ role: "user", content: p.user }],
   }, { signal: AbortSignal.timeout(270_000) });
+  await record(tag, SONNET, addUsage(ZERO, res.usage));
   if (!res.parsed_output) throw new Error(`no parsed output (stop_reason: ${res.stop_reason})`);
   return res.parsed_output.blocks;
 }
