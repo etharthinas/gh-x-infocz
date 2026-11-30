@@ -216,3 +216,8 @@ select {
   .rp-kwlive mark.kw { animation: rp-sweep 0.7s cubic-bezier(0.25, 1, 0.5, 1) var(--kwd, 0ms) both; }
 }
 @keyframes rp-sweep { from { background-size: 0 0.62em; } }
+
+/* 키워드 카드 음영: 질문 비중만큼 왼쪽부터 채운다 */
+.rp-kw-fill { transform-origin: left; animation: rp-kw-grow 900ms cubic-bezier(.2,.7,.2,1) both; opacity: .9; }
+@keyframes rp-kw-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) { .rp-kw-fill { animation: none; } }

@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { ChannelIcon } from "@/components/ChannelIcon";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Check } from "@/lib/blog/check";
 import { verifyFlags } from "@/lib/blog/check";
@@ -107,7 +108,7 @@ export function BlogTopic({ id }: { id: string }) {
                 {channels.map((c) => (
                   <button key={c} onClick={() => { setChannel(c); setDraftId(null); }}
                     className={`rounded-lg px-3 py-1.5 text-[13px] ${c === ch ? "bg-canvas font-medium text-ink ring-1 ring-line" : "text-ink-2 hover:text-ink"}`}>
-                    {CHANNEL_LABEL[c]}
+                    <span className="inline-flex items-center gap-1.5"><ChannelIcon channel={c} />{CHANNEL_LABEL[c]}</span>
                   </button>
                 ))}
                 <select value={draft?.id ?? ""} onChange={(e) => setDraftId(e.target.value)} className="ml-auto rounded-lg border border-line bg-surface py-1 pl-2 pr-7 text-[13px]" aria-label="버전">
@@ -117,7 +118,7 @@ export function BlogTopic({ id }: { id: string }) {
               {draft?.feedback && <p className="mt-3 rounded-lg bg-canvas px-3 py-2 font-sans text-[13px] text-ink-2">이 버전의 수정 요청: {draft.feedback}</p>}
               {draft && (
                 <div className="mt-10 flex flex-wrap items-center gap-2 text-[14px] text-[var(--b-muted)]">
-                  <span className="b-chip">{CHANNEL_LABEL[draft.channel]}</span>
+                  <span className="b-chip inline-flex items-center gap-1.5"><ChannelIcon channel={draft.channel} />{CHANNEL_LABEL[draft.channel]}</span>
                   <span className="b-chip">{TYPE[s.type]}</span>
                   <span className="ml-1">v{draft.version} · {DSTATUS[draft.status]} · {new Date(draft.updated_at).toLocaleDateString("ko-KR")}</span>
                 </div>
@@ -172,7 +173,7 @@ export function BlogTopic({ id }: { id: string }) {
                     {([draft.channel === "blog_ko" ? "blog_en" : "blog_ko", "naver", "linkedin"] as const).map((c) => (
                       <button key={c} disabled={busy} onClick={() => post({ action: "derive", channel: c })}
                         className="rounded-lg bg-surface px-3 py-1.5 ring-1 ring-line disabled:opacity-40">
-                        {DERIVE_LABEL[c]}{derived(c) && " (다시)"}
+                        <span className="inline-flex items-center gap-1.5"><ChannelIcon channel={c} />{DERIVE_LABEL[c]}{derived(c) && " (다시)"}</span>
                       </button>
                     ))}
                   </div>

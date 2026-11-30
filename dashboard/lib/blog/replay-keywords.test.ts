@@ -71,3 +71,10 @@ test("blockPlaces and topicKeywords", () => {
   assert.deepEqual(topicKeywords({ keywords: [{ term: "", tier: "core" }, { term: "a", tier: "x" }, { term: "b", tier: "core", role: "primary", place: ["title", "nope"], why: "w" }] }),
     [{ term: "b", tier: "core", role: "primary", place: ["title"], why: "w" }]);
 });
+
+test("kwStat reads shares and counts from evidence", async () => {
+  const { kwStat } = await import("./replay-keywords.ts");
+  const s = kwStat("질문 31개 중 6개(19%)의 팬아웃 검색에 엔진이 추가 · 인용 페이지 314곳의 주제 키워드 · 이 검색 4건에 경쟁사 노출, 인포시즈 0건 · 인용 표기 '지식 그래프 생성' 100%");
+  assert.deepEqual(s, { share: 19, asked: "6/31", pages: 314, compOnly: 4, variant: 100 });
+  assert.equal(kwStat(undefined).share, null);
+});

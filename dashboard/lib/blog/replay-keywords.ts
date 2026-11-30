@@ -139,3 +139,16 @@ export function blockPlaces(blocks: string[]): KwPlace[] {
   const lead = blocks.findIndex((b, i) => i > 0 && !/^(#|\||[-*] |\d+\. |>|---)/.test(b));
   return blocks.map((b, i) => (i === 0 && /^#\s/.test(b) ? "title" : i === lead ? "lead" : /^##\s/.test(b) ? "h2" : "body"));
 }
+
+// evidence 문자열에서 시각화할 수치를 뽑는다: 질문 비중(%), 인용 페이지 수, 경쟁사만 노출된 검색 수, 인용 표기 비중
+export type KwStat = { share: number | null; asked: string | null; pages: number | null; compOnly: number | null; variant: number | null };
+export function kwStat(evidence: string | undefined): KwStat {
+  const s = evidence ?? "";
+  const q = s.match(/질문\s*(\d+)개\s*중\s*(\d+)개(?:\s*\((\d+)%\))?/);
+  const share = q ? (q[3] ? Number(q[3]) : Math.round((Number(q[2]) / Number(q[1])) * 100)) : null;
+  const pages = s.match(/인용 페이지\s*([\d,]+)곳/);
+  const comp = s.match(/검색\s*([\d,]+)건에 경쟁사/);
+  const variant = s.match(/인용 표기[^·]*?(\d+)%/);
+  const n = (m: RegExpMatchArray | null) => (m ? Number(m[1].replace(/,/g, "")) : null);
+  return { share, asked: q ? `${q[2]}/${q[1]}` : null, pages: n(pages), compOnly: n(comp), variant: variant ? Number(variant[1]) : null };
+}

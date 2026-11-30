@@ -1,12 +1,13 @@
 "use client";
 import { ArrowCounterClockwise, Pause, Play, SkipForward } from "@phosphor-icons/react";
+import { ChannelIcon } from "@/components/ChannelIcon";
 import Link from "next/link";
 import { type CSSProperties, type ReactNode, type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AXIS } from "@/lib/axes";
 import { checkDraft, metaDescription, RULES, splitFrontmatter } from "@/lib/blog/check";
 import { renderMd } from "@/lib/blog/md";
 import { changes, host, matchGap, opening, plain, plan, segKey, shortRule, stats, stripFlags, type Plan, type ReplayData, type Seg } from "@/lib/blog/replay";
-import { blockPlaces, kwRegex, kwStatus, markKeywords, PLACE_LABEL, tagFates, type KwPlace, type RKeyword } from "@/lib/blog/replay-keywords";
+import { blockPlaces, kwRegex, kwStat, kwStatus, markKeywords, PLACE_LABEL, tagFates, type KwPlace, type RKeyword } from "@/lib/blog/replay-keywords";
 import { CHANNEL_LABEL } from "@/lib/blog/types";
 import { TYPE } from "./Blog";
 
@@ -367,6 +368,9 @@ function Keywords({ kws, c }: { kws: RKeyword[]; c: Ctx }) {
   const live = c.now("kw"), picked = c.on("kw-pick"), pickLive = c.now("kw-pick");
   const per = (c.ms("kw") * 0.75) / kws.length, pper = (c.ms("kw-pick") * 0.6) / kws.length;
   let n = 0;
+  // 카드 음영 = 질문 비중. 가장 큰 키워드를 가득 채운 기준으로 상대 길이를 쓴다(10~20%대끼리도 차이가 보이게)
+  const stats = new Map(kws.map((k) => [k.term, kwStat(k.evidence)]));
+  const maxShare = Math.max(1, ...[...stats.values()].map((x) => x.share ?? 0));
   return (
     <div id="rp-kw" className="rp-anchor rp-in mt-4 rounded-xl border border-line bg-surface p-4">
       <p className="text-[12px] font-medium text-accent">키워드 고르기</p>
@@ -383,15 +387,37 @@ function Keywords({ kws, c }: { kws: RKeyword[]; c: Ctx }) {
                   const i = n++, main = picked && k.role === "primary";
                   return (
                     <li key={k.term} data-follow={live || (pickLive && main) ? "" : undefined}
-                      className={`${live ? "rp-in" : ""} ${main && pickLive ? "rp-pulse" : ""} rounded-lg border p-2.5 transition-[border-color,box-shadow,opacity] duration-500 ${main ? "border-accent shadow-[0_0_0_3px_var(--accent-soft)]" : "border-line"} ${picked && !main ? "bg-canvas" : "bg-surface"}`}
+                      className={`${live ? "rp-in" : ""} ${main && pickLive ? "rp-pulse" : ""} relative overflow-hidden rounded-lg border p-2.5 transition-[border-color,box-shadow,opacity] duration-500 ${main ? "border-accent shadow-[0_0_0_3px_var(--accent-soft)]" : "border-line"} bg-surface`}
                       style={live ? delay(i * per) : undefined}>
+                      {(() => {
+                        const st = stats.get(k.term)!;
+                        return st.share != null && (
+                          <span aria-hidden className="rp-kw-fill absolute inset-y-0 left-0 bg-accent-soft"
+                            style={{ width: `${(st.share / maxShare) * 100}%`, ...(live ? delay(i * per + 250) : {}) }} />
+                        );
+                      })()}
+                      <div className="relative">
                       <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
                         <span className={`text-[14px] ${main ? "font-semibold text-[var(--b-title)]" : "font-medium text-ink"}`}>{k.term}</span>
                         {main && <span className={`${pickLive ? "rp-pop" : ""} rounded bg-accent px-1.5 text-[11px] font-medium text-white`}>주 키워드</span>}
                         {picked && !main && <span className="text-[11px] text-ink-3">보조</span>}
                       </p>
-                      <p className="mt-1 text-[12px] leading-snug text-ink-2">{k.evidence || k.why}</p>
-                      {k.evidence && k.why && <p className="mt-0.5 text-[12px] leading-snug text-ink-3">→ {k.why}</p>}
+                      {(() => {
+                        const st = stats.get(k.term)!;
+                        return (st.share != null || st.pages != null || st.compOnly != null) && (
+                          <p className="mt-1.5 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-[12px] text-ink-2">
+                            {st.share != null && <span><b className="text-[18px] font-semibold tabular-nums text-accent">{st.share}%</b> 질문 {st.asked}</span>}
+                            {st.pages != null && <span><b className="tabular-nums text-ink">{st.pages.toLocaleString()}</b> 인용 페이지</span>}
+                            {st.compOnly != null && st.compOnly > 0 && <span className="text-[var(--rp-gap)]"><b className="tabular-nums">{st.compOnly}</b> 경쟁사만 노출</span>}
+                            {st.variant != null && <span>표기 <b className="tabular-nums text-ink">{st.variant}%</b></span>}
+                          </p>
+                        );
+                      })()}
+                      {/* 수치를 위에 따로 보여 주면 근거 문장은 빼고 이유만 남긴다 */}
+                      {stats.get(k.term)!.share == null && <p className="mt-1 text-[12px] leading-snug text-ink-2">{k.evidence || k.why}</p>}
+                      {(stats.get(k.term)!.share != null ? k.why || k.evidence : k.evidence && k.why) && (
+                        <p className="mt-1 text-[12px] leading-snug text-ink-3">→ {stats.get(k.term)!.share != null ? k.why || k.evidence : k.why}</p>
+                      )}
                       {picked && k.place.length > 0 && (
                         <p className="mt-2 flex flex-wrap gap-1">
                           {k.place.map((pl, j) => (
@@ -399,6 +425,7 @@ function Keywords({ kws, c }: { kws: RKeyword[]; c: Ctx }) {
                           ))}
                         </p>
                       )}
+                      </div>
                     </li>
                   );
                 })}
@@ -795,7 +822,7 @@ function MediaCard({ i, c, root, child, rules, kws }: { i: number; c: Ctx; root:
   return (
     <li ref={ref} data-follow={c.now("fan") || live ? "" : undefined} className={`rounded-xl border bg-surface p-4 transition-colors duration-500 ${live ? "border-accent/60" : "border-line"}`}>
       <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[12px]">
-        <span className="text-[14px] font-semibold text-ink">{CHANNEL_LABEL[child.channel]}</span>
+        <span className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-ink"><ChannelIcon channel={child.channel} size={16} />{CHANNEL_LABEL[child.channel]}</span>
         <span className="tabular-nums text-ink-3">{n0(b.size)}{b.unit} · 소제목 {b.h2}개 · 표 {b.tables}개 · 문단 {b.paras}개 · {b.lang}</span>
       </p>
       <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,300px)]">
