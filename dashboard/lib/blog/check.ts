@@ -15,7 +15,7 @@ export function metaDescription(meta: string | null): string | null {
 export type Check = { key: string; label: string; ok: boolean; detail: string };
 
 // 가이드 6절 분량·소제목 기준. en은 단어 수, 나머지는 글자 수(참고 자료 섹션 제외).
-const RULES: Record<Channel, { min: number; max: number; unit: "chars" | "words"; h2: [number, number] }> = {
+export const RULES: Record<Channel, { min: number; max: number; unit: "chars" | "words"; h2: [number, number] }> = {
   blog_ko: { min: 4000, max: 6000, unit: "chars", h2: [5, 9] },
   blog_en: { min: 1200, max: 2000, unit: "words", h2: [4, 10] },
   naver: { min: 2500, max: 4000, unit: "chars", h2: [4, 6] },
@@ -29,13 +29,18 @@ export function verifyFlags(md: string) {
 }
 export const verifyCount = (md: string) => verifyFlags(md).length;
 
+// 분량: en은 단어 수, 나머지는 글자 수. 참고 자료 섹션은 뺀다
+export function measure(raw: string, channel: Channel) {
+  const body = splitFrontmatter(raw).body.split(/\n##\s*(참고 자료|References|Sources)\s*\n/)[0];
+  return { body, size: RULES[channel].unit === "words" ? body.split(/\s+/).filter(Boolean).length : body.length };
+}
+
 export function checkDraft(raw: string, channel: Channel): Check[] {
   const md = splitFrontmatter(raw).body;
   const r = RULES[channel];
-  const body = md.split(/\n##\s*(참고 자료|References|Sources)\s*\n/)[0];
+  const { body, size } = measure(raw, channel);
   const lines = body.split("\n");
   const h2 = lines.filter((l) => /^##\s/.test(l)).length;
-  const size = r.unit === "words" ? body.split(/\s+/).filter(Boolean).length : body.length;
   const out: Check[] = [];
 
   if (channel !== "linkedin") {

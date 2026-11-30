@@ -147,6 +147,7 @@ export function BlogTopic({ id }: { id: string }) {
             <p className="text-[12px] text-ink-3">주제</p>
             <h1 className="mt-1 text-[15px] font-semibold leading-snug">{s.title}</h1>
             <p className="mt-2 text-ink-2">{s.rationale}</p>
+            <Link href={`/blog/${id}/process`} className="mt-3 inline-block font-medium text-accent hover:underline">작성 과정 보기 →</Link>
             <details className="mt-3 text-ink-2">
               <summary className="cursor-pointer">주제 상세 (질의, 개요, 필요한 팩트)</summary>
               <div className="mt-2 space-y-3">
