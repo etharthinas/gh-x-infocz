@@ -86,3 +86,18 @@ export function derivePrompt(s: TopicSpec, channel: Channel, source: string) {
     "<source>\n" + source + "\n</source>",
   ].filter(Boolean).join("\n");
 }
+
+// 가이드 반영 추적: 블록마다 실제로 따른 가이드 항목 번호를 고른다
+export function tracePrompt(guide: string, blocks: string[]) {
+  return {
+    system: [
+      "블로그 초안의 각 블록이 아래 작성 가이드의 어느 번호 항목을 따르는지 표시한다.",
+      "- 블록이 그 항목을 실제로 반영한 경우만 고른다. 블록마다 0~4개, 근거가 약하면 비워 둔다.",
+      "- ids에는 가이드의 [1-3] 같은 번호를 대괄호 없이 그대로 쓴다. 없는 번호는 쓰지 않는다.",
+      "- why는 한국어 한 문장(80자 이내)으로 무엇을 어떻게 반영했는지 쓴다.",
+      "- 따르는 항목이 없는 블록은 출력하지 않는다.",
+      "<guide>\n" + guide + "\n</guide>",
+    ].join("\n"),
+    user: blocks.map((b, i) => `<block i="${i}">\n${b}\n</block>`).join("\n"),
+  };
+}

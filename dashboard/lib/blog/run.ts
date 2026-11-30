@@ -1,71 +1,130 @@
 import "server-only";
 import { after } from "next/server";
 import type postgres from "postgres";
-import { checkDraft } from "./check";
-import { generate, OPUS, SONNET } from "./claude";
+import { checkDraft, fixFeedback } from "./check";
+import { generate, OPUS, SONNET, traceBlocks } from "./claude";
 import { bsql } from "./db";
+import { getGuide } from "./guide";
+import { buildTrace, guideItems, numberedGuide, type Trace } from "./guide-items";
 import { chainStep } from "./internal";
-import { derivePrompt, researchPrompt, revisePrompt, systemPrompt, writePrompt } from "./prompts";
+import { draftBlocks } from "./md";
+import { derivePrompt, researchPrompt, revisePrompt, systemPrompt, tracePrompt, writePrompt } from "./prompts";
 import type { Source } from "./sources";
 import type { Channel, TopicSpec } from "./types";
 
 type DraftRow = {
   id: number; topic_id: number; channel: Channel; parent_id: number | null; feedback: string | null; notes: string | null; sources: Source[];
+  body_md: string | null; fixed: boolean;
 };
 type ParentRow = { channel: Channel; body_md: string; notes: string | null; sources: Source[] };
 
 const merge = (...lists: Source[][]) => [...new Map(lists.flat().map((x) => [x.url, x])).values()];
 
-// 초안 한 건의 다음 한 단계만 실행한다(Vercel Hobby 300초 한도).
-// 원본: notes 없으면 조사(웹 검색) → 저장 후 내부 호출로 다음 함수에서 집필. notes 있으면 집필(검색 없음).
-// 같은 채널 원본 수정: 부모 notes로 집필 한 번. 파생·파생 수정: SONNET 한 번.
+// 본문을 블록으로 나눠 블록별로 따른 가이드 항목을 고른다(SONNET 한 번)
+export async function traceDraft(body: string): Promise<Trace> {
+  const g = await getGuide();
+  const blocks = draftBlocks(body);
+  const raw = await traceBlocks(tracePrompt(numberedGuide(g.body_md), blocks));
+  return buildTrace(raw, guideItems(g.body_md), blocks.length, g.id);
+}
+
+// 완료된 초안의 추적만 다시 계산한다(상태는 그대로). 실패는 로그만 남긴다
+export async function retrace(id: number) {
+  try {
+    const [d] = await bsql<{ body_md: string | null }[]>`select body_md from blog.drafts where id = ${id} and status in ('ready', 'approved')`;
+    if (!d?.body_md) return;
+    const trace = await traceDraft(d.body_md);
+    await bsql`update blog.drafts set trace = ${bsql.json(trace)} where id = ${id} and status in ('ready', 'approved')`;
+    console.log(`retrace ${id}: ${trace.blocks.length} blocks`);
+  } catch (e) {
+    console.error(`retrace ${id} failed:`, e);
+  }
+}
+
+// 초안 한 건의 다음 한 단계만 실행한다(Vercel Hobby 300초 한도). 마지막 단계 전까지 status는 writing.
+// 1) 원본이고 notes 없음 → 조사(웹 검색)  2) body_md 없음 → 집필·수정·파생  3) 점검 실패가 있고 아직 안 고침 → 자동 수정 한 번
+// 4) 가이드 추적 → ready. 단계마다 저장 후 내부 호출로 다음 함수를 띄우므로 재시도는 멈춘 단계부터 이어진다.
 export async function runDraft(id: number, origin: string) {
   const t0 = Date.now();
   let phase = "load";
   try {
-    const [d] = await bsql<DraftRow[]>`select id, topic_id, channel, parent_id, feedback, notes, sources from blog.drafts where id = ${id}`;
+    const [d] = await bsql<DraftRow[]>`
+      select id, topic_id, channel, parent_id, feedback, notes, sources, body_md, fixed from blog.drafts where id = ${id}`;
     if (!d) return console.error("runDraft: draft not found", id);
     const [t] = await bsql<{ spec: TopicSpec }[]>`select spec from blog.topics where id = ${d.topic_id}`;
     const parent = d.parent_id
       ? (await bsql<ParentRow[]>`select channel, body_md, notes, sources from blog.drafts where id = ${d.parent_id}`)[0]
       : null;
     const derived = d.channel === "naver" || d.channel === "linkedin";
-    const system = await systemPrompt();
+    const log = () => console.log(`runDraft ${id} ${phase} ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+    // status = 'writing' 조건으로 저장: 중복 실행이 이미 끝난 결과를 덮어쓰지 않게
+    const saved = (rows: readonly unknown[]) => {
+      if (!rows.length) console.warn(`runDraft ${id} ${phase}: draft no longer writing, result dropped`);
+      return rows.length > 0;
+    };
+    const next = async () => {
+      log();
+      phase = "chain";
+      await chainStep(id, origin);
+    };
 
     if (!parent && d.notes == null) {
       phase = "research";
-      const out = await generate({ model: OPUS, system, user: researchPrompt(t.spec, d.channel), webSearch: true, maxUses: 6, effort: "medium" });
+      const out = await generate({ model: OPUS, system: await systemPrompt(), user: researchPrompt(t.spec, d.channel), webSearch: true, maxUses: 6, effort: "medium" });
       if (!out.text.trim()) throw new Error("empty research notes");
-      await bsql`update blog.drafts set notes = ${out.text}, sources = ${bsql.json(out.sources)}, updated_at = now() where id = ${id}`;
-      console.log(`runDraft ${id} research ${((Date.now() - t0) / 1000).toFixed(1)}s`);
-      phase = "chain";
-      await chainStep(id, origin);
-      return;
+      if (!saved(await bsql`update blog.drafts set notes = ${out.text}, sources = ${bsql.json(out.sources)}, updated_at = now()
+                 where id = ${id} and status = 'writing' returning id`)) return;
+      return await next();
     }
 
-    let model = SONNET, user: string, base: Source[] = [];
-    if (!parent) {
-      phase = "write";
-      model = OPUS; user = writePrompt(t.spec, d.channel, d.notes!); base = d.sources;
-    } else if (parent.channel === d.channel && !derived) {
-      phase = "revise";
-      await bsql`update blog.drafts set notes = ${parent.notes} where id = ${id}`;
-      model = OPUS; user = revisePrompt(t.spec, d.channel, parent.body_md, d.feedback ?? "", parent.notes); base = parent.sources;
-    } else if (parent.channel === d.channel) {
-      phase = "revise-derived";
-      user = revisePrompt(t.spec, d.channel, parent.body_md, d.feedback ?? "", null);
-    } else {
-      phase = "derive";
-      user = derivePrompt(t.spec, d.channel, parent.body_md);
+    if (d.body_md == null) {
+      let model = SONNET, user: string, base: Source[] = [];
+      if (!parent) {
+        phase = "write";
+        model = OPUS; user = writePrompt(t.spec, d.channel, d.notes!); base = d.sources;
+      } else if (parent.channel === d.channel && !derived) {
+        phase = "revise";
+        await bsql`update blog.drafts set notes = ${parent.notes} where id = ${id}`;
+        model = OPUS; user = revisePrompt(t.spec, d.channel, parent.body_md, d.feedback ?? "", parent.notes); base = parent.sources;
+      } else if (parent.channel === d.channel) {
+        phase = "revise-derived";
+        user = revisePrompt(t.spec, d.channel, parent.body_md, d.feedback ?? "", null);
+      } else {
+        phase = "derive";
+        user = derivePrompt(t.spec, d.channel, parent.body_md);
+      }
+      const out = await generate({ model, system: await systemPrompt(), user, webSearch: false });
+      if (!saved(await bsql`update blog.drafts set body_md = ${out.text}, sources = ${bsql.json(merge(base, out.sources))},
+                 checks = ${bsql.json(checkDraft(out.text, d.channel))}, updated_at = now()
+                 where id = ${id} and status = 'writing' returning id`)) return;
+      return await next();
     }
-    const out = await generate({ model, system, user, webSearch: false });
-    const checks = checkDraft(out.text, d.channel);
-    // status = 'writing' 조건: 중복 실행이 이미 끝난 결과를 덮어쓰지 않게
-    const [done] = await bsql`update blog.drafts set body_md = ${out.text}, sources = ${bsql.json(merge(base, out.sources))}, checks = ${bsql.json(checks)},
-               status = 'ready', error = null, updated_at = now() where id = ${id} and status = 'writing' returning id`;
-    if (!done) return console.warn(`runDraft ${id} ${phase}: draft no longer writing, result dropped`);
+
+    const checks = checkDraft(d.body_md, d.channel);
+    if (!d.fixed && checks.some((c) => !c.ok)) {
+      // 2단계와 같은 모델: 원본·원본 수정은 OPUS + 조사 메모(수정본은 2단계에서 부모 notes를 복사해 둠), 파생은 SONNET
+      phase = "fix";
+      const out = await generate({
+        model: derived ? SONNET : OPUS, system: await systemPrompt(), webSearch: false,
+        user: revisePrompt(t.spec, d.channel, d.body_md, fixFeedback(checks), derived ? null : d.notes),
+      });
+      if (!saved(await bsql`update blog.drafts set body_md = ${out.text}, sources = ${bsql.json(merge(d.sources, out.sources))},
+                 checks = ${bsql.json(checkDraft(out.text, d.channel))}, fixed = true, updated_at = now()
+                 where id = ${id} and status = 'writing' returning id`)) return;
+      return await next();
+    }
+
+    phase = "trace";
+    let trace: Trace | null = null;
+    try {
+      trace = await traceDraft(d.body_md);
+    } catch (e) {
+      console.error(`runDraft ${id} trace failed, finishing without trace:`, e);
+    }
+    if (!saved(await bsql`update blog.drafts set trace = ${trace ? bsql.json(trace) : null}, status = 'ready', error = null, updated_at = now()
+               where id = ${id} and status = 'writing' returning id`)) return;
     await bsql`update blog.topics set status = 'drafted', error = null, updated_at = now() where id = ${d.topic_id} and status in ('writing', 'failed')`;
-    console.log(`runDraft ${id} ${phase} ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+    log();
   } catch (e) {
     const raw = e instanceof Error ? e.message : String(e);
     const msg = (e as Error)?.name === "AbortError" || /aborted/i.test(raw) ? "생성 시간 초과 (270초). 다시 시도하세요." : raw;

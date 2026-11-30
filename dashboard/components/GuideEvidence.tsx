@@ -12,6 +12,11 @@ let seq = 0;
 // React는 dangerouslySetInnerHTML 안쪽을 건드리지 않으므로 html이 같은 동안 끼워 넣은 노드가 유지된다
 export function GuideEvidence({ html }: { html: string }) {
   const [open, setOpen] = useState<Open[]>([]);
+  // 가이드 본문은 Suspense 안에서 늦게 붙으므로 초안 배지(/blog/guide#g-5.1-2)의 앵커를 붙은 뒤 직접 찾아간다. id에 점이 있어 getElementById
+  useEffect(() => {
+    const id = decodeURIComponent(location.hash.slice(1));
+    if (id) document.getElementById(id)?.scrollIntoView();
+  }, []);
 
   function onClick(e: React.MouseEvent) {
     const btn = (e.target as HTMLElement).closest<HTMLElement>("button.g-ev");

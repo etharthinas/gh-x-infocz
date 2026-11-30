@@ -80,3 +80,21 @@ test("bundled guide: renderer, items and prompt agree", () => {
   assert.equal(new Set(ids).size, ids.length);
   assert.ok(!numberedGuide(g).includes("[근거]"));
 });
+
+test("buildTrace drops unknown ids, out-of-range and duplicate blocks", async () => {
+  const { buildTrace } = await import("./guide-items.ts");
+  const items = [{ id: "1-1", text: "a" }, { id: "5.1-2", text: "b" }, { id: "6.2b-1", text: "c" }];
+  const t = buildTrace([
+    { i: 2, ids: ["5.1-2", "9-9", "5.1-2"], why: "w" },
+    { i: 0, ids: ["1-1"], why: "x" },
+    { i: 0, ids: ["6.2b-1"], why: "dup" },
+    { i: 5, ids: ["1-1"], why: "oob" },
+    { i: 1.5, ids: ["1-1"], why: "frac" },
+    { i: 1, ids: ["nope"], why: "none" },
+  ], items, 3, 7);
+  assert.deepEqual(t, {
+    guide_id: 7,
+    items: [{ id: "1-1", text: "a" }, { id: "5.1-2", text: "b" }],
+    blocks: [{ i: 0, ids: ["1-1"], why: "x" }, { i: 2, ids: ["5.1-2"], why: "w" }],
+  });
+});

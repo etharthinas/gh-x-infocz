@@ -54,3 +54,22 @@ export function checkDraft(raw: string, channel: Channel): Check[] {
   out.push({ key: "banned", label: "금지 표현", ok: hit.length === 0, detail: hit.join(", ") });
   return out;
 }
+
+// 가이드 8절 점검 항목. 자동 보완(runDraft)과 "점검 항목 고치기"가 같은 문구로 고쳐 달라고 한다
+const RULE_TEXT: Record<string, string> = {
+  title: "H1 제목 한 줄로 시작하고, 제목은 실제 질문 문장이거나 질문에 대한 답으로 쓴다.",
+  answer_first: "H1 바로 아래 첫 문단 2~3문장에 정의·결론을 먼저 쓴다. 소제목·표·목록으로 시작하지 않는다.",
+  headings: "소제목(##) 수를 채널 기준 범위에 맞춘다.",
+  table: "핵심 비교나 정리를 표로 1개 이상 넣는다.",
+  numbers: "수치를 1개 이상 넣고, 외부 수치마다 출처를 단다.",
+  length: "분량을 채널 범위 안으로 맞춘다(참고 자료 제외). 늘릴 때도 새 사실을 지어내지 않는다.",
+  banned: "금지 표현을 구체적인 말로 바꾼다.",
+};
+
+export function fixFeedback(checks: Check[]): string {
+  const failed = checks.filter((c) => !c.ok);
+  return [
+    "자동 점검에서 아래 항목이 기준에 맞지 않는다. 이 항목만 고치고 나머지 내용·사실·출처는 유지한다.",
+    ...failed.map((c) => `- ${c.label}${c.detail ? ` (${c.detail})` : ""}: ${RULE_TEXT[c.key] ?? "가이드 기준에 맞춘다."}`),
+  ].join("\n");
+}

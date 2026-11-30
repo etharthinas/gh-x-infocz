@@ -3,6 +3,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { extractSources, finalText } from "./sources";
+import type { TraceBlock } from "./guide-items";
 import { TopicSpecSchema, type TopicSpec } from "./types";
 
 const client = new Anthropic(); // ANTHROPIC_API_KEY
@@ -61,4 +62,18 @@ export async function proposeTopics(system: string, user: string): Promise<Topic
   }, { signal: AbortSignal.timeout(270_000) });
   if (!res.parsed_output) throw new Error(`no parsed output (stop_reason: ${res.stop_reason})`);
   return res.parsed_output.topics;
+}
+
+const TraceSchema = z.object({ blocks: z.array(z.object({ i: z.number(), ids: z.array(z.string()), why: z.string() })) });
+
+export async function traceBlocks(p: { system: string; user: string }): Promise<TraceBlock[]> {
+  const res = await client.messages.parse({
+    model: SONNET,
+    max_tokens: 16000,
+    output_config: { effort: "low", format: zodOutputFormat(TraceSchema) },
+    system: [{ type: "text", text: p.system, cache_control: { type: "ephemeral" } }],
+    messages: [{ role: "user", content: p.user }],
+  }, { signal: AbortSignal.timeout(270_000) });
+  if (!res.parsed_output) throw new Error(`no parsed output (stop_reason: ${res.stop_reason})`);
+  return res.parsed_output.blocks;
 }

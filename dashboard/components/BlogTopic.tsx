@@ -3,13 +3,15 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Check } from "@/lib/blog/check";
 import { verifyCount } from "@/lib/blog/check";
-import { renderMd } from "@/lib/blog/md";
+import type { Trace } from "@/lib/blog/guide-items";
+import { draftBlocks, renderMd } from "@/lib/blog/md";
 import { CHANNEL_LABEL, type Channel, type TopicSpec } from "@/lib/blog/types";
 
 type Draft = {
   id: string; channel: Channel; version: number; parent_id: string | null; body_md: string | null;
   sources: { url: string; title: string }[]; feedback: string | null; checks: Check[]; notes: string | null;
   status: "writing" | "ready" | "approved" | "failed"; error: string | null; created_at: string; updated_at: string;
+  trace: Trace | null; fixed: boolean;
 };
 type Data = { topic: { id: string; status: string; spec: TopicSpec; error: string | null }; drafts: Draft[] };
 const ORDER: Channel[] = ["blog_ko", "blog_en", "naver", "linkedin"];
@@ -25,6 +27,9 @@ export function BlogTopic({ id }: { id: string }) {
   const [now, setNow] = useState(0);
 
   const [busy, setBusy] = useState(false);
+  const [showTrace, setShowTrace] = useState(false);
+  // 가이드 반영 분석 요청 후 결과가 올 때까지(최대 3분) 폴링한다
+  const [tracing, setTracing] = useState<{ id: string; until: number } | null>(null);
 
   const load = useCallback(async (): Promise<Data | null> => {
     try {
@@ -37,10 +42,11 @@ export function BlogTopic({ id }: { id: string }) {
   }, [id]);
   useEffect(() => { load(); }, [load]);
   useEffect(() => {
-    if (!data?.drafts.some((d) => d.status === "writing")) return;
+    const waitTrace = tracing && now < tracing.until && !data?.drafts.find((d) => d.id === tracing.id)?.trace;
+    if (!data?.drafts.some((d) => d.status === "writing") && !waitTrace) return;
     const h = setInterval(load, 5000);
     return () => clearInterval(h);
-  }, [data, load]);
+  }, [data, load, tracing, now]);
 
   const channels = useMemo(() => ORDER.filter((c) => data?.drafts.some((d) => d.channel === c)), [data]);
   const ch = channel ?? channels[0] ?? null;
@@ -104,12 +110,25 @@ export function BlogTopic({ id }: { id: string }) {
             </div>
             {draft?.feedback && <p className="mt-3 rounded-lg bg-surface px-3 py-2 text-[13px] text-ink-2">이 버전의 수정 요청: {draft.feedback}</p>}
             <div className="mt-4 rounded-2xl border border-line bg-surface p-5 md:p-8">
-              {draft?.status === "writing" && !stuck && <p className="text-ink-2">{!isOriginal ? "작성 중입니다. 1~3분 걸립니다." : !draft.parent_id && !draft.notes ? "조사 중 (웹 검색, 최대 4~5분)" : "집필 중 (2~4분)"}</p>}
+              {draft && (draft.status === "ready" || draft.status === "approved") && (
+                <div className="mb-4 flex flex-wrap items-center gap-2 text-[13px]">
+                  {draft.trace ? (
+                    <label className="flex items-center gap-1.5 text-ink-2"><input type="checkbox" checked={showTrace} onChange={(e) => setShowTrace(e.target.checked)} /> 가이드 반영 보기</label>
+                  ) : tracing?.id === draft.id && now < tracing.until ? (
+                    <span className="text-ink-2">가이드 반영 분석 중 (1분 안팎)</span>
+                  ) : (
+                    <button disabled={busy} onClick={async () => { if (await post({ action: "trace" })) setTracing({ id: draft.id, until: Date.now() + 3 * 60_000 }); }}
+                      className="rounded-lg px-3 py-1.5 ring-1 ring-line disabled:opacity-40">가이드 반영 분석</button>
+                  )}
+                </div>
+              )}
+              {draft?.status === "writing" && !stuck && <p className="text-ink-2">{!isOriginal ? "작성 중입니다. 1~3분 걸립니다." : !draft.parent_id && !draft.notes ? "조사 중 (웹 검색, 최대 4~5분)" : "집필 중 (2~4분)"}{draft.body_md && " · 점검 보완·가이드 분석 중"}</p>}
               {(draft?.status === "failed" || stuck) && (
                 <div><p className="text-red-600 dark:text-red-400">{stuck ? "6분 넘게 응답이 없습니다. 다시 시도할 수 있습니다." : `실패: ${draft?.error}`}</p>
                   <button disabled={busy} onClick={() => post({ action: "retry" })} className="mt-3 rounded-lg px-3 py-1.5 text-[13px] ring-1 ring-line disabled:opacity-40">다시 시도</button></div>
               )}
-              {draft?.body_md && draft.status !== "writing" && <article className="prose-blog" dangerouslySetInnerHTML={{ __html: renderMd(draft.body_md) }} />}
+              {draft?.body_md && draft.status !== "writing" && (showTrace && draft.trace ? <TraceView body={draft.body_md} trace={draft.trace} />
+                : <article className="prose-blog" dangerouslySetInnerHTML={{ __html: renderMd(draft.body_md) }} />)}
             </div>
             {draft?.notes && (
               <details className="mt-4 rounded-2xl border border-line bg-surface p-5 text-[13px]">
@@ -142,6 +161,9 @@ export function BlogTopic({ id }: { id: string }) {
                   ))}
                   <li className={verifyCount(draft.body_md ?? "") ? "text-amber-600 dark:text-amber-400" : "text-ink-2"}>확인 필요 표시 {verifyCount(draft.body_md ?? "")}곳</li>
                 </ul>
+                {draft.checks.some((c) => !c.ok) && (
+                  <button disabled={busy} onClick={() => post({ action: "fix" })} className="mt-2 rounded-lg px-3 py-1.5 ring-1 ring-line disabled:opacity-40">점검 항목 고치기</button>
+                )}
               </div>
               <form onSubmit={async (e) => { e.preventDefault(); if (await post({ action: "revise", feedback })) setFeedback(""); }}>
                 <label htmlFor="fb" className="font-semibold text-ink">수정 요청</label>
@@ -158,6 +180,33 @@ export function BlogTopic({ id }: { id: string }) {
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+// 블록마다 따른 가이드 항목 번호를 옆에(좁은 화면에서는 아래에) 붙인다. 블록 번호는 추적 때와 같은 draftBlocks 기준
+function TraceView({ body, trace }: { body: string; trace: Trace }) {
+  const text = new Map(trace.items.map((x) => [x.id, x.text]));
+  const byBlock = new Map(trace.blocks.map((b) => [b.i, b]));
+  return (
+    <div>
+      {draftBlocks(body).map((block, i) => {
+        const t = byBlock.get(i);
+        return (
+          <div key={i} className="md:grid md:grid-cols-[minmax(0,1fr)_120px] md:gap-4">
+            <div className="prose-blog min-w-0" dangerouslySetInnerHTML={{ __html: renderMd(block) }} />
+            {t && (
+              <div tabIndex={0} className="group -mt-2 mb-4 flex flex-wrap content-start items-start gap-1 text-[12px] leading-snug outline-none md:mt-1 md:mb-0">
+                {t.ids.map((id) => (
+                  <a key={id} href={`/blog/guide#g-${id}`} title={text.get(id)}
+                    className="rounded bg-accent-soft px-1.5 py-0.5 font-medium text-accent hover:ring-1 hover:ring-accent">{id}</a>
+                ))}
+                {t.why && <p className="hidden w-full text-ink-2 group-hover:block group-focus-within:block">{t.why}</p>}
+              </div>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 }

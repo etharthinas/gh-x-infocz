@@ -22,3 +22,9 @@ test("single tildes stay literal; double tildes strike through", () => {
   assert.ok(html.includes("21~34%") && html.includes("1,500~2,500자"));
   assert.ok(renderMd("~~x~~").includes("<del>x</del>"));
 });
+
+test("draftBlocks drops frontmatter and blank space, keeps top-level blocks", async () => {
+  const { draftBlocks } = await import("./md.ts");
+  const b = draftBlocks(`---\ntitle: x\n---\n\n# 제목\n\n첫 문단\n둘째 줄\n\n- a\n- b\n\n| a | b |\n|---|---|\n| 1 | 2 |\n`);
+  assert.deepEqual(b, ["# 제목", "첫 문단\n둘째 줄", "- a\n- b", "| a | b |\n|---|---|\n| 1 | 2 |"]);
+});

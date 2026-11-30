@@ -98,3 +98,10 @@ test("blog_en answer-first uses a 120-word limit", () => {
   assert.equal(byKey(md(110), "blog_en").answer_first, true);
   assert.equal(byKey(md(130), "blog_en").answer_first, false);
 });
+
+test("fixFeedback lists only failed checks with the guide rule", async () => {
+  const { fixFeedback } = await import("./check.ts");
+  const fb = fixFeedback(checkDraft(good.replace(/\| 구분[\s\S]*?\| A \| B \|\n/, ""), "blog_ko"));
+  assert.match(fb, /- 표: .*표로 1개 이상/);
+  assert.ok(!fb.includes("소제목 수"));
+});

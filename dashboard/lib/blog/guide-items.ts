@@ -63,3 +63,23 @@ export function numberedGuide(md: string) {
     .join("")
     .replace(/ ?\[근거\]\(\/\?[^)\s]*\)/g, "");
 }
+
+// 초안 문단별 가이드 반영. items는 인용된 항목의 당시 문장만 저장해 가이드가 바뀌어도 보기가 유지된다
+export type TraceBlock = { i: number; ids: string[]; why: string };
+export type Trace = { guide_id: number | null; items: { id: string; text: string }[]; blocks: TraceBlock[] };
+
+// 모델 출력 검증: 범위 밖 블록·없는 항목 id는 버린다
+export function buildTrace(raw: TraceBlock[], items: { id: string; text: string }[], n: number, guideId: number | null): Trace {
+  const known = new Set(items.map((x) => x.id));
+  const seen = new Set<number>();
+  const blocks: TraceBlock[] = [];
+  for (const b of raw) {
+    if (!Number.isInteger(b.i) || b.i < 0 || b.i >= n || seen.has(b.i)) continue;
+    const ids = [...new Set(b.ids.filter((id) => known.has(id)))];
+    if (!ids.length) continue;
+    seen.add(b.i);
+    blocks.push({ i: b.i, ids, why: String(b.why ?? "").slice(0, 300) });
+  }
+  const cited = new Set(blocks.flatMap((b) => b.ids));
+  return { guide_id: guideId, items: items.filter((x) => cited.has(x.id)), blocks: blocks.sort((a, b) => a.i - b.i) };
+}

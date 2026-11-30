@@ -29,6 +29,8 @@ create table if not exists blog.drafts (
 );
 create index if not exists drafts_topic on blog.drafts (topic_id);
 alter table blog.drafts add column if not exists notes text;  -- 원본 조사 메모(null이면 아직 조사 전)
+alter table blog.drafts add column if not exists trace jsonb;  -- 블록별 가이드 반영 {guide_id, items, blocks} (lib/blog/guide-items.ts Trace)
+alter table blog.drafts add column if not exists fixed boolean not null default false;  -- 점검 실패 자동 수정을 이미 했는지
 
 -- 작성 가이드 버전. 최신 행이 현재 가이드, 비어 있으면 lib/blog/guide.md를 쓴다
 create table if not exists blog.guides (
