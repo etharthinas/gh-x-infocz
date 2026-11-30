@@ -21,8 +21,9 @@ export async function chainStep(id: number, origin: string) {
     body: JSON.stringify({ id }),
     signal: AbortSignal.timeout(15_000),
   }).catch((e) => {
-    // 생성 시간 초과 문구와 섞이지 않게 원인을 바꿔 쓴다
-    throw new Error(`다음 단계 호출 실패 (${(e as Error)?.name === "TimeoutError" ? "15초 응답 없음" : "네트워크"})`);
+    // 응답만 늦은 경우(콜드 스타트) 다음 단계는 이미 돌고 있을 수 있다. 실패로 찍지 않는다 — 정말 안 돌았으면 6분 뒤 재시도 가능
+    if ((e as Error)?.name === "TimeoutError") return console.warn(`chainStep ${id}: no response in 15s, assuming next step started`);
+    throw new Error("다음 단계 호출 실패 (네트워크)");
   });
-  if (!res.ok) throw new Error(`다음 단계 호출 실패 (${res.status})`);
+  if (res && !res.ok) throw new Error(`다음 단계 호출 실패 (${res.status})`);
 }
