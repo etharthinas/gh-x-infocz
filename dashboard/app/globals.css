@@ -82,6 +82,13 @@ select {
 
 /* 블로그 구역: blog.infocz.ai(inblog) 글 스타일. 라이트 값은 그쪽 CSS 그대로, 다크는 같은 대비로 맞춘 값 */
 .blog-root {
+  --b-cta: #111111; --b-cta-ink: #ffffff;
+  /* blog.infocz.ai 팔레트: 흰 바탕, 진회색 글자, zinc 회색, 강조 #1A69FF. @theme 변수는 :root에서 이미 풀리므로 --color-*도 같이 덮는다 */
+  --canvas: #fafafa; --surface: #ffffff; --surface-2: #f4f4f5; --line: #e5e5e5;
+  --ink: #111111; --ink-2: #52525b; --ink-3: #71717a; --accent: #1a69ff; --accent-soft: #eef4ff;
+  --color-canvas: var(--canvas); --color-surface: var(--surface); --color-surface-2: var(--surface-2); --color-line: var(--line);
+  --color-ink: var(--ink); --color-ink-2: var(--ink-2); --color-ink-3: var(--ink-3);
+  --color-accent: var(--accent); --color-accent-soft: var(--accent-soft);
   --b-text: #242424; --b-title: #292929; --b-muted: #71717a; --b-line: #e5e5e5;
   --b-link: #1a73e8; --b-link-hover: #216cce; --b-chip: rgb(229 231 235 / 0.6); --b-chip-ink: #4b5563;
   --b-th: rgb(247 246 243); --b-td-line: rgb(233 233 231); --b-quote: #44403c; --b-code: #f5f2f0;
@@ -93,6 +100,9 @@ select {
 }
 @media (prefers-color-scheme: dark) {
   :root:where(:not([data-theme="light"])) .blog-root {
+    --b-cta: #f0efec; --b-cta-ink: #111111;
+    --canvas: #141413; --surface: #1c1c1b; --surface-2: #232322; --line: #34332f;
+    --ink: #f0efec; --ink-2: #c3c2b7; --ink-3: #8f8e86; --accent: #5b93ff; --accent-soft: #1d2a44;
     --b-text: #dcdbd6; --b-title: #f0efec; --b-muted: #a1a1aa; --b-line: #34332f;
     --b-link: #6ea8fe; --b-link-hover: #8fbcff; --b-chip: rgb(255 255 255 / 0.08); --b-chip-ink: #c3c2b7;
     --b-th: #232322; --b-td-line: #34332f; --b-quote: #a8a29e; --b-code: #2a2a28;
