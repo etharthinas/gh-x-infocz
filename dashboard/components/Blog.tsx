@@ -60,7 +60,7 @@ export function Blog() {
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <h1 className="text-3xl font-semibold leading-[1.3] tracking-tight text-[var(--b-title)] md:text-[40px]">블로그</h1>
-          <p className="mt-2 text-[15px] text-[var(--b-muted)]">GEO 공백에서 주제를 제안받고, 승인한 주제의 초안을 받습니다. <Link href="/blog/guide" className="text-accent underline underline-offset-2">작성 가이드</Link></p>
+          <p className="mt-2 text-[15px] text-[var(--b-muted)]">GEO 공백에서 주제를 제안받고, 승인한 주제의 초안을 받습니다. <Link href="/blog/guide" className="text-accent underline underline-offset-2">작성 가이드</Link> · <Link href="/blog/facts" className="text-accent underline underline-offset-2">팩트 시트</Link></p>
         </div>
         <button onClick={generate} disabled={busy} className="rounded-md bg-[var(--b-cta)] px-4 py-2 text-[14px] font-medium text-[var(--b-cta-ink)] hover:opacity-90 disabled:opacity-50">
           {busy ? "주제 찾는 중… (1~2분)" : "주제 5개 제안받기"}

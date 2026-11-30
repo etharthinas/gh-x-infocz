@@ -1,12 +1,9 @@
 import "server-only";
-import { readFileSync } from "node:fs";
-import path from "node:path";
-import { getGuide } from "./guide";
+import { getDoc, getGuide } from "./guide";
 import { numberedGuide } from "./guide-items";
 import type { Gap } from "./gaps";
 import { CHANNEL_LABEL, deriveLang, type Channel, type TopicSpec } from "./types";
 
-const read = (f: string) => readFileSync(path.join(process.cwd(), "lib/blog", f), "utf8");
 
 // 가이드는 DB의 최신 버전, 팩트 시트는 배포 고정. 둘 다 system에 두고 캐시한다
 export async function systemPrompt() {
@@ -16,7 +13,7 @@ export async function systemPrompt() {
     "외부 사실은 웹 검색으로 확인한 것만 쓰고, 본문 끝 '## 참고 자료'(영문은 '## References')에 URL을 단다.",
     "가이드 항목 앞의 [1-3] 같은 표시는 항목 번호다. 본문에 옮겨 쓰지 않는다.",
     "<guide>\n" + numberedGuide((await getGuide()).body_md) + "\n</guide>",
-    "<facts>\n" + read("facts.md") + "\n</facts>",
+    "<facts>\n" + (await getDoc("facts")).body_md + "\n</facts>",
   ].join("\n\n");
 }
 

@@ -72,8 +72,11 @@ export function renderMd(raw: string): string {
   const html = marked.parse(body, { async: false }) as string;
   // 메타 설명은 글 머리(H1) 바로 아래 부제 자리에 둔다
   const h1 = html.match(/^<h1[^>]*>[\s\S]*?<\/h1>\n?/);
-  return h1 ? h1[0] + note + html.slice(h1[0].length) : note + html;
+  return markVerify(h1 ? h1[0] + note + html.slice(h1[0].length) : note + html);
 }
+
+// [확인 필요: …]/[verify: …] 표시를 형광펜으로. 이미 이스케이프된 HTML의 텍스트만 감싼다(<, " 없음)
+const markVerify = (html: string) => html.replace(/\[(?:확인 필요|verify)[^\]<]*\]/g, (m) => `<mark class="verify-flag">${m}</mark>`);
 
 // 초안 본문(frontmatter 제외)을 최상위 블록으로 나눈다. 가이드 추적의 블록 번호와 화면 표시가 같은 함수를 쓴다
 export const draftBlocks = (raw: string) =>

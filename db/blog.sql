@@ -40,6 +40,12 @@ create table if not exists blog.guides (
     created_at timestamptz not null default now()
 );
 
+-- 같은 테이블에 팩트 시트 버전도 둔다(kind = 'facts')
+alter table blog.guides add column if not exists kind text not null default 'guide';
+do $$ begin
+    alter table blog.guides add constraint guides_kind check (kind in ('guide', 'facts'));
+exception when duplicate_object then null; end $$;
+
 -- PostgREST(anon/authenticated)로는 닿지 않게 한다
 revoke all on schema blog from public;
 

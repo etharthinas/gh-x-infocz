@@ -23,9 +23,11 @@ const RULES: Record<Channel, { min: number; max: number; unit: "chars" | "words"
 };
 const BANNED = ["혁신적", "획기적", "압도적", "최고의", "오늘날 급변", "revolutionary", "game-changing", "cutting-edge", "seamless"];
 
-export function verifyCount(md: string) {
-  return (md.match(/\[(확인 필요|verify)[^\]]*\]/g) ?? []).length;
+// 본문의 [확인 필요: …]/[verify: …] 표시들(문서 순서). 화면의 <mark class="verify-flag">와 같은 순서
+export function verifyFlags(md: string) {
+  return md.match(/\[(?:확인 필요|verify)[^\]<]*\]/g) ?? [];
 }
+export const verifyCount = (md: string) => verifyFlags(md).length;
 
 export function checkDraft(raw: string, channel: Channel): Check[] {
   const md = splitFrontmatter(raw).body;
