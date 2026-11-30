@@ -3,9 +3,10 @@ import { ArrowCounterClockwise, Pause, Play, SkipForward } from "@phosphor-icons
 import Link from "next/link";
 import { type CSSProperties, type ReactNode, type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { AXIS } from "@/lib/axes";
-import { checkDraft, RULES } from "@/lib/blog/check";
+import { checkDraft, metaDescription, RULES, splitFrontmatter } from "@/lib/blog/check";
 import { renderMd } from "@/lib/blog/md";
 import { changes, host, matchGap, opening, plain, plan, segKey, shortRule, stats, stripFlags, type Plan, type ReplayData, type Seg } from "@/lib/blog/replay";
+import { blockPlaces, kwRegex, kwStatus, markKeywords, PLACE_LABEL, tagFates, type KwPlace, type RKeyword } from "@/lib/blog/replay-keywords";
 import { CHANNEL_LABEL } from "@/lib/blog/types";
 import { TYPE } from "./Blog";
 
@@ -151,8 +152,8 @@ export function BlogReplay({ data }: { data: ReplayData }) {
       </div>
 
       <Stage n={1} title="주제 선정" state={state(1)} jump={jump}
-        note={data.segs.length ? `질문군 ${data.segs.length}개 → 빈자리 ${data.gaps.length}곳 → 주제 ${data.batch.length}개` : `주제 ${data.batch.length}개`}>
-        <Geo d={data} c={ctx} />
+        note={(data.segs.length ? `질문군 ${data.segs.length}개 → 빈자리 ${data.gaps.length}곳 → 주제 ${data.batch.length}개` : `주제 ${data.batch.length}개`) + (p.kws.length ? ` → 키워드 ${p.kws.length}개` : "")}>
+        <Geo d={data} c={ctx} kws={p.kws} />
       </Stage>
       <Stage n={2} title="리서치" state={state(2)} jump={jump}
         note={root?.notes ? `웹 검색 · 출처 ${root.sources.length}곳 · 메모 ${p.notes.reduce((a, x) => a + x.items.length, 0)}줄` : ""}>
@@ -244,7 +245,7 @@ function Typed({ text, ms, delay = 0, still }: { text: string; ms: number; delay
 const delay = (ms: number): CSSProperties => ({ animationDelay: `${Math.round(ms)}ms` });
 
 /* 1단계: GEO 지도 → 빈자리 15곳 → Claude가 고른 주제 */
-function Geo({ d, c }: { d: ReplayData; c: Ctx }) {
+function Geo({ d, c, kws }: { d: ReplayData; c: Ctx; kws: RKeyword[] }) {
   const rank = new Map(d.gaps.map((g, i) => [segKey(g), i]));
   const mine = matchGap(d.topic.spec, d.gaps);
   const from = (spec: ReplayData["topic"]["spec"]) => { const g = matchGap(spec, d.gaps); return g ? `rp-seg-${segKey(g)}` : null; };
@@ -351,6 +352,61 @@ function Geo({ d, c }: { d: ReplayData; c: Ctx }) {
           </div>
         </div>
       )}
+      {kws.length > 0 && c.on("kw") && <Keywords kws={kws} c={c} />}
+    </div>
+  );
+}
+
+// 키워드 고르기: 근거와 함께 층위별로 놓이고, 주 키워드가 드러난 뒤 키워드마다 들어갈 자리가 붙는다
+const TIER: [RKeyword["tier"], string, string][] = [
+  ["core", "핵심어", "이 주제를 가리키는 말"],
+  ["variant", "인용 많은 표기", "인용 페이지가 더 많이 쓴 표기"],
+  ["modifier", "공통 수식어", "엔진이 어느 질문에나 붙이는 말"],
+];
+function Keywords({ kws, c }: { kws: RKeyword[]; c: Ctx }) {
+  const live = c.now("kw"), picked = c.on("kw-pick"), pickLive = c.now("kw-pick");
+  const per = (c.ms("kw") * 0.75) / kws.length, pper = (c.ms("kw-pick") * 0.6) / kws.length;
+  let n = 0;
+  return (
+    <div id="rp-kw" className="rp-anchor rp-in mt-4 rounded-xl border border-line bg-surface p-4">
+      <p className="text-[12px] font-medium text-accent">키워드 고르기</p>
+      <p className="mt-1 text-[13px] text-ink-2">AI 엔진이 이 질문군에 답하며 실제로 검색한 말에서, 근거가 있는 것만 골라 들어갈 자리를 정했어요.</p>
+      <div className="mt-3 grid gap-4 md:auto-cols-fr md:grid-flow-col">
+        {TIER.map(([t, label, note]) => {
+          const list = kws.filter((k) => k.tier === t);
+          if (!list.length) return null;
+          return (
+            <div key={t} className={`min-w-0 ${t === "core" && list.length > 2 ? "md:col-span-2" : ""}`}>
+              <p className="text-[12px] text-ink-3"><b className="font-semibold text-ink">{label}</b> · {note}</p>
+              <ul className={`mt-2 grid gap-2 ${t === "core" && list.length > 2 ? "sm:grid-cols-2" : ""}`}>
+                {list.map((k) => {
+                  const i = n++, main = picked && k.role === "primary";
+                  return (
+                    <li key={k.term} data-follow={live || (pickLive && main) ? "" : undefined}
+                      className={`${live ? "rp-in" : ""} ${main && pickLive ? "rp-pulse" : ""} rounded-lg border p-2.5 transition-[border-color,box-shadow,opacity] duration-500 ${main ? "border-accent shadow-[0_0_0_3px_var(--accent-soft)]" : "border-line"} ${picked && !main ? "bg-canvas" : "bg-surface"}`}
+                      style={live ? delay(i * per) : undefined}>
+                      <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className={`text-[14px] ${main ? "font-semibold text-[var(--b-title)]" : "font-medium text-ink"}`}>{k.term}</span>
+                        {main && <span className={`${pickLive ? "rp-pop" : ""} rounded bg-accent px-1.5 text-[11px] font-medium text-white`}>주 키워드</span>}
+                        {picked && !main && <span className="text-[11px] text-ink-3">보조</span>}
+                      </p>
+                      <p className="mt-1 text-[12px] leading-snug text-ink-2">{k.evidence || k.why}</p>
+                      {k.evidence && k.why && <p className="mt-0.5 text-[12px] leading-snug text-ink-3">→ {k.why}</p>}
+                      {picked && k.place.length > 0 && (
+                        <p className="mt-2 flex flex-wrap gap-1">
+                          {k.place.map((pl, j) => (
+                            <span key={pl} className={`${pickLive ? "rp-pop" : ""} rounded bg-accent-soft px-1.5 py-px text-[11px] text-accent`} style={pickLive ? delay((main ? 0 : 500) + i * pper + j * 90) : undefined}>{PLACE_LABEL[pl]}</span>
+                          ))}
+                        </p>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -474,14 +530,30 @@ function Writing({ p, c }: { p: Plan; c: Ctx }) {
   const text = new Map(root.trace?.items.map((x) => [x.id, x.text]) ?? []);
   const why = new Map(root.trace?.blocks.map((t) => [t.i, t]) ?? []);
   const scale = r.max * 1.15;
+  // 키워드: 원본 머리의 메타 설명도 제목 블록과 함께 보여 주고, 쓴 부분에서 키워드 상태를 잰다
+  const kws = p.kws;
+  const fm = useMemo(() => { const m = kws.length ? splitFrontmatter(root.body_md!).meta : null; return m && metaDescription(m) ? `---\n${m}\n---\n` : ""; }, [kws, root.body_md]);
+  const places = useMemo(() => blockPlaces(p.blocks), [p.blocks]);
+  const ks = kws.length ? kwStatus(fm + clean.slice(0, upto).join("\n\n"), kws) : null;
+  const lines: { key: string; ok: boolean; label: string; short: string; extra?: string | number }[] = [
+    ...live.map((x) => ({ key: x.key, ok: x.ok, label: LIVE_RULES[x.key](r, unit), short: LIVE_RULES[x.key](r, unit), extra: x.key === "headings" ? h2 : undefined })),
+    ...(ks ? [
+      ...(ks.primary ? [
+        { key: "kw-title", ok: ks.primary.places.includes("title"), label: "제목에 주 키워드", short: "제목에 주 키워드" },
+        { key: "kw-lead", ok: ks.primary.places.includes("lead"), label: "첫 문단에 주 키워드", short: "첫 문단에 주 키워드" },
+      ] : []),
+      ...(ks.total ? [{ key: "kw-cover", ok: ks.found / ks.total >= 0.6, label: "보조 키워드", short: `보조 ${ks.found}/${ks.total}`, extra: `${ks.found}/${ks.total}` }] : []),
+      { key: "kw-density", ok: upto > 0 && !ks.over.length, label: "반복 1,000자당 3회 이하", short: "반복 적정" },
+    ] : []),
+  ];
 
   const rules = (
     <ul className="space-y-1.5 text-[12px]">
-      {live.map((x) => (
-        <li key={x.key} className="flex items-center gap-2">
+      {lines.map((x) => (
+        <li key={x.key} className={`flex items-center gap-2 ${x.key === "kw-title" ? "mt-2.5 border-t border-line pt-2.5" : ""}`}>
           <span key={String(x.ok)} className={`grid h-4 w-4 shrink-0 place-items-center rounded-full text-[10px] font-bold ${x.ok ? "rp-pop bg-[var(--rp-ok)] text-white" : "ring-1 ring-inset ring-line text-transparent"}`}>✓</span>
-          <span className={x.ok ? "text-ink" : "text-ink-3"}>{LIVE_RULES[x.key](r, unit)}</span>
-          {x.key === "headings" && <span className="ml-auto tabular-nums text-ink-3">{h2}</span>}
+          <span className={x.ok ? "text-ink" : "text-ink-3"}>{x.label}</span>
+          {x.extra !== undefined && <span className="ml-auto tabular-nums text-ink-3">{x.extra}</span>}
         </li>
       ))}
       <li className="pt-1">
@@ -500,9 +572,9 @@ function Writing({ p, c }: { p: Plan; c: Ctx }) {
         <p className="mb-2 text-[12px] font-medium text-ink">{CHANNEL_LABEL[root.channel]} 규칙</p>
         <div className="xl:hidden">
           <ul className="flex flex-wrap gap-x-3 gap-y-1 text-[11px]">
-            {live.map((x) => (
+            {lines.map((x) => (
               <li key={x.key} className={`flex items-center gap-1 ${x.ok ? "text-ink" : "text-ink-3"}`}>
-                <span key={String(x.ok)} className={x.ok ? "rp-pop text-[var(--rp-ok)]" : ""}>{x.ok ? "✓" : "○"}</span>{LIVE_RULES[x.key](r, unit)}{x.key === "headings" && ` · ${h2}`}
+                <span key={String(x.ok)} className={x.ok ? "rp-pop text-[var(--rp-ok)]" : ""}>{x.ok ? "✓" : "○"}</span>{x.short}{x.key === "headings" && ` · ${h2}`}
               </li>
             ))}
             <li className="tabular-nums text-ink-2">{n0(size)}{unit}</li>
@@ -519,9 +591,15 @@ function Writing({ p, c }: { p: Plan; c: Ctx }) {
               <div key={i} data-sec={i}>
                 {p.blocks.slice(s.from, s.to).map((b, j) => {
                   const bi = s.from + j, t = why.get(bi);
+                  const md = (bi === 0 ? fm : "") + (flagsOn ? b : clean[bi]);
+                  const html = renderMd(md);
                   return (
-                    <div key={bi} data-follow={now ? "" : undefined} className={`rp-row grid grid-cols-[minmax(0,1fr)] gap-x-5 lg:grid-cols-[minmax(0,1fr)_190px] ${now ? "rp-wipe" : ""}`} style={now ? delay(j * per) : undefined}>
-                      <div className="prose-blog rp-block min-w-0" dangerouslySetInnerHTML={{ __html: renderMd(flagsOn ? b : clean[bi]) }} />
+                    <div key={bi} data-follow={now ? "" : undefined} className={`rp-row grid grid-cols-[minmax(0,1fr)] gap-x-5 lg:grid-cols-[minmax(0,1fr)_190px] ${now ? "rp-wipe rp-kwlive" : ""}`}
+                      style={now ? { ...delay(j * per), ["--kwd" as string]: `${Math.round(j * per + 650)}ms` } : undefined}>
+                      <div className="min-w-0">
+                        <div className="prose-blog rp-block" dangerouslySetInnerHTML={{ __html: kws.length ? markKeywords(html, kws) : html }} />
+                        {kws.length > 0 && <KwNote kws={kws} md={bi === 0 ? fm + clean[bi] : clean[bi]} place={places[bi]} now={now} at={j * per + 900} />}
+                      </div>
                       {t && (
                         <aside className={`${now ? "rp-in" : ""} mb-3 self-start border-l-2 border-accent/50 pl-2.5 text-[11.5px] leading-snug lg:mb-0 lg:mt-1`} style={now ? delay(j * per + 350) : undefined}>
                           {t.ids.slice(0, 2).map((id) => (
@@ -548,6 +626,55 @@ function Writing({ p, c }: { p: Plan; c: Ctx }) {
           );
         })}
       </div>
+    </div>
+  );
+}
+
+// 제목·첫 문단·소제목·메타 설명에 키워드가 놓이면 그 자리를 정한 배치 규칙을 작게 붙인다
+const PLACE_RULE: Partial<Record<KwPlace, string>> = { title: "제목에", lead: "첫 문단 답 안에", h2: "질문형 소제목으로", meta: "메타 설명에" };
+function KwNote({ kws, md, place, now, at }: { kws: RKeyword[]; md: string; place: KwPlace; now: boolean; at: number }) {
+  if (place === "body") return null;
+  const { meta, body } = splitFrontmatter(md);
+  const zones: [KwPlace, string][] = [[place, body], ...(place === "title" && meta ? [["meta", metaDescription(meta) ?? ""] as [KwPlace, string]] : [])];
+  const hits = zones.flatMap(([pl, text]) => kws.filter((k) => (k.place.includes(pl as never) || (k.role === "primary" && (pl === "title" || pl === "lead"))) && kwRegex(k.term).test(text)).map((k) => ({ k, pl })));
+  if (!hits.length) return null;
+  // 같은 용어가 제목과 메타 설명에 함께 놓이면 한 칩으로
+  const by = new Map<RKeyword, KwPlace[]>();
+  for (const { k, pl } of hits) by.set(k, [...(by.get(k) ?? []), pl]);
+  return (
+    <p className={`${now ? "rp-in" : ""} -mt-1 mb-3 flex flex-wrap items-center gap-1.5 text-[11.5px]`} style={now ? delay(at) : undefined}>
+      <span className="text-ink-3">키워드 배치</span>
+      {[...by].map(([k, pls]) => (
+        <span key={k.term} className="rounded bg-accent-soft px-1.5 py-px text-accent">
+          <b className={k.role === "primary" ? "font-semibold" : "font-medium"}>{k.term}</b> · 9절 {k.role === "primary" ? "주 키워드는 " : ""}{pls.length > 1 ? `${pls.map((x) => PLACE_LABEL[x]).join("·")}에` : PLACE_RULE[pls[0]]}
+        </span>
+      ))}
+    </p>
+  );
+}
+
+// 매체 변환: 키워드가 태그·해시태그로 바뀌고, 무엇이 남았는지
+const FATE: Record<string, string> = { split: "나눠서 남음", dropped: "태그에서 빠짐", modifier: "수식어라 태그 제외" };
+function TagFates({ md, kws, live, at }: { md: string; kws: RKeyword[]; live: boolean; at: number }) {
+  const { fates, tags, other } = tagFates(md, kws);
+  if (!tags.length) return null;
+  const per = 320;
+  return (
+    <div className="mt-3 border-t border-line pt-3" data-follow={live ? "" : undefined}>
+      <p className="text-[12px] text-ink-3">키워드 → 태그 <span className="ml-1">9절 핵심어만 태그로, 띄어쓰기 없이</span></p>
+      <ul className="mt-1.5 space-y-1">
+        {fates.map((f, j) => (
+          <li key={f.term} className={`${live ? "rp-in" : ""} flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12.5px]`} style={live ? delay(at + j * per) : undefined}>
+            <span className={f.fate === "kept" || f.fate === "split" ? "text-ink" : "text-ink-3 line-through decoration-ink-3/60"}>{f.term}</span>
+            <span className="text-ink-3" aria-hidden="true">→</span>
+            {(f.fate === "kept" ? [f.tag] : f.parts).map((t) => (
+              <span key={t} className={`${live ? "rp-pop" : ""} rounded bg-accent-soft px-1.5 text-accent`} style={live ? delay(at + j * per + 220) : undefined}>{t}</span>
+            ))}
+            {f.fate === "kept" ? <span className="text-[11px] text-[var(--rp-ok)]">✓</span> : <span className="text-[11px] text-ink-3">{FATE[f.fate]}</span>}
+          </li>
+        ))}
+      </ul>
+      {other.length > 0 && <p className={`${live ? "rp-in" : ""} mt-1.5 text-[12px] text-ink-3`} style={live ? delay(at + fates.length * per) : undefined}>그 밖의 태그 {other.join(" ")}</p>}
     </div>
   );
 }
@@ -647,7 +774,7 @@ function Media({ p, c, topicId, title, rules }: { p: Plan; c: Ctx; topicId: stri
       <div className="mx-auto h-5 w-px bg-line" aria-hidden="true" />
       {c.on("fan") && (
         <ol className="space-y-3">
-          {p.children.map((x, i) => <MediaCard key={x.id} i={i} c={c} root={root} child={x} rules={rules} />)}
+          {p.children.map((x, i) => <MediaCard key={x.id} i={i} c={c} root={root} child={x} rules={rules} kws={p.kws} />)}
         </ol>
       )}
       <p className="mt-3 text-[12px] text-ink-3">
@@ -659,7 +786,7 @@ function Media({ p, c, topicId, title, rules }: { p: Plan; c: Ctx; topicId: stri
   );
 }
 
-function MediaCard({ i, c, root, child, rules }: { i: number; c: Ctx; root: NonNullable<Plan["root"]>; child: Plan["children"][number]; rules: ReplayData["rules"] }) {
+function MediaCard({ i, c, root, child, rules, kws }: { i: number; c: Ctx; root: NonNullable<Plan["root"]>; child: Plan["children"][number]; rules: ReplayData["rules"]; kws: RKeyword[] }) {
   const ref = useRef<HTMLLIElement>(null);
   useFlyIn(ref, "rp-origin", i * 260);
   const b = stats(child.body_md!, child.channel);
@@ -691,6 +818,7 @@ function MediaCard({ i, c, root, child, rules }: { i: number; c: Ctx; root: NonN
               ))}
             </ul>
           )}
+          {open && kws.length > 0 && (child.channel === "naver" || child.channel === "linkedin") && <TagFates md={child.body_md!} kws={kws} live={live} at={rows.length * per + 400} />}
         </div>
         <p className="line-clamp-5 border-l-2 border-line pl-3 text-[13px] leading-relaxed text-ink-2">{opening(child.body_md!)}</p>
       </div>

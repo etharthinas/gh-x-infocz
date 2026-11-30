@@ -4,6 +4,7 @@ import { draftBlocks } from "./md.ts";
 import type { Source } from "./sources.ts";
 import { CHANNEL_LABEL, type Channel, type TopicSpec } from "./types.ts";
 import { RULES } from "./check.ts";
+import { kwChecks, topicKeywords } from "./replay-keywords.ts";
 
 // 작성 과정 재생: DB에 남은 기록(주제·초안·조사 메모·추적)만으로 단계를 다시 보여 준다. 모델 호출 없음.
 export type Seg = { market: string; stage: string; topic: string; responses: number; mention_rate: number };
@@ -103,7 +104,8 @@ export function plan(d: ReplayData) {
   const blocks = body ? draftBlocks(body) : [];
   const secs = sections(blocks);
   const notes = root?.notes ? parseNotes(root.notes) : [];
-  const checks = body && root ? checkDraft(body, root.channel) : [];
+  const kws = topicKeywords(d.topic.spec); // 키워드 이전 주제는 빈 배열 → 키워드 비트 없음
+  const checks = body && root ? [...checkDraft(body, root.channel), ...kwChecks(body, root.channel, kws)] : [];
   const flags = body ? flagContexts(body) : [];
   const size = body && root ? measure(body, root.channel).size : 0;
   const latest = new Map<Channel, RDraft>();
@@ -123,6 +125,11 @@ export function plan(d: ReplayData) {
   }
   b.push({ stage: 1, key: "propose", ms: 3000, cap: `주제 ${d.batch.length}개를 제안했어요`, focus: "rp-topics" });
   b.push({ stage: 1, key: "pick", ms: 5000, cap: `이 글의 주제: ${d.topic.spec.title}`, focus: "rp-topics" });
+  if (kws.length) {
+    const pk = kws.find((k) => k.role === "primary");
+    b.push({ stage: 1, key: "kw", ms: Math.min(5200, 1800 + kws.length * 550), cap: `키워드 고르기 · 엔진이 이 질문군에서 실제로 검색한 말 ${kws.length}개`, focus: "rp-kw" });
+    b.push({ stage: 1, key: "kw-pick", ms: 3400, cap: pk ? `주 키워드는 ${pk.term} · 키워드마다 들어갈 자리를 정했어요` : "키워드마다 들어갈 자리를 정했어요" });
+  }
 
   if (notes.length) {
     b.push({ stage: 2, key: "search", ms: 1800, cap: "Opus가 웹 검색을 시작해요 (최대 6번)", focus: "rp-s2" });
@@ -154,7 +161,7 @@ export function plan(d: ReplayData) {
   }
   b.push({ stage: b[b.length - 1].stage, key: "done", ms: 1500, cap: `끝났어요${body ? ` · 원본 1편${children.length ? `, 매체 변환 ${children.length}편` : ""}` : ""}` });
 
-  return { beats: b, root, blocks, secs, notes, checks, flags, size, children, revisions, trace };
+  return { beats: b, root, blocks, secs, notes, kws, checks, flags, size, children, revisions, trace };
 }
 export type Plan = ReturnType<typeof plan>;
 

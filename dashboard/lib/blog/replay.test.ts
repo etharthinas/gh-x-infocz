@@ -34,6 +34,11 @@ test("plan skips research when notes are missing and lists derived channels once
   assert.equal(p.revisions, 1);
   assert.equal(p.beats.at(-1)?.key, "done");
   assert.ok(plan({ ...data, drafts: [d("1", "blog_ko", null, 1, "## s\n- a https://x.com")] }).beats.some((b) => b.key === "note-0"));
+  // 키워드 없는 주제는 키워드 비트·점검 항목이 없고, 있으면 고르기 비트와 점검 항목이 붙는다
+  assert.ok(!p.beats.some((b) => b.key.startsWith("kw")) && !p.checks.some((c) => c.key.startsWith("kw")));
+  const kw = plan({ ...data, topic: { ...data.topic, spec: { ...spec, keywords: [{ term: "답", tier: "core", role: "primary", place: ["title"], why: "w" }] } as typeof spec } });
+  assert.deepEqual(kw.beats.filter((b) => b.key.startsWith("kw")).map((b) => b.key), ["kw", "kw-pick"]);
+  assert.ok(kw.checks.some((c) => c.key === "kw_primary"));
 });
 
 test("flags are stripped for writing and attached to their sentence later", () => {
