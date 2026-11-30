@@ -108,6 +108,8 @@ export const METRICS: Metric[] = [
     hint: "답변에 달린 출처 링크의 총개수. 답변 1개에 링크가 여러 개 달린다", example: "어떤 사이트·페이지가 많이 인용되는지 볼 때" },
   { key: "share", label: "출처 구성비", group: "데이터 규모", unit: "%", grain: "c",
     hint: "출처 링크를 항목별로 나눈 비율. 막대 하나의 합이 100%", example: "예: ChatGPT 출처의 40%가 뉴스" },
+  { key: "top3", label: "상위 3위 인용 비율", group: "출처 분석", unit: "%", grain: "c",
+    hint: "출처 링크 가운데 답변의 1~3번째 출처로 걸린 비율", example: "어떤 페이지가 답변 앞쪽 출처로 쓰이는지 볼 때" },
 ];
 export const METRIC = Object.fromEntries(METRICS.map((m) => [m.key, m])) as Record<string, Metric>;
 

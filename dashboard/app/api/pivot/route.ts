@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
   const sLimit = sAxis && (!sAxis.values || Object.keys(sAxis.values).length > 8) ? 7 : undefined; // 계열은 8개까지, 넘치면 '기타'
   const ss = s ? folded(s, "s", sLimit, T, where) : null;
   const ctes = [xs.cte, ss?.cte].filter(Boolean);
-  const extra = grain === "c" ? ", is_infocz" : "";
+  const extra = grain === "c" ? ", is_infocz, position" : "";
 
   const pivotSql = `${ctes.length ? `with ${ctes.join(", ")}` : ""}
     select x, s, ${metricExpr(m, grain, !!s)} as v, ${grain === "r" ? "count(*)" : "count(distinct response_id)"}::int as n

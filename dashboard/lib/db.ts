@@ -84,6 +84,7 @@ export function metricExpr(metric: string, grain: "r" | "c", hasSeries: boolean)
     case "own": return rate("own_cited");
     case "responses": return `${resp}::float8`;
     case "citations": return "count(*)::float8";
+    case "top3": return "avg((position <= 3)::int)::float8"; // 인용 단위 지표(grain 'c')
     case "share": return hasSeries
       ? "count(*)::float8 / sum(count(*)) over (partition by x)"
       : "count(*)::float8 / sum(count(*)) over ()";
