@@ -30,6 +30,14 @@ create table if not exists blog.drafts (
 create index if not exists drafts_topic on blog.drafts (topic_id);
 alter table blog.drafts add column if not exists notes text;  -- 원본 조사 메모(null이면 아직 조사 전)
 
+-- 작성 가이드 버전. 최신 행이 현재 가이드, 비어 있으면 lib/blog/guide.md를 쓴다
+create table if not exists blog.guides (
+    id         bigserial primary key,
+    body_md    text not null,
+    note       text,
+    created_at timestamptz not null default now()
+);
+
 -- PostgREST(anon/authenticated)로는 닿지 않게 한다
 revoke all on schema blog from public;
 

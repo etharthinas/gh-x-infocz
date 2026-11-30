@@ -1,18 +1,19 @@
 import "server-only";
 import { readFileSync } from "node:fs";
 import path from "node:path";
+import { getGuide } from "./guide";
 import type { Gap } from "./gaps";
 import { CHANNEL_LABEL, type Channel, type TopicSpec } from "./types";
 
 const read = (f: string) => readFileSync(path.join(process.cwd(), "lib/blog", f), "utf8");
 
-// 가이드·팩트 시트는 배포마다 고정이라 system에 두고 캐시한다
-export function systemPrompt() {
+// 가이드는 DB의 최신 버전, 팩트 시트는 배포 고정. 둘 다 system에 두고 캐시한다
+export async function systemPrompt() {
   return [
     "당신은 인포시즈(INFOCZ)의 콘텐츠 에디터다. 아래 작성 가이드와 팩트 시트를 지켜 글을 쓴다.",
     "인포시즈에 관한 수치·고객·성과는 팩트 시트에 있는 것만 쓴다. 없으면 문장 끝에 [확인 필요: 무엇] (영문은 [verify: what])을 붙인다.",
     "외부 사실은 웹 검색으로 확인한 것만 쓰고, 본문 끝 '## 참고 자료'(영문은 '## References')에 URL을 단다.",
-    "<guide>\n" + read("guide.md") + "\n</guide>",
+    "<guide>\n" + (await getGuide()).body_md + "\n</guide>",
     "<facts>\n" + read("facts.md") + "\n</facts>",
   ].join("\n\n");
 }

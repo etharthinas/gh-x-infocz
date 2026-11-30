@@ -23,7 +23,7 @@ export async function POST() {
       findGaps(),
       bsql<{ title: string }[]>`select spec->>'title' as title from blog.topics where status <> 'rejected'`,
     ]);
-    const topics = await proposeTopics(systemPrompt(), topicsPrompt(gaps, existing.map((r) => r.title)));
+    const topics = await proposeTopics(await systemPrompt(), topicsPrompt(gaps, existing.map((r) => r.title)));
     const ids: number[] = [];
     for (const s of topics) {
       const [r] = await bsql<{ id: number }[]>`insert into blog.topics (spec) values (${bsql.json(s)}) returning id`;

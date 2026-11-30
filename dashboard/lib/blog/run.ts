@@ -30,7 +30,7 @@ export async function runDraft(id: number, origin: string) {
       ? (await bsql<ParentRow[]>`select channel, body_md, notes, sources from blog.drafts where id = ${d.parent_id}`)[0]
       : null;
     const derived = d.channel === "naver" || d.channel === "linkedin";
-    const system = systemPrompt();
+    const system = await systemPrompt();
 
     if (!parent && d.notes == null) {
       phase = "research";
