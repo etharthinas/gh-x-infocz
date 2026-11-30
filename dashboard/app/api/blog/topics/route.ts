@@ -11,8 +11,13 @@ export async function GET() {
   await connection();
   const rows = await bsql`
     select t.*, count(d.id)::int as draft_count,
-           (array_agg(d.status order by d.created_at desc))[1] as latest_status
-    from blog.topics t left join blog.drafts d on d.topic_id = t.id
+           (array_agg(d.status order by d.created_at desc))[1] as latest_status,
+           coalesce(array_agg(distinct d.channel) filter (where d.id is not null), '{}') as channels,
+           -- 초안 언어: 영문 원본, 영문에서 만든 LinkedIn은 en. 초안이 없으면 시장으로 정한다
+           coalesce(array_agg(distinct case when d.channel = 'blog_en' or (d.channel = 'linkedin' and p.channel = 'blog_en') then 'en' else 'ko' end)
+                    filter (where d.id is not null),
+                    array[case when t.spec->>'market' = 'us_security' then 'en' else 'ko' end]) as langs
+    from blog.topics t left join blog.drafts d on d.topic_id = t.id left join blog.drafts p on p.id = d.parent_id
     group by t.id order by t.created_at desc limit 200`;
   return NextResponse.json(rows);
 }
