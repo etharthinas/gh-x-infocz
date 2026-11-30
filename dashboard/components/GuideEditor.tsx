@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 
 const btn = "rounded-lg px-3 py-1.5 text-[13px] ring-1 ring-line disabled:opacity-40";
 
-export function GuideEditor({ body, note, at, children }: { body: string; note: string | null; at: string | null; children: ReactNode }) {
+export function GuideEditor({ kind = "guide", body, note, at, children }: { kind?: "guide" | "facts"; body: string; note: string | null; at: string | null; children: ReactNode }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
   const [text, setText] = useState(body);
@@ -15,7 +15,7 @@ export function GuideEditor({ body, note, at, children }: { body: string; note: 
   async function save() {
     setBusy(true); setErr("");
     try {
-      const r = await fetch("/api/blog/guide", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ body_md: text, note: memo }) });
+      const r = await fetch("/api/blog/guide", { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ kind, body_md: text, note: memo }) });
       if (!r.ok) throw new Error((await r.json().catch(() => null))?.error ?? "저장 실패");
       setEditing(false); setMemo(""); router.refresh();
     } catch (e) { setErr(e instanceof Error ? e.message : "저장 실패"); }
@@ -39,7 +39,7 @@ export function GuideEditor({ body, note, at, children }: { body: string; note: 
   return (
     <div>
       <div className="mb-6 flex items-center justify-between gap-3 text-[13px] text-ink-2">
-        <span>{at ? `마지막 수정 ${new Date(at).toLocaleString("ko-KR")}${note ? ` · ${note}` : ""}` : "기본 가이드 (아직 수정 이력 없음)"}</span>
+        <span>{at ? `마지막 수정 ${new Date(at).toLocaleString("ko-KR")}${note ? ` · ${note}` : ""}` : `기본 ${kind === "facts" ? "팩트 시트" : "가이드"} (아직 수정 이력 없음)`}</span>
         <button onClick={() => { setText(body); setEditing(true); }} className={btn}>수정</button>
       </div>
       {children}

@@ -2,7 +2,16 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Check } from "@/lib/blog/check";
-import { verifyCount } from "@/lib/blog/check";
+import { verifyFlags } from "@/lib/blog/check";
+
+// n번째 [확인 필요] 표시로 스크롤하고 잠깐 강조한다
+function jumpToFlag(i: number) {
+  const el = document.querySelectorAll<HTMLElement>("mark.verify-flag")[i];
+  if (!el) return;
+  el.scrollIntoView({ behavior: "smooth", block: "center" });
+  el.classList.add("verify-flag-on");
+  setTimeout(() => el.classList.remove("verify-flag-on"), 1600);
+}
 import type { Trace } from "@/lib/blog/guide-items";
 import { draftBlocks, renderMd } from "@/lib/blog/md";
 import { CHANNEL_LABEL, type Channel, type TopicSpec } from "@/lib/blog/types";
@@ -185,7 +194,24 @@ export function BlogTopic({ id }: { id: string }) {
                   {draft.checks.map((c) => (
                     <li key={c.key} className={c.ok ? "text-ink-2" : "text-red-600 dark:text-red-400"}>{c.ok ? "✓" : "✕"} {c.label} {c.detail && <span className="text-ink-2">· {c.detail}</span>}</li>
                   ))}
-                  <li className={verifyCount(draft.body_md ?? "") ? "text-amber-600 dark:text-amber-400" : "text-ink-2"}>확인 필요 표시 {verifyCount(draft.body_md ?? "")}곳</li>
+                  {(() => {
+                    const flags = verifyFlags(draft.body_md ?? "");
+                    return (
+                      <li className={flags.length ? "text-amber-700 dark:text-amber-400" : "text-ink-2"}>
+                        확인 필요 표시 {flags.length}곳{flags.length > 0 && " · 눌러서 본문 위치로"}
+                        {flags.length > 0 && (
+                          <ol className="mt-1 space-y-1">
+                            {flags.map((f, i) => (
+                              <li key={i}>
+                                <button onClick={() => jumpToFlag(i)} className="text-left underline decoration-dotted underline-offset-2 hover:text-ink">{i + 1}. {f.replace(/^\[|\]$/g, "")}</button>
+                              </li>
+                            ))}
+                          </ol>
+                        )}
+                        {flags.length > 0 && <p className="mt-1 text-[12px] text-ink-3">사실이면 <a href="/blog/facts" className="underline">팩트 시트</a>에 추가하고 수정 요청으로 반영, 아니면 수정 요청으로 문장을 지웁니다.</p>}
+                      </li>
+                    );
+                  })()}
                 </ul>
                 {draft.checks.some((c) => !c.ok) && (
                   <button disabled={busy} onClick={() => post({ action: "fix" })} className="mt-2 rounded-lg bg-surface px-3 py-1.5 ring-1 ring-line disabled:opacity-40">점검 항목 고치기</button>

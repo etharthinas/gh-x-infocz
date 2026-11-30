@@ -29,3 +29,9 @@ test("draftBlocks drops frontmatter and blank space, keeps top-level blocks", as
   const b = draftBlocks(`---\ntitle: x\n---\n\n# 제목\n\n첫 문단\n둘째 줄\n\n- a\n- b\n\n| a | b |\n|---|---|\n| 1 | 2 |\n`);
   assert.deepEqual(b, ["# 제목", "첫 문단\n둘째 줄", "- a\n- b", "| a | b |\n|---|---|\n| 1 | 2 |"]);
 });
+
+test("verify markers are highlighted without unescaping", () => {
+  const html = renderMd("문장 [확인 필요: GOS 연동 범위] 끝 [verify: x]");
+  assert.equal((html.match(/<mark class="verify-flag">/g) ?? []).length, 2);
+  assert.ok(!renderMd("[확인 필요: <b>x</b>]").includes("<b>"));
+});
