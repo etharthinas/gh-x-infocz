@@ -1,11 +1,13 @@
 import "server-only";
 import { cacheLife } from "next/cache";
 import postgres from "postgres";
+import { withRetry } from "./pgretry";
 import { AXIS, METRIC, NULL, OTHER, type Filters } from "./axes";
 
 // Supabase 트랜잭션 풀러(6543)라 prepared statement를 쓰지 않는다. 읽기 전용 계정 dash_ro.
 const g = globalThis as unknown as { _sql?: postgres.Sql };
-export const sql = (g._sql ??= postgres(process.env.DATABASE_URL!, { prepare: false, max: 3, idle_timeout: 20, ssl: "require" }));
+// 읽기 전용이라 끊긴 연결이면 모든 쿼리를 다시 보낸다. 연결은 5분마다 새로 연다
+export const sql = (g._sql ??= withRetry(postgres(process.env.DATABASE_URL!, { prepare: false, max: 3, idle_timeout: 20, max_lifetime: 300, ssl: "require" }), { retry: "all" }));
 
 // 데이터는 매시 :07에 새로 고쳐진다(pg_cron). 같은 쿼리는 Vercel 공유 캐시에서 바로 돌려준다 (배포마다 비워짐).
 export async function run<T = Record<string, unknown>>(text: string, params: unknown[] = []): Promise<T[]> {
