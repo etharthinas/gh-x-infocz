@@ -198,7 +198,7 @@ select {
 @keyframes rp-blink { to { opacity: 0; } }
 @keyframes rp-dot { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
 @keyframes rp-scan { from { background-position: 0 -60%; } to { background-position: 0 160%; } }
-.rp-paper .rp-row:has(> .rp-block > h2) { margin-top: 36px; }
+.rp-paper .rp-row:has(.rp-block > h2) { margin-top: 36px; }
 .rp-paper .rp-row:first-child { margin-top: 0; }
 @media (prefers-reduced-motion: no-preference) {
   .rp-stamp { animation: rp-stamp 0.7s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
@@ -207,3 +207,12 @@ select {
 }
 @keyframes rp-stamp { 0% { opacity: 0; transform: translateY(-10px) scale(1.4); box-shadow: 0 0 0 0 #eda100; } 60% { opacity: 1; transform: none; box-shadow: 0 0 0 4px #eda10066; } 100% { box-shadow: 0 0 0 0 transparent; } }
 @keyframes rp-grow { from { transform: scaleX(0); } }
+/* 키워드: 본문 속 등장 위치에 형광펜. 집필 중인 블록에서는 왼쪽부터 칠해진다 */
+.rp { --rp-kw: color-mix(in oklab, var(--accent) 34%, transparent); --rp-kw-2: color-mix(in oklab, var(--accent) 22%, transparent); }
+[data-theme="dark"] .rp { --rp-kw: color-mix(in oklab, var(--accent) 52%, transparent); --rp-kw-2: color-mix(in oklab, var(--accent) 34%, transparent); }
+.rp mark.kw { color: inherit; background: linear-gradient(var(--rp-kw-2), var(--rp-kw-2)) left bottom / 100% 0.5em no-repeat; border-radius: 2px; }
+.rp mark.kw-primary { background-image: linear-gradient(var(--rp-kw), var(--rp-kw)); background-size: 100% 0.62em; }
+@media (prefers-reduced-motion: no-preference) {
+  .rp-kwlive mark.kw { animation: rp-sweep 0.7s cubic-bezier(0.25, 1, 0.5, 1) var(--kwd, 0ms) both; }
+}
+@keyframes rp-sweep { from { background-size: 0 0.62em; } }
