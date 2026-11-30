@@ -80,20 +80,67 @@ select {
 }
 @keyframes shimmer { to { background-position: -200% 0; } }
 
-.prose-blog { font-size: 15px; line-height: 1.75; color: var(--color-ink-2); }
-.prose-blog h1 { font-size: 28px; font-weight: 600; color: var(--color-ink); margin: 0 0 16px; letter-spacing: -0.01em; }
-.blog-meta { font-size: 13px; color: var(--color-ink-2); margin: 0 0 20px; padding: 8px 12px; border: 1px solid var(--color-line); border-radius: 6px; background: var(--color-surface-2); }
-.prose-blog h2 { font-size: 20px; font-weight: 600; color: var(--color-ink); margin: 40px 0 12px; }
-.prose-blog h3 { font-size: 16px; font-weight: 600; color: var(--color-ink); margin: 24px 0 8px; }
-.prose-blog p, .prose-blog ul, .prose-blog ol { margin: 0 0 14px; }
-.prose-blog ul { list-style: disc; padding-left: 20px; }
-.prose-blog ol { list-style: decimal; padding-left: 20px; }
-.prose-blog strong { color: var(--color-ink); font-weight: 600; }
-.prose-blog code { font-size: 13px; background: var(--color-surface); padding: 1px 5px; border-radius: 4px; }
-.prose-blog table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14px; display: block; overflow-x: auto; }
-.prose-blog th, .prose-blog td { border: 1px solid var(--color-line); padding: 6px 10px; text-align: left; vertical-align: top; }
-.prose-blog th { color: var(--color-ink); font-weight: 600; }
-.prose-blog a { color: var(--color-accent); text-decoration: underline; text-underline-offset: 2px; }
+/* 블로그 구역: blog.infocz.ai(inblog) 글 스타일. 라이트 값은 그쪽 CSS 그대로, 다크는 같은 대비로 맞춘 값 */
+.blog-root {
+  --b-text: #242424; --b-title: #292929; --b-muted: #71717a; --b-line: #e5e5e5;
+  --b-link: #1a73e8; --b-link-hover: #216cce; --b-chip: rgb(229 231 235 / 0.6); --b-chip-ink: #4b5563;
+  --b-th: rgb(247 246 243); --b-td-line: rgb(233 233 231); --b-quote: #44403c; --b-code: #f5f2f0;
+  min-height: 100dvh;
+  background: var(--surface);
+  color: var(--b-text);
+  font-family: var(--font-plex), var(--font-pretendard), "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  font-feature-settings: normal;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .blog-root {
+    --b-text: #dcdbd6; --b-title: #f0efec; --b-muted: #a1a1aa; --b-line: #34332f;
+    --b-link: #6ea8fe; --b-link-hover: #8fbcff; --b-chip: rgb(255 255 255 / 0.08); --b-chip-ink: #c3c2b7;
+    --b-th: #232322; --b-td-line: #34332f; --b-quote: #a8a29e; --b-code: #2a2a28;
+  }
+}
+.b-chip { display: inline-block; padding: 3px 12px; border-radius: 6px; background: var(--b-chip); color: var(--b-chip-ink); font-size: 14px; line-height: 20px; }
+
+.prose-blog { font-size: 19px; line-height: 34px; color: var(--b-text); overflow-wrap: break-word; word-break: keep-all; }
+.prose-blog h1 { font-size: 44px; line-height: 1.3; font-weight: 600; letter-spacing: -0.025em; color: var(--b-title); margin: 0 0 16px; }
+.blog-meta { font-size: 20px; line-height: 1.5; color: var(--b-muted); margin: 0 0 40px; }
+.prose-blog h2 { font-size: 34px; line-height: 1.3; font-weight: 600; color: var(--b-title); margin: 60px 0 20px; }
+.prose-blog h3 { font-size: 24px; line-height: 1.35; font-weight: 600; color: var(--b-title); margin: 36px 0 8px; }
+.prose-blog h4 { font-size: 20px; line-height: 1.4; font-weight: 600; color: var(--b-title); margin: 26px 0 8px; }
+.prose-blog p, .prose-blog ul, .prose-blog ol, .prose-blog blockquote, .prose-blog pre { margin: 0 0 24px; }
+.prose-blog ul { list-style: disc; padding-left: 24px; }
+.prose-blog ol { list-style: decimal; padding-left: 24px; }
+.prose-blog li { margin: 0 0 8px; }
+.prose-blog li > :is(ul, ol, p) { margin: 8px 0 0; }
+.prose-blog strong { color: var(--b-title); font-weight: 600; }
+.prose-blog a { color: var(--b-link); text-decoration: none; }
+.prose-blog a:hover { color: var(--b-link-hover); text-decoration: underline; text-underline-offset: 3px; }
+.prose-blog hr { border: 0; border-top: 1px solid var(--b-line); margin: 48px 0; }
+.prose-blog blockquote { border-left: 3px solid var(--b-quote); padding-left: 16px; }
+.prose-blog code { font-size: 0.85em; background: var(--b-code); padding: 2px 5px; border-radius: 4px; }
+.prose-blog pre { background: var(--b-code); padding: 16px; border-radius: 8px; overflow-x: auto; font-size: 14px; line-height: 1.6; }
+.prose-blog pre code { background: none; padding: 0; font-size: inherit; }
+/* 표는 자기 상자 안에서만 가로로 스크롤한다 */
+.prose-blog table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 0 0 24px; font-size: 16px; line-height: 1.6; }
+.prose-blog th, .prose-blog td { border: 1px solid var(--b-td-line); padding: 8px 12px; text-align: left; vertical-align: top; }
+.prose-blog th { background: var(--b-th); color: var(--b-title); font-weight: 600; }
+@media (max-width: 759px) {
+  .prose-blog { font-size: 17px; line-height: 29px; }
+  .prose-blog h1 { font-size: 30px; }
+  .blog-meta { font-size: 18px; margin-bottom: 32px; }
+  .prose-blog h2 { font-size: 26px; line-height: 1.4; margin: 44px 0 14px; }
+  .prose-blog h3 { font-size: 21px; line-height: 1.4; margin: 30px 0 8px; }
+  .prose-blog h4 { font-size: 18px; line-height: 1.45; }
+  .prose-blog p, .prose-blog ul, .prose-blog ol, .prose-blog blockquote, .prose-blog pre { margin-bottom: 20px; }
+  .prose-blog table { font-size: 15px; }
+}
+/* 가이드 반영 보기: 블록마다 따로 그려 여백이 겹치지 않으므로, 제목 윗여백을 행으로 옮겨 배지가 제목 줄에 붙게 한다 */
+.trace-row > .prose-blog > :first-child { margin-top: 0; }
+.trace-row:has(> .prose-blog > h2) { margin-top: 36px; }
+.trace-row:has(> .prose-blog > :is(h3, hr)) { margin-top: 12px; }
+@media (max-width: 759px) {
+  .trace-row:has(> .prose-blog > h2) { margin-top: 24px; }
+  .trace-row:has(> .prose-blog > :is(h3, hr)) { margin-top: 10px; }
+}
 /* 가이드 번호 항목과 근거 차트 */
 .g-id { display: inline-block; margin-right: 2px; padding: 0 6px; border-radius: 4px; background: var(--color-surface-2); color: var(--color-ink-3); font-size: 12px; line-height: 1.6; font-variant-numeric: tabular-nums; vertical-align: 1px; }
 .g-item { scroll-margin-top: 80px; }

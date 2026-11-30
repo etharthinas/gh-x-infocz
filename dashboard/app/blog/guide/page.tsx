@@ -17,7 +17,7 @@ async function Guide() {
 
 export default function Page() {
   return (
-    <main className="mx-auto max-w-[860px] px-4 pb-32 pt-10 md:px-8">
+    <main className="mx-auto max-w-[752px] px-4 pb-32 pt-10 md:pt-14">
       <Suspense fallback={<p className="text-ink-2">불러오는 중…</p>}><Guide /></Suspense>
     </main>
   );

@@ -6,6 +6,7 @@ import { verifyCount } from "@/lib/blog/check";
 import type { Trace } from "@/lib/blog/guide-items";
 import { draftBlocks, renderMd } from "@/lib/blog/md";
 import { CHANNEL_LABEL, type Channel, type TopicSpec } from "@/lib/blog/types";
+import { TYPE } from "./Blog";
 
 type Draft = {
   id: string; channel: Channel; version: number; parent_id: string | null; body_md: string | null;
@@ -77,84 +78,101 @@ export function BlogTopic({ id }: { id: string }) {
   const stuck = draft?.status === "writing" && now - new Date(draft.updated_at).getTime() > 6 * 60_000;
   const derived = (c: Channel) => data.drafts.some((d) => d.channel === c);
 
+  const panel = "rounded-xl border border-line bg-canvas p-4 font-sans text-[13px] leading-relaxed text-ink";
+  const ready = draft && (draft.status === "ready" || draft.status === "approved");
+
   return (
     <div>
-      <Link href="/blog" className="text-[13px] text-ink-2 hover:text-ink">← 블로그</Link>
-      <h1 className="mt-2 text-2xl font-semibold tracking-tight">{s.title}</h1>
-      <p className="mt-2 max-w-[72ch] text-[14px] leading-relaxed text-ink-2">{s.rationale}</p>
-      <details className="mt-3 text-[13px] text-ink-2">
-        <summary className="cursor-pointer">주제 상세 (질의, 개요, 필요한 팩트)</summary>
-        <div className="mt-2 grid gap-2 md:grid-cols-3">
-          <div><b className="text-ink">근거 질의</b><ul className="mt-1 list-disc pl-4">{s.queries.map((q) => <li key={q}>{q}</li>)}</ul></div>
-          <div><b className="text-ink">개요</b><ol className="mt-1 list-decimal pl-4">{s.outline.map((q) => <li key={q}>{q}</li>)}</ol></div>
-          <div><b className="text-ink">필요한 팩트</b><ul className="mt-1 list-disc pl-4">{s.facts_needed.map((q) => <li key={q}>{q}</li>)}</ul></div>
-        </div>
-      </details>
+      <Link href="/blog" className="text-[14px] text-[var(--b-muted)] hover:text-[var(--b-title)]">← 블로그</Link>
       {err && <p role="alert" className="mt-4 text-[14px] text-red-600 dark:text-red-400">{err}</p>}
-
-      {data.drafts.length === 0 ? (
-        <p className="mt-8 text-ink-2">초안이 없습니다. 목록에서 주제를 승인하면 작성이 시작됩니다.</p>
-      ) : (
-        <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_300px]">
-          <section className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              {channels.map((c) => (
-                <button key={c} onClick={() => { setChannel(c); setDraftId(null); }}
-                  className={`rounded-lg px-3 py-1.5 text-[13px] ${c === ch ? "bg-surface font-medium text-ink ring-1 ring-line" : "text-ink-2 hover:text-ink"}`}>
-                  {CHANNEL_LABEL[c]}
-                </button>
-              ))}
-              <select value={draft?.id ?? ""} onChange={(e) => setDraftId(e.target.value)} className="ml-auto rounded-lg border border-line bg-surface px-2 py-1 text-[13px]" aria-label="버전">
-                {versions.map((v) => <option key={v.id} value={v.id}>v{v.version} · {DSTATUS[v.status]}</option>)}
-              </select>
-            </div>
-            {draft?.feedback && <p className="mt-3 rounded-lg bg-surface px-3 py-2 text-[13px] text-ink-2">이 버전의 수정 요청: {draft.feedback}</p>}
-            <div className="mt-4 rounded-2xl border border-line bg-surface p-5 md:p-8">
-              {draft && (draft.status === "ready" || draft.status === "approved") && (
-                <div className="mb-4 flex flex-wrap items-center gap-2 text-[13px]">
-                  {draft.trace ? (
-                    <label className="flex items-center gap-1.5 text-ink-2"><input type="checkbox" checked={showTrace} onChange={(e) => setShowTrace(e.target.checked)} /> 가이드 반영 보기</label>
-                  ) : tracing?.id === draft.id && now < tracing.until ? (
-                    <span className="text-ink-2">가이드 반영 분석 중 (1분 안팎)</span>
-                  ) : (
-                    <button disabled={busy} onClick={async () => { if (await post({ action: "trace" })) setTracing({ id: draft.id, until: Date.now() + 3 * 60_000 }); }}
-                      className="rounded-lg px-3 py-1.5 ring-1 ring-line disabled:opacity-40">가이드 반영 분석</button>
-                  )}
+      <div className="mt-6 grid grid-cols-1 gap-10 xl:grid-cols-[minmax(0,720px)_280px] xl:justify-center">
+        {/* 글 영역: blog.infocz.ai 글 화면처럼 보이게 한다 */}
+        <section className="min-w-0">
+          {data.drafts.length === 0 ? (
+            <p className="text-ink-2">초안이 없습니다. 목록에서 주제를 승인하면 작성이 시작됩니다.</p>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center gap-1 font-sans">
+                {channels.map((c) => (
+                  <button key={c} onClick={() => { setChannel(c); setDraftId(null); }}
+                    className={`rounded-lg px-3 py-1.5 text-[13px] ${c === ch ? "bg-canvas font-medium text-ink ring-1 ring-line" : "text-ink-2 hover:text-ink"}`}>
+                    {CHANNEL_LABEL[c]}
+                  </button>
+                ))}
+                <select value={draft?.id ?? ""} onChange={(e) => setDraftId(e.target.value)} className="ml-auto rounded-lg border border-line bg-surface py-1 pl-2 pr-7 text-[13px]" aria-label="버전">
+                  {versions.map((v) => <option key={v.id} value={v.id}>v{v.version} · {DSTATUS[v.status]}</option>)}
+                </select>
+              </div>
+              {draft?.feedback && <p className="mt-3 rounded-lg bg-canvas px-3 py-2 font-sans text-[13px] text-ink-2">이 버전의 수정 요청: {draft.feedback}</p>}
+              {draft && (
+                <div className="mt-10 flex flex-wrap items-center gap-2 text-[14px] text-[var(--b-muted)]">
+                  <span className="b-chip">{CHANNEL_LABEL[draft.channel]}</span>
+                  <span className="b-chip">{TYPE[s.type]}</span>
+                  <span className="ml-1">v{draft.version} · {DSTATUS[draft.status]} · {new Date(draft.updated_at).toLocaleDateString("ko-KR")}</span>
                 </div>
               )}
-              {draft?.status === "writing" && !stuck && <p className="text-ink-2">{!isOriginal ? "작성 중입니다. 1~3분 걸립니다." : !draft.parent_id && !draft.notes ? "조사 중 (웹 검색, 최대 4~5분)" : "집필 중 (2~4분)"}{draft.body_md && " · 점검 보완·가이드 분석 중"}</p>}
-              {(draft?.status === "failed" || stuck) && (
-                <div><p className="text-red-600 dark:text-red-400">{stuck ? "6분 넘게 응답이 없습니다. 다시 시도할 수 있습니다." : `실패: ${draft?.error}`}</p>
-                  <button disabled={busy} onClick={() => post({ action: "retry" })} className="mt-3 rounded-lg px-3 py-1.5 text-[13px] ring-1 ring-line disabled:opacity-40">다시 시도</button></div>
+              <div className="mt-6">
+                {draft?.status === "writing" && !stuck && <p className="text-ink-2">{!isOriginal ? "작성 중입니다. 1~3분 걸립니다." : !draft.parent_id && !draft.notes ? "조사 중 (웹 검색, 최대 4~5분)" : "집필 중 (2~4분)"}{draft.body_md && " · 점검 보완·가이드 분석 중"}</p>}
+                {(draft?.status === "failed" || stuck) && (
+                  <div><p className="text-red-600 dark:text-red-400">{stuck ? "6분 넘게 응답이 없습니다. 다시 시도할 수 있습니다." : `실패: ${draft?.error}`}</p>
+                    <button disabled={busy} onClick={() => post({ action: "retry" })} className="mt-3 rounded-lg px-3 py-1.5 text-[13px] ring-1 ring-line disabled:opacity-40">다시 시도</button></div>
+                )}
+                {draft?.body_md && draft.status !== "writing" && (showTrace && draft.trace ? <TraceView body={draft.body_md} trace={draft.trace} />
+                  : <article className="prose-blog" dangerouslySetInnerHTML={{ __html: renderMd(draft.body_md) }} />)}
+              </div>
+              {draft?.notes && (
+                <details className={`mt-10 ${panel}`}>
+                  <summary className="cursor-pointer font-semibold">조사 메모</summary>
+                  <div className="prose-blog mt-3" dangerouslySetInnerHTML={{ __html: renderMd(draft.notes) }} />
+                </details>
               )}
-              {draft?.body_md && draft.status !== "writing" && (showTrace && draft.trace ? <TraceView body={draft.body_md} trace={draft.trace} />
-                : <article className="prose-blog" dangerouslySetInnerHTML={{ __html: renderMd(draft.body_md) }} />)}
-            </div>
-            {draft?.notes && (
-              <details className="mt-4 rounded-2xl border border-line bg-surface p-5 text-[13px]">
-                <summary className="cursor-pointer font-semibold text-ink">조사 메모</summary>
-                <div className="prose-blog mt-3" dangerouslySetInnerHTML={{ __html: renderMd(draft.notes) }} />
-              </details>
-            )}
-          </section>
+            </>
+          )}
+        </section>
 
-          {draft && (draft.status === "ready" || draft.status === "approved") && (
-            <aside className="space-y-5 text-[13px]">
+        {/* 작업 패널: 대시보드 스타일 */}
+        <aside className="space-y-4 xl:sticky xl:top-6 xl:max-h-[calc(100dvh-3rem)] xl:self-start xl:overflow-y-auto">
+          <div className={panel}>
+            <p className="text-[12px] text-ink-3">주제</p>
+            <h1 className="mt-1 text-[15px] font-semibold leading-snug">{s.title}</h1>
+            <p className="mt-2 text-ink-2">{s.rationale}</p>
+            <details className="mt-3 text-ink-2">
+              <summary className="cursor-pointer">주제 상세 (질의, 개요, 필요한 팩트)</summary>
+              <div className="mt-2 space-y-3">
+                <div><b className="text-ink">근거 질의</b><ul className="mt-1 list-disc pl-4">{s.queries.map((q) => <li key={q}>{q}</li>)}</ul></div>
+                <div><b className="text-ink">개요</b><ol className="mt-1 list-decimal pl-4">{s.outline.map((q) => <li key={q}>{q}</li>)}</ol></div>
+                <div><b className="text-ink">필요한 팩트</b><ul className="mt-1 list-disc pl-4">{s.facts_needed.map((q) => <li key={q}>{q}</li>)}</ul></div>
+              </div>
+            </details>
+          </div>
+
+          {ready && (
+            <div className={`${panel} space-y-5`}>
               <div className="flex flex-wrap gap-2">
                 <button onClick={async () => { try { await navigator.clipboard.writeText(draft.body_md ?? ""); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { setErr("복사 실패"); } }}
-                  className="rounded-lg px-3 py-1.5 ring-1 ring-line">{copied ? "복사됨" : "마크다운 복사"}</button>
+                  className="rounded-lg bg-surface px-3 py-1.5 ring-1 ring-line">{copied ? "복사됨" : "마크다운 복사"}</button>
                 {draft.status === "ready" && <button disabled={busy} onClick={() => post({ action: "approve" })} className="rounded-lg bg-accent px-3 py-1.5 font-medium text-white disabled:opacity-50">이 버전 승인</button>}
               </div>
               {isOriginal && draft.status === "approved" && (
                 <div className="flex flex-wrap gap-2">
                   {(draft.channel === "blog_en" ? (["linkedin"] as const) : (["naver", "linkedin"] as const)).map((c) => (
                     <button key={c} disabled={busy || derived(c)} onClick={() => post({ action: "derive", channel: c })}
-                      className="rounded-lg px-3 py-1.5 ring-1 ring-line disabled:opacity-40">{CHANNEL_LABEL[c]} 변형 만들기</button>
+                      className="rounded-lg bg-surface px-3 py-1.5 ring-1 ring-line disabled:opacity-40">{CHANNEL_LABEL[c]} 변형 만들기</button>
                   ))}
                 </div>
               )}
               <div>
-                <h2 className="font-semibold text-ink">점검</h2>
+                {draft.trace ? (
+                  <label className="flex items-center gap-1.5 text-ink-2"><input type="checkbox" checked={showTrace} onChange={(e) => setShowTrace(e.target.checked)} /> 가이드 반영 보기</label>
+                ) : tracing?.id === draft.id && now < tracing.until ? (
+                  <span className="text-ink-2">가이드 반영 분석 중 (1분 안팎)</span>
+                ) : (
+                  <button disabled={busy} onClick={async () => { if (await post({ action: "trace" })) setTracing({ id: draft.id, until: Date.now() + 3 * 60_000 }); }}
+                    className="rounded-lg bg-surface px-3 py-1.5 ring-1 ring-line disabled:opacity-40">가이드 반영 분석</button>
+                )}
+              </div>
+              <div>
+                <h2 className="font-semibold">점검</h2>
                 <ul className="mt-2 space-y-1">
                   {draft.checks.map((c) => (
                     <li key={c.key} className={c.ok ? "text-ink-2" : "text-red-600 dark:text-red-400"}>{c.ok ? "✓" : "✕"} {c.label} {c.detail && <span className="text-ink-2">· {c.detail}</span>}</li>
@@ -162,24 +180,24 @@ export function BlogTopic({ id }: { id: string }) {
                   <li className={verifyCount(draft.body_md ?? "") ? "text-amber-600 dark:text-amber-400" : "text-ink-2"}>확인 필요 표시 {verifyCount(draft.body_md ?? "")}곳</li>
                 </ul>
                 {draft.checks.some((c) => !c.ok) && (
-                  <button disabled={busy} onClick={() => post({ action: "fix" })} className="mt-2 rounded-lg px-3 py-1.5 ring-1 ring-line disabled:opacity-40">점검 항목 고치기</button>
+                  <button disabled={busy} onClick={() => post({ action: "fix" })} className="mt-2 rounded-lg bg-surface px-3 py-1.5 ring-1 ring-line disabled:opacity-40">점검 항목 고치기</button>
                 )}
               </div>
               <form onSubmit={async (e) => { e.preventDefault(); if (await post({ action: "revise", feedback })) setFeedback(""); }}>
-                <label htmlFor="fb" className="font-semibold text-ink">수정 요청</label>
+                <label htmlFor="fb" className="font-semibold">수정 요청</label>
                 <textarea id="fb" value={feedback} onChange={(e) => setFeedback(e.target.value)} rows={5} maxLength={2000}
                   placeholder="예: 도입 문단을 줄이고, 비교 표에 도입 기간 행을 추가해줘"
                   className="mt-2 w-full rounded-lg border border-line bg-surface p-2" />
-                <button disabled={busy || !feedback.trim()} className="mt-2 rounded-lg px-3 py-1.5 ring-1 ring-line disabled:opacity-40">새 버전 만들기</button>
+                <button disabled={busy || !feedback.trim()} className="mt-2 rounded-lg bg-surface px-3 py-1.5 ring-1 ring-line disabled:opacity-40">새 버전 만들기</button>
               </form>
               {draft.sources.length > 0 && (
-                <div><h2 className="font-semibold text-ink">출처</h2>
+                <div><h2 className="font-semibold">출처</h2>
                   <ul className="mt-2 space-y-1">{draft.sources.map((x) => <li key={x.url} className="break-all">{/^https?:\/\//i.test(x.url) ? <a href={x.url} target="_blank" rel="noreferrer" className="text-accent underline">{x.title}</a> : x.title}</li>)}</ul></div>
               )}
-            </aside>
+            </div>
           )}
-        </div>
-      )}
+        </aside>
+      </div>
     </div>
   );
 }
@@ -193,7 +211,7 @@ function TraceView({ body, trace }: { body: string; trace: Trace }) {
       {draftBlocks(body).map((block, i) => {
         const t = byBlock.get(i);
         return (
-          <div key={i} className="md:grid md:grid-cols-[minmax(0,1fr)_120px] md:gap-4">
+          <div key={i} className="trace-row md:grid md:grid-cols-[minmax(0,1fr)_120px] md:gap-4">
             <div className="prose-blog min-w-0" dangerouslySetInnerHTML={{ __html: renderMd(block) }} />
             {t && (
               // 배지를 누르면(터치 포함) 이유와 항목 링크가 펼쳐진다. 가이드 항목은 펼친 목록의 링크로 연다

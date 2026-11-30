@@ -7,6 +7,7 @@ test("frontmatter description is escaped in the blog-meta note", () => {
   assert.match(html, /<p class="blog-meta">메타 설명: &lt;script&gt;alert\(1\)&lt;\/script&gt; &amp; 설명<\/p>/);
   assert.ok(!html.includes("<script>"));
   assert.ok(!html.includes("title:"));
+  assert.ok(html.indexOf("<h1>") < html.indexOf("blog-meta"), "note sits under the H1");
 });
 
 test("images render as links, never <img>", () => {
