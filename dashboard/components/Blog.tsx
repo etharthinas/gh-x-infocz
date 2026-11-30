@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { ChannelIcon } from "@/components/ChannelIcon";
 import { useCallback, useEffect, useState } from "react";
 import type { TopicSpec } from "@/lib/blog/types";
 
@@ -98,7 +99,7 @@ export function Blog() {
                 <button onClick={() => setFilter((f) => ({ ...f, [d.key]: "" }))} className={pill(!filter[d.key])}>전체</button>
                 {vals.map((v) => (
                   <button key={v} onClick={() => setFilter((f) => ({ ...f, [d.key]: f[d.key] === v ? "" : v }))} className={pill(filter[d.key] === v)}>
-                    {d.names[v]} <span className="opacity-60">{counts.get(v) ?? 0}</span>
+                    <span className="inline-flex items-center gap-1.5">{d.key === "channel" && <ChannelIcon channel={v} size={13} />}{d.names[v]} <span className="opacity-60">{counts.get(v) ?? 0}</span></span>
                   </button>
                 ))}
               </div>
@@ -120,7 +121,7 @@ export function Blog() {
               <Link href={`/blog/${t.id}`} className="text-[22px] font-semibold leading-[1.4] tracking-tight text-[var(--b-title)] hover:opacity-80 md:text-[26px]">{t.spec.title}</Link>
               <p className="mt-3 line-clamp-3 text-[15px] leading-[1.7] text-[var(--b-muted)]">{t.spec.rationale}</p>
               {t.error && <p className={`mt-2 text-[13px] ${ERR}`}>{t.error}</p>}
-              {t.channels.length > 0 && <p className="mt-3 text-[13px] text-[var(--b-muted)]">{Object.keys(CHANNEL).filter((c) => t.channels.includes(c)).map((c) => CHANNEL[c]).join(" · ")}</p>}
+              {t.channels.length > 0 && <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-[var(--b-muted)]">{Object.keys(CHANNEL).filter((c) => t.channels.includes(c)).map((c) => <span key={c} className="inline-flex items-center gap-1.5"><ChannelIcon channel={c} size={13} />{CHANNEL[c]}</span>)}</p>}
               <div className="mt-auto flex flex-wrap items-center gap-2 pt-5 text-[13px] text-[var(--b-muted)]">
                 <span className="rounded-md bg-accent-soft px-2 py-0.5 font-medium text-accent">{STATUS[t.status] ?? t.status}</span>
                 {t.latest_status === "failed" && <span className={`rounded-md px-2 py-0.5 font-medium ring-1 ring-red-600/40 dark:ring-red-400/40 ${ERR}`}>최근 초안 실패</span>}
