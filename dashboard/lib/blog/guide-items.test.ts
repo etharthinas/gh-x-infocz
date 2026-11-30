@@ -35,12 +35,24 @@ test("ids come from the nearest numbered heading, counting list items and table 
   assert.equal(items[2].text, "국내 | 34%");
 });
 
-test("numberedGuide prefixes each numbered item and changes nothing else", () => {
+test("numberedGuide prefixes each numbered item, drops 근거 links and changes nothing else", () => {
   const n = numberedGuide(md);
-  assert.match(n, /^1\. \[1-1\] \*\*첫째\*\*/m);
+  assert.match(n, /^1\. \[1-1\] \*\*첫째\*\* 문장$/m);
+  assert.ok(!n.includes("근거") && !n.includes("/?m="));
   assert.match(n, /^\| \[1-3\] 국내 \| 34% \|$/m);
   assert.match(n, /^- \[ \] \[5\.1-1\] 점검 항목$/m);
-  assert.equal(n.replace(/\[\d+(?:\.\d+)*-\d+\] /g, ""), md);
+  assert.equal(n.replace(/\[\d+(?:\.\d+)*-\d+\] /g, ""), md.replace(" [근거](/?m=top3&x=passage_type)", ""));
+});
+
+test("a repeated section number gets a letter suffix so ids stay unique", () => {
+  const ids = guideItems("## 6.2 네이버\n- a\n\n## 6.2 네이버 (계속)\n- b\n\n### 6.2 또\n- c\n").map((i) => i.id);
+  assert.deepEqual(ids, ["6.2-1", "6.2b-1", "6.2c-1"]);
+  assert.match(numberedGuide("## 6.2 a\n- x\n\n## 6.2 b\n- y\n"), /- \[6\.2b-1\] y/);
+});
+
+test("badge sits inside the first paragraph of a loose list item", () => {
+  const html = renderGuide("## 1. x\n\n1. 첫째\n\n2. 둘째\n");
+  assert.match(html, /<li id="g-1-1" class="g-item"><p><span class="g-id">1-1<\/span> 첫째<\/p>/);
 });
 
 test("renderGuide uses the same ids, badges items and turns evidence links into buttons", () => {
@@ -64,5 +76,7 @@ test("bundled guide: renderer, items and prompt agree", () => {
   const ids = guideItems(g).map((i) => i.id);
   assert.ok(ids.includes("1-6") && ids.includes("2-3") && ids.includes("7-5"));
   assert.deepEqual([...renderGuide(g).matchAll(/id="g-([^"]+)"/g)].map((m) => m[1]), ids);
-  assert.deepEqual([...numberedGuide(g).matchAll(/\[(\d+(?:\.\d+)*-\d+)\] /g)].map((m) => m[1]), ids);
+  assert.deepEqual([...numberedGuide(g).matchAll(/\[(\d+(?:\.\d+)*[a-z]?-\d+)\] /g)].map((m) => m[1]), ids);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.ok(!numberedGuide(g).includes("[근거]"));
 });

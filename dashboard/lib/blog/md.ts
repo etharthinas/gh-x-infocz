@@ -41,7 +41,10 @@ const guideMarked = new Marked(base, {
   renderer: {
     listitem(item) {
       const id = (item as Numbered).gid;
-      return id ? `<li id="g-${id}" class="g-item">${badge(id)}${this.parser.parse(item.tokens)}</li>\n` : false;
+      if (!id) return false;
+      // 느슨한 목록은 본문이 <p>로 시작한다. 번호는 첫 문단 안에 둬야 같은 줄에 붙는다
+      const body = this.parser.parse(item.tokens).replace(/^(<p>)?/, (m) => m + badge(id));
+      return `<li id="g-${id}" class="g-item">${body}</li>\n`;
     },
     table(t) {
       const ids = (t as Numbered).gids;

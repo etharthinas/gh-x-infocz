@@ -5,7 +5,7 @@ import { AXIS, METRIC } from "@/lib/axes";
 import { queryToView, viewToQuery } from "@/lib/view";
 import { Chart, type Row } from "./Chart";
 
-type Open = { k: number; btn: HTMLElement; el: HTMLElement; host: HTMLElement; q: string };
+type Open = { k: number; btn: HTMLElement; item: Element; i: number; el: HTMLElement; host: HTMLElement; q: string };
 let seq = 0;
 
 // html은 renderGuide 출력만 받는다. 근거 버튼을 누르면 항목 아래에 패널을 끼워 넣고 그 안에 차트를 portal로 그린다.
@@ -24,6 +24,7 @@ export function GuideEvidence({ html }: { html: string }) {
       return;
     }
     const item = btn.closest(".g-item") ?? btn.closest("li, p") ?? btn;
+    const i = [...item.querySelectorAll("button.g-ev")].indexOf(btn);
     const host = document.createElement("div");
     let el: HTMLElement = host;
     if (item.tagName === "TR") {
@@ -33,11 +34,15 @@ export function GuideEvidence({ html }: { html: string }) {
       td.colSpan = item.children.length;
       td.append(host);
       el.append(td);
-      item.after(el);
-    } else if (item.tagName === "LI") item.append(host);
-    else item.after(host);
+    }
+    // 한 항목에 근거가 여럿이면 누른 순서와 상관없이 버튼 순서대로 놓는다
+    const mine = open.filter((o) => o.item === item).sort((a, b) => a.i - b.i);
+    const next = mine.find((o) => o.i > i);
+    if (next) next.el.before(el);
+    else if (item.tagName === "LI") item.append(el);
+    else (mine.at(-1)?.el ?? item).after(el);
     btn.setAttribute("aria-expanded", "true");
-    setOpen([...open, { k: ++seq, btn, el, host, q: btn.dataset.q ?? "" }]);
+    setOpen([...open, { k: ++seq, btn, item, i, el, host, q: btn.dataset.q ?? "" }]);
   }
 
   return (

@@ -97,6 +97,7 @@ select {
 /* 가이드 번호 항목과 근거 차트 */
 .g-id { display: inline-block; margin-right: 2px; padding: 0 6px; border-radius: 4px; background: var(--color-surface-2); color: var(--color-ink-3); font-size: 12px; line-height: 1.6; font-variant-numeric: tabular-nums; vertical-align: 1px; }
 .g-item { scroll-margin-top: 80px; }
+.prose-blog :is(ol, ul):has(> li.g-item) { list-style: none; padding-left: 0; } /* 번호 뱃지가 목록 기호를 대신한다 */
 .g-item:target { background: var(--color-accent-soft); }
 .g-ev { margin-left: 2px; padding: 0 8px; border-radius: 999px; border: 1px solid var(--color-line); color: var(--color-accent); font-size: 12px; line-height: 1.6; vertical-align: 1px; }
 .g-ev:hover, .g-ev[aria-expanded="true"] { background: var(--color-accent-soft); }

@@ -1,13 +1,14 @@
 import { Lexer, type Token } from "marked";
 
 // 가이드 항목 번호. "## 1. 제목" → 1, "### 5.1 제목" → 5.1. 그 아래 최상위 목록 항목과 표 본문 행마다 <절>-<k>.
-// 번호 없는 제목 아래 항목은 번호가 없다. 렌더링(md.ts)·프롬프트·추적이 모두 이 함수로 번호를 매겨 id가 어긋나지 않는다
+// 번호 없는 제목 아래 항목은 번호가 없다. 같은 절 번호가 다시 나오면 b, c…를 붙여 id가 겹치지 않게 한다(6.2 → 6.2b). 렌더링(md.ts)·프롬프트·추적이 모두 이 함수로 번호를 매겨 id가 어긋나지 않는다
 export type Numbered = { gid?: string; gids?: string[] };
 
 export function numberTokens(tokens: Token[]) {
   const out: { id: string; text: string }[] = [];
   let sec: string | null = null;
   let k = 0;
+  const seen = new Map<string, number>();
   const add = (text: string) => {
     const id = `${sec}-${++k}`;
     out.push({ id, text: text.replace(/\s+/g, " ").trim().slice(0, 200) });
@@ -15,7 +16,10 @@ export function numberTokens(tokens: Token[]) {
   };
   for (const t of tokens) {
     if (t.type === "heading") {
-      sec = /^(\d+(?:\.\d+)*)\.?\s/.exec(t.text)?.[1] ?? null;
+      const num = /^(\d+(?:\.\d+)*)\.?\s/.exec(t.text)?.[1];
+      const n = num ? (seen.get(num) ?? 0) + 1 : 0;
+      if (num) seen.set(num, n);
+      sec = num ? (n > 1 ? num + String.fromCharCode(96 + n) : num) : null;
       k = 0;
     } else if (sec && t.type === "list") {
       for (const it of t.items) (it as Numbered).gid = add(plain(it.tokens));
@@ -41,7 +45,7 @@ function plain(ts: Token[]): string {
 
 export const guideItems = (md: string) => numberTokens(Lexer.lex(md, { gfm: true }));
 
-// 모델에 보내는 가이드: 번호 항목마다 "[1-3] "을 붙인다
+// 모델에 보내는 가이드: 번호 항목마다 "[1-3] "을 붙이고, 사람용 [근거](/?…) 차트 링크는 뺀다
 export function numberedGuide(md: string) {
   const tokens = Lexer.lex(md, { gfm: true });
   numberTokens(tokens);
@@ -56,5 +60,6 @@ export function numberedGuide(md: string) {
       if (ids) return t.raw.split("\n").map((l, n) => (n >= 2 && ids[n - 2] ? l.replace(/^(\s*\|?\s*)/, `$1[${ids[n - 2]}] `) : l)).join("\n");
       return t.raw;
     })
-    .join("");
+    .join("")
+    .replace(/ ?\[근거\]\(\/\?[^)\s]*\)/g, "");
 }
