@@ -105,3 +105,28 @@ test("fixFeedback lists only failed checks with the guide rule", async () => {
   assert.match(fb, /- 표: .*표로 1개 이상/);
   assert.ok(!fb.includes("소제목 수"));
 });
+
+test("keyword checks: skipped without keywords, placement and stuffing guard", () => {
+  assert.equal(checkDraft(good, "blog_ko").some((c) => c.key.startsWith("kw_")), false);
+  assert.equal(checkDraft(good, "blog_ko", []).some((c) => c.key.startsWith("kw_")), false);
+  const kws = [
+    { term: "온톨로지", tier: "core" as const, role: "primary" as const, place: ["title" as const, "lead" as const], why: "" },
+    { term: "지식 구조", tier: "core" as const, role: "secondary" as const, place: ["h2" as const], why: "" },
+    { term: "망분리", tier: "core" as const, role: "secondary" as const, place: [], why: "" },
+  ];
+  const r = Object.fromEntries(checkDraft(good, "blog_ko", kws).map((c) => [c.key, c]));
+  assert.equal(r.kw_primary.ok, true);
+  assert.equal(r.kw_cover.ok, false);           // 1/2
+  assert.match(r.kw_cover.detail, /빠짐: 망분리/);
+  assert.equal(r.kw_place.ok, false);           // 소제목에 "지식 구조" 없음
+  assert.match(r.kw_place.detail, /지식 구조→소제목/);
+  assert.equal(r.kw_stuffing.ok, true);
+  const stuffed = good.replace(/본문 문장입니다\. /g, "온톨로지 문장입니다. ");
+  assert.equal(checkDraft(stuffed, "blog_ko", kws).find((c) => c.key === "kw_stuffing")!.ok, false);
+  const noTitle = good.replace("# 온톨로지란 무엇일까?", "# 무엇일까?");
+  assert.match(checkDraft(noTitle, "blog_ko", kws).find((c) => c.key === "kw_primary")!.detail, /제목에 없음/);
+  // LinkedIn: 해시태그로 태그 자리 확인
+  const li = "온톨로지는 데이터의 의미 구조입니다.\n두 번째 줄 30%.\n\n본문.\n\n#온톨로지 #지식구조";
+  const tagKw = [{ ...kws[0], place: ["tags" as const] }, { ...kws[1], place: ["tags" as const] }];
+  assert.equal(checkDraft(li, "linkedin", tagKw).find((c) => c.key === "kw_place")!.ok, true);
+});
