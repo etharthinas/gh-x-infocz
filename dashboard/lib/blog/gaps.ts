@@ -7,14 +7,17 @@ export type Gap = {
   top_domains: string[]; sample_queries: string[];
 };
 
-// 인용 페이지 주제별로: 응답이 많고 인포시즈 언급이 적은 질문군 상위 15개 + 대표 도메인·질의
-const SQL = `
-with seg as (
+// 질문군 전체: 시장 × 인지 단계 × 인용 페이지 주제, 응답 50건 이상
+const SEGS = `
   select market, stage, topic, count(distinct response_id)::int as responses,
          (count(distinct response_id) filter (where mentioned))::float8 / count(distinct response_id) as mention_rate
   from dash.citation_fact
   where topic is not null and topic not in ('brand', 'other')
-  group by 1, 2, 3 having count(distinct response_id) >= 50
+  group by 1, 2, 3 having count(distinct response_id) >= 50`;
+
+// 인용 페이지 주제별로: 응답이 많고 인포시즈 언급이 적은 질문군 상위 15개 + 대표 도메인·질의
+const SQL = `
+with seg as (${SEGS}
   order by count(distinct response_id) * (1 - (count(distinct response_id) filter (where mentioned))::float8 / count(distinct response_id)) desc
   limit 15),
 dom as (
@@ -30,6 +33,9 @@ select s.*,
   (select array_agg(domain order by rk) from dom where (dom.market, dom.stage, dom.topic) = (s.market, s.stage, s.topic) and rk <= 5) as top_domains,
   (select array_agg(query_text order by rk) from qry where (qry.market, qry.stage, qry.topic) = (s.market, s.stage, s.topic) and rk <= 4) as sample_queries
 from seg s order by s.responses * (1 - s.mention_rate) desc`;
+
+export type Segment = Pick<Gap, "market" | "stage" | "topic" | "responses" | "mention_rate">;
+export const findSegments = () => run<Segment>(SEGS);
 
 export function findGaps() {
   return run<Gap>(SQL);
