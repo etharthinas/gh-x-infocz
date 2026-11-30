@@ -1,3 +1,4 @@
+import { keywordHits, keywordRegex, type Keyword } from "./keywords.ts";
 import type { Channel } from "./types";
 
 // 글 맨 앞의 YAML frontmatter를 떼어낸다. meta는 --- 사이 원문(없으면 null).
@@ -35,7 +36,58 @@ export function measure(raw: string, channel: Channel) {
   return { body, size: RULES[channel].unit === "words" ? body.split(/\s+/).filter(Boolean).length : body.length };
 }
 
-export function checkDraft(raw: string, channel: Channel): Check[] {
+// 키워드 남용 기준: 한 키워드가 1,000자당 이 횟수를 넘으면 실패 (가이드 9절)
+export const KW_DENSITY = 3;
+
+// 가이드 9절 키워드 점검. 키워드 없는 옛 주제는 빈 배열(점검 안 함).
+// 자리: title = H1(LinkedIn은 첫 두 줄), lead = 첫 문단, h2 = 소제목, meta = frontmatter description(원본만), tags = 해시태그·태그 줄(네이버·LinkedIn만)
+export function keywordChecks(raw: string, channel: Channel, keywords: Keyword[] | undefined): Check[] {
+  if (!keywords?.length) return [];
+  const { meta, body: md } = splitFrontmatter(raw);
+  const { body } = measure(raw, channel);
+  const lines = body.split("\n");
+  const has = (text: string, term: string) => keywordRegex(term).test(text);
+  const derived = channel === "naver" || channel === "linkedin";
+  const title = channel === "linkedin" ? lines.slice(0, 2).join("\n") : (lines[0] ?? "");
+  const lead = channel === "linkedin" ? title : (body.split(/\n\s*\n/).slice(1).find((b) => b.trim()) ?? "");
+  const tagText = md.split("\n").filter((l) => /(^|\s)#[^\s#]/.test(l) || /^\s*(태그|tags?)\s*[:：]/i.test(l)).join(" ").replace(/\s+/g, "");
+  const zone: Partial<Record<Keyword["place"][number], string>> = {
+    title, lead,
+    ...(channel !== "linkedin" && { h2: lines.filter((l) => /^##\s/.test(l)).join("\n") }),
+    ...(!derived && meta && { meta: metaDescription(meta) ?? "" }),
+    ...(derived && { tags: tagText }),
+  };
+  const zoneName: Record<string, string> = { title: "제목", lead: "첫 문단", h2: "소제목", meta: "메타 설명", tags: "태그" };
+  const out: Check[] = [];
+
+  const primary = keywords.find((k) => k.role === "primary");
+  if (primary) {
+    const miss = (["title", "lead"] as const).filter((z) => !has(zone[z]!, primary.term)).map((z) => zoneName[z]);
+    out.push({ key: "kw_primary", label: "주 키워드 배치", ok: !miss.length, detail: miss.length ? `${primary.term}: ${miss.join("·")}에 없음` : primary.term });
+  }
+  const sec = keywords.filter((k) => k.role === "secondary" && k.tier !== "modifier");
+  if (sec.length) {
+    const found = sec.filter((k) => has(body, k.term));
+    const missing = sec.filter((k) => !found.includes(k)).map((k) => k.term);
+    out.push({ key: "kw_cover", label: "보조 키워드 포함", ok: found.length / sec.length >= 0.6,
+      detail: `${found.length}/${sec.length}${missing.length ? ` (빠짐: ${missing.join(", ")})` : ""}` });
+  }
+  // 주제 카드에서 배정한 자리 중 이 채널에 있는 자리만 본다
+  const targets = keywords.flatMap((k) => k.place.filter((p) => p in zone && !(k.role === "primary" && (p === "title" || p === "lead"))).map((p) => ({ k, p })));
+  if (targets.length) {
+    const miss = targets.filter(({ k, p }) => !(p === "tags" ? zone.tags!.toLowerCase().includes(k.term.replace(/\s+/g, "").toLowerCase()) : has(zone[p]!, k.term)));
+    out.push({ key: "kw_place", label: "키워드 자리", ok: miss.length <= Math.floor(targets.length / 2),
+      detail: `${targets.length - miss.length}/${targets.length}${miss.length ? ` (빠짐: ${miss.map(({ k, p }) => `${k.term}→${zoneName[p]}`).join(", ")})` : ""}` });
+  }
+  // 짧은 글(LinkedIn)도 제목·첫 문단·태그에는 들어가야 하므로 최소 4회는 허용
+  const limit = Math.max(4, (KW_DENSITY * body.length) / 1000);
+  const over = keywordHits(body, keywords).filter((h) => h.count > limit);
+  out.push({ key: "kw_stuffing", label: "키워드 남용", ok: !over.length,
+    detail: over.length ? over.map((h) => `${h.term} ${h.count}회`).join(", ") + ` (1,000자당 ${KW_DENSITY}회 이하)` : "" });
+  return out;
+}
+
+export function checkDraft(raw: string, channel: Channel, keywords?: Keyword[]): Check[] {
   const md = splitFrontmatter(raw).body;
   const r = RULES[channel];
   const { body, size } = measure(raw, channel);
@@ -59,7 +111,7 @@ export function checkDraft(raw: string, channel: Channel): Check[] {
   const lower = md.toLowerCase();
   const hit = BANNED.filter((w) => lower.includes(w.toLowerCase()));
   out.push({ key: "banned", label: "금지 표현", ok: hit.length === 0, detail: hit.join(", ") });
-  return out;
+  return [...out, ...keywordChecks(raw, channel, keywords)];
 }
 
 // 가이드 8절 점검 항목. 자동 보완(runDraft)과 "점검 항목 고치기"가 같은 문구로 고쳐 달라고 한다
@@ -71,6 +123,10 @@ const RULE_TEXT: Record<string, string> = {
   numbers: "수치를 1개 이상 넣고, 외부 수치마다 출처를 단다.",
   length: "분량을 채널 범위 안으로 맞춘다(참고 자료 제외). 늘릴 때도 새 사실을 지어내지 않는다.",
   banned: "금지 표현을 구체적인 말로 바꾼다.",
+  kw_primary: "주 키워드를 제목과 첫 문단 답변에 자연스럽게 넣는다(가이드 9절).",
+  kw_cover: "빠진 보조 키워드를 본문에 자연스럽게 넣는다. 억지로 넣을 자리가 없으면 소제목 하나를 그 질문으로 쓴다.",
+  kw_place: "빠진 키워드를 배정된 자리(소제목·메타 설명·태그 등)에 넣는다. 문장이 어색해지면 다른 표현을 유지한다.",
+  kw_stuffing: "많이 반복된 키워드 일부를 대명사나 다른 표현으로 바꾼다. 제목·첫 문단·소제목의 키워드는 유지한다.",
 };
 
 export function fixFeedback(checks: Check[]): string {

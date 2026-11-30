@@ -21,7 +21,7 @@ export async function GET(_: NextRequest, ctx: { params: Promise<{ id: string }>
   if (!topic) return NextResponse.json({ error: "not found" }, { status: 404 });
   const rows = await bsql`select * from blog.drafts where topic_id = ${id} order by channel, version`;
   // 저장된 checks는 생성 시점 기준이라 낡을 수 있다. 표시용은 항상 다시 계산한다
-  const drafts = rows.map((d) => ({ ...d, checks: d.body_md ? checkDraft(d.body_md, d.channel) : d.checks }));
+  const drafts = rows.map((d) => ({ ...d, checks: d.body_md ? checkDraft(d.body_md, d.channel, (topic.spec as TopicSpec).keywords) : d.checks }));
   return NextResponse.json({ topic, drafts });
 }
 

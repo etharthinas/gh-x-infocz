@@ -1,5 +1,6 @@
 import { after, NextRequest, NextResponse } from "next/server";
 import { checkDraft, fixFeedback } from "@/lib/blog/check";
+import type { Keyword } from "@/lib/blog/keywords";
 import { bsql } from "@/lib/blog/db";
 import { queueDraft, retrace, startDraft } from "@/lib/blog/run";
 import type { Channel } from "@/lib/blog/types";
@@ -35,8 +36,9 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   if (!req.headers.get("content-type")?.includes("application/json")) return bad("content-type must be application/json");
   const body = (await req.json().catch(() => null)) as Body | null;
   if (!body || typeof body !== "object") return bad("bad body");
-  const [d] = await bsql<{ topic_id: number; channel: Channel; status: string; body_md: string | null }[]>`
-    select topic_id, channel, status, body_md from blog.drafts where id = ${id}`;
+  const [d] = await bsql<{ topic_id: number; channel: Channel; status: string; body_md: string | null; keywords: Keyword[] | null }[]>`
+    select d.topic_id, d.channel, d.status, d.body_md, t.spec->'keywords' as keywords
+    from blog.drafts d join blog.topics t on t.id = d.topic_id where d.id = ${id}`;
   if (!d) return bad("not found", 404);
 
   switch (body.action) {
@@ -61,7 +63,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     case "fix": {
       // 점검 실패 항목을 고친 새 버전(revise와 같은 경로, 요청 문구만 자동 생성)
       if (!["ready", "approved"].includes(d.status) || !d.body_md) return bad("draft not ready", 409);
-      const checks = checkDraft(d.body_md, d.channel);
+      const checks = checkDraft(d.body_md, d.channel, d.keywords ?? undefined);
       if (checks.every((c) => c.ok)) return bad("no failing checks", 409);
       return start(req.nextUrl.origin, d.topic_id, d.channel, id, fixFeedback(checks));
     }
