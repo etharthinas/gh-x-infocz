@@ -4,6 +4,8 @@ import { Suspense } from "react";
 import { BlogReplay } from "@/components/BlogReplay";
 import { bsql } from "@/lib/blog/db";
 import { findGaps, findSegments } from "@/lib/blog/gaps";
+import { getGuide } from "@/lib/blog/guide";
+import { guideItems } from "@/lib/blog/guide-items";
 import type { ReplayData } from "@/lib/blog/replay";
 
 export const metadata = { title: "작성 과정 | 인포시즈 GEO" };
@@ -17,14 +19,16 @@ async function Replay({ params }: { params: Promise<{ id: string }> }) {
   const [topic] = await bsql`select id, spec, created_at from blog.topics where id = ${id} and spec ? 'title'`;
   if (!topic) notFound();
   // 함께 제안된 주제: 한 번의 제안 호출로 같은 시각(몇 초 차이)에 저장된다
-  const [batch, drafts, segs, gaps] = await Promise.all([
+  const [batch, drafts, segs, gaps, guide] = await Promise.all([
     bsql`select id, spec from blog.topics where spec ? 'title' and abs(extract(epoch from created_at - ${topic.created_at}::timestamptz)) < 120 order by id`,
     bsql`select id, channel, version, parent_id, body_md, notes, sources, trace, fixed, status, created_at, updated_at
          from blog.drafts where topic_id = ${id} order by id`,
     findSegments(),
     findGaps(),
+    getGuide(),
   ]);
-  return <BlogReplay data={json<ReplayData>({ topic, batch, drafts, segs, gaps })} />;
+  const rules = guideItems(guide.body_md).filter((x) => x.id.startsWith("6."));
+  return <BlogReplay data={json<ReplayData>({ topic, batch, drafts, segs, gaps, rules })} />;
 }
 
 export default function Page({ params }: { params: Promise<{ id: string }> }) {
