@@ -9,7 +9,7 @@ export const maxDuration = 300;
 type Body =
   | { action: "revise"; feedback: string }
   | { action: "approve" }
-  | { action: "derive"; channel: "naver" | "linkedin" }
+  | { action: "derive"; channel: Channel }
   | { action: "retry" }
   | { action: "fix" }
   | { action: "trace" };
@@ -53,9 +53,10 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       return start(req.nextUrl.origin, d.topic_id, d.channel, id, fb);
     }
     case "derive":
-      if (!["naver", "linkedin"].includes(body.channel)) return bad("bad channel");
-      if (d.status !== "approved" || !["blog_ko", "blog_en"].includes(d.channel))
-        return bad("derive needs an approved original", 409);
+      // 원본(국문·영문)에서 다른 매체·언어 버전을 만든다. 검토 대기 중인 원본에서도 가능
+      if (!["blog_ko", "blog_en", "naver", "linkedin"].includes(body.channel) || body.channel === d.channel) return bad("bad channel");
+      if (!["ready", "approved"].includes(d.status) || !["blog_ko", "blog_en"].includes(d.channel))
+        return bad("derive needs a finished original", 409);
       return start(req.nextUrl.origin, d.topic_id, body.channel, id, null);
     case "fix": {
       // 점검 실패 항목을 고친 새 버전(revise와 같은 경로, 요청 문구만 자동 생성)

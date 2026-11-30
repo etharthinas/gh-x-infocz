@@ -81,7 +81,9 @@ select {
 @keyframes shimmer { to { background-position: -200% 0; } }
 
 /* 블로그 구역: blog.infocz.ai(inblog) 글 스타일. 라이트 값은 그쪽 CSS 그대로, 다크는 같은 대비로 맞춘 값 */
+/* blog.infocz.ai는 라이트 전용이라 블로그 영역은 시스템 다크 모드여도 밝게 둔다 */
 .blog-root {
+  color-scheme: light;
   --b-cta: #111111; --b-cta-ink: #ffffff;
   /* blog.infocz.ai 팔레트: 흰 바탕, 진회색 글자, zinc 회색, 강조 #1A69FF. @theme 변수는 :root에서 이미 풀리므로 --color-*도 같이 덮는다 */
   --canvas: #fafafa; --surface: #ffffff; --surface-2: #f4f4f5; --line: #e5e5e5;
@@ -97,16 +99,6 @@ select {
   color: var(--b-text);
   font-family: var(--font-plex), var(--font-pretendard), "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
   font-feature-settings: normal;
-}
-@media (prefers-color-scheme: dark) {
-  :root:where(:not([data-theme="light"])) .blog-root {
-    --b-cta: #f0efec; --b-cta-ink: #111111;
-    --canvas: #141413; --surface: #1c1c1b; --surface-2: #232322; --line: #34332f;
-    --ink: #f0efec; --ink-2: #c3c2b7; --ink-3: #8f8e86; --accent: #5b93ff; --accent-soft: #1d2a44;
-    --b-text: #dcdbd6; --b-title: #f0efec; --b-muted: #a1a1aa; --b-line: #34332f;
-    --b-link: #6ea8fe; --b-link-hover: #8fbcff; --b-chip: rgb(255 255 255 / 0.08); --b-chip-ink: #c3c2b7;
-    --b-th: #232322; --b-td-line: #34332f; --b-quote: #a8a29e; --b-code: #2a2a28;
-  }
 }
 .b-chip { display: inline-block; padding: 3px 12px; border-radius: 6px; background: var(--b-chip); color: var(--b-chip-ink); font-size: 14px; line-height: 20px; }
 
