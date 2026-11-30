@@ -103,15 +103,18 @@ export function keywordRegex(term: string) {
 }
 
 // 키워드가 실제로 놓인 자리(재생 화면용). check.ts의 채널별 점검과 같은 기준을 채널 구분 없이 단순하게 적용한다:
-// title = 첫 줄(H1 또는 LinkedIn 첫 줄), lead = 그다음 첫 문단, h2 = ## 줄, meta = frontmatter description, tags = 해시태그·태그 줄
+// title = H1 줄(H1이 없으면 첫 두 줄), lead = 그다음 첫 문단(H1이 없으면 title과 같음), h2 = ## 줄, meta = frontmatter description, tags = 해시태그·태그 줄
 export function keywordZones(md: string): Record<Place, string> {
   const fm = md.match(/^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n\s*)?/);
   const meta = fm?.[1].match(/^description:\s*(.*)$/m)?.[1] ?? "";
   const body = fm ? md.slice(fm[0].length) : md;
   const lines = body.split("\n");
+  // H1이 없으면(LinkedIn) 첫 두 줄이 제목이자 첫 문단
+  const h1 = /^#\s/.test(lines[0] ?? "");
+  const title = h1 ? lines[0] : lines.slice(0, 2).join("\n");
   return {
-    title: lines[0] ?? "",
-    lead: body.split(/\n\s*\n/).slice(1).find((b) => b.trim() && !/^(#|\||[-*] |\d+\. )/.test(b.trim())) ?? "",
+    title,
+    lead: h1 ? (body.split(/\n\s*\n/).slice(1).find((b) => b.trim() && !/^(#|\||[-*] |\d+\. )/.test(b.trim())) ?? "") : title,
     h2: lines.filter((l) => /^##\s/.test(l)).join("\n"),
     meta,
     tags: lines.filter((l) => /(^|\s)#[^\s#]/.test(l) || /^\s*(태그|tags?)\s*[:：]/i.test(l)).join(" ").replace(/\s+/g, ""),
