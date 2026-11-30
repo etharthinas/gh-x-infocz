@@ -151,7 +151,7 @@ export function BlogTopic({ id }: { id: string }) {
               <div className="flex flex-wrap gap-2">
                 <button onClick={async () => { try { await navigator.clipboard.writeText(draft.body_md ?? ""); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { setErr("복사 실패"); } }}
                   className="rounded-lg bg-surface px-3 py-1.5 ring-1 ring-line">{copied ? "복사됨" : "마크다운 복사"}</button>
-                {draft.status === "ready" && <button disabled={busy} onClick={() => post({ action: "approve" })} className="rounded-lg bg-accent px-3 py-1.5 font-medium text-white disabled:opacity-50">이 버전 승인</button>}
+                {draft.status === "ready" && <button disabled={busy} onClick={() => post({ action: "approve" })} className="rounded-md bg-[var(--b-cta)] px-3 py-1.5 font-medium text-[var(--b-cta-ink)] hover:opacity-90 disabled:opacity-50">이 버전 승인</button>}
               </div>
               {isOriginal && draft.status === "approved" && (
                 <div className="flex flex-wrap gap-2">

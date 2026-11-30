@@ -62,7 +62,7 @@ export function Blog() {
           <h1 className="text-3xl font-semibold leading-[1.3] tracking-tight text-[var(--b-title)] md:text-[40px]">블로그</h1>
           <p className="mt-2 text-[15px] text-[var(--b-muted)]">GEO 공백에서 주제를 제안받고, 승인한 주제의 초안을 받습니다. <Link href="/blog/guide" className="text-accent underline underline-offset-2">작성 가이드</Link></p>
         </div>
-        <button onClick={generate} disabled={busy} className="rounded-lg bg-accent px-4 py-2 text-[14px] font-medium text-white disabled:opacity-50">
+        <button onClick={generate} disabled={busy} className="rounded-md bg-[var(--b-cta)] px-4 py-2 text-[14px] font-medium text-[var(--b-cta-ink)] hover:opacity-90 disabled:opacity-50">
           {busy ? "주제 찾는 중… (1~2분)" : "주제 5개 제안받기"}
         </button>
       </div>
@@ -87,7 +87,7 @@ export function Blog() {
               </div>
               {t.status === "proposed" && (
                 <div className="mt-4 flex gap-2">
-                  <button onClick={() => act(t.id, "approve")} className="rounded-lg bg-accent px-3 py-1.5 text-[13px] font-medium text-white">승인하고 초안 쓰기</button>
+                  <button onClick={() => act(t.id, "approve")} className="rounded-md bg-[var(--b-cta)] px-3 py-1.5 text-[13px] font-medium text-[var(--b-cta-ink)] hover:opacity-90">승인하고 초안 쓰기</button>
                   <button onClick={() => act(t.id, "reject")} className="rounded-lg px-3 py-1.5 text-[13px] text-ink-2 ring-1 ring-line hover:text-ink">거절</button>
                 </div>
               )}
