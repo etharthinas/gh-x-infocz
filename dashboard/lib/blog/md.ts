@@ -69,7 +69,10 @@ export function renderMd(raw: string): string {
   const { meta, body } = splitFrontmatter(raw);
   const desc = metaDescription(meta);
   const note = desc ? `<p class="blog-meta">메타 설명: ${esc(desc)}</p>` : "";
-  return note + (marked.parse(body, { async: false }) as string);
+  const html = marked.parse(body, { async: false }) as string;
+  // 메타 설명은 글 머리(H1) 바로 아래 부제 자리에 둔다
+  const h1 = html.match(/^<h1[^>]*>[\s\S]*?<\/h1>\n?/);
+  return h1 ? h1[0] + note + html.slice(h1[0].length) : note + html;
 }
 
 // 초안 본문(frontmatter 제외)을 최상위 블록으로 나눈다. 가이드 추적의 블록 번호와 화면 표시가 같은 함수를 쓴다

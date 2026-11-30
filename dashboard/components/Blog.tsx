@@ -8,7 +8,7 @@ type Topic = { id: string; status: string; spec: TopicSpec; error: string | null
 const STATUS: Record<string, string> = {
   proposed: "제안됨", approved: "승인됨", rejected: "거절됨", writing: "작성 중", drafted: "초안 있음", failed: "실패",
 };
-const TYPE: Record<string, string> = { explainer: "해설", comparison: "비교", case: "사례", guide: "가이드" };
+export const TYPE: Record<string, string> = { explainer: "해설", comparison: "비교", case: "사례", guide: "가이드" };
 const STAGE: Record<string, string> = { problem: "문제 인지", tech_name: "기술명 인지", tech_detail: "기술 상세", vendor: "업체 탐색" };
 const MARKET: Record<string, string> = { kr_ax: "국내 AX", kr_security: "국내 보안", us_security: "미국 보안" };
 const ERR = "text-red-600 dark:text-red-400";
@@ -59,8 +59,8 @@ export function Blog() {
     <div>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">블로그</h1>
-          <p className="mt-1 text-[14px] text-ink-2">GEO 공백에서 주제를 제안받고, 승인한 주제의 초안을 받습니다. <Link href="/blog/guide" className="text-accent underline underline-offset-2">작성 가이드</Link></p>
+          <h1 className="text-3xl font-semibold leading-[1.3] tracking-tight text-[var(--b-title)] md:text-[40px]">블로그</h1>
+          <p className="mt-2 text-[15px] text-[var(--b-muted)]">GEO 공백에서 주제를 제안받고, 승인한 주제의 초안을 받습니다. <Link href="/blog/guide" className="text-accent underline underline-offset-2">작성 가이드</Link></p>
         </div>
         <button onClick={generate} disabled={busy} className="rounded-lg bg-accent px-4 py-2 text-[14px] font-medium text-white disabled:opacity-50">
           {busy ? "주제 찾는 중… (1~2분)" : "주제 5개 제안받기"}
@@ -73,17 +73,18 @@ export function Blog() {
       {topics === null ? <p className="mt-8 text-ink-2">불러오는 중…</p> : visible.length === 0 ? (
         <p className="mt-8 text-ink-2">아직 주제가 없습니다. 위 버튼으로 제안받으세요.</p>
       ) : (
-        <ul className="mt-4 grid gap-3">
+        <ul className="mt-8 grid gap-x-8 gap-y-12 md:grid-cols-2">
           {visible.map((t) => (
-            <li key={t.id} className="rounded-2xl border border-line bg-surface p-5">
-              <div className="flex flex-wrap items-center gap-2 text-[12px] text-ink-2">
-                <span className="rounded-full bg-accent-soft px-2 py-0.5 font-medium text-accent">{STATUS[t.status] ?? t.status}</span>
-                {t.latest_status === "failed" && <span className={`rounded-full px-2 py-0.5 font-medium ring-1 ring-red-600/40 dark:ring-red-400/40 ${ERR}`}>최근 초안 실패</span>}
-                <span>{MARKET[t.spec.market]}</span>·<span>{STAGE[t.spec.stage]}</span>·<span>{TYPE[t.spec.type]}</span>
-              </div>
-              <Link href={`/blog/${t.id}`} className="mt-2 block text-[17px] font-semibold tracking-tight hover:underline">{t.spec.title}</Link>
-              <p className="mt-2 text-[14px] leading-relaxed text-ink-2">{t.spec.rationale}</p>
+            <li key={t.id} className="flex flex-col border-t border-[var(--b-line)] pt-6">
+              <Link href={`/blog/${t.id}`} className="text-[22px] font-semibold leading-[1.4] tracking-tight text-[var(--b-title)] hover:opacity-80 md:text-[26px]">{t.spec.title}</Link>
+              <p className="mt-3 line-clamp-3 text-[15px] leading-[1.7] text-[var(--b-muted)]">{t.spec.rationale}</p>
               {t.error && <p className={`mt-2 text-[13px] ${ERR}`}>{t.error}</p>}
+              <div className="mt-auto flex flex-wrap items-center gap-2 pt-5 text-[13px] text-[var(--b-muted)]">
+                <span className="rounded-md bg-accent-soft px-2 py-0.5 font-medium text-accent">{STATUS[t.status] ?? t.status}</span>
+                {t.latest_status === "failed" && <span className={`rounded-md px-2 py-0.5 font-medium ring-1 ring-red-600/40 dark:ring-red-400/40 ${ERR}`}>최근 초안 실패</span>}
+                <span>{new Date(t.created_at).toLocaleDateString("ko-KR")}</span>
+                {[MARKET[t.spec.market], STAGE[t.spec.stage], TYPE[t.spec.type]].map((x) => <span key={x} className="rounded-md bg-[var(--b-chip)] px-2 py-0.5 font-medium text-[var(--b-chip-ink)]">{x}</span>)}
+              </div>
               {t.status === "proposed" && (
                 <div className="mt-4 flex gap-2">
                   <button onClick={() => act(t.id, "approve")} className="rounded-lg bg-accent px-3 py-1.5 text-[13px] font-medium text-white">승인하고 초안 쓰기</button>
