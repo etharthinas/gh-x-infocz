@@ -2,7 +2,7 @@ import "server-only";
 import { after } from "next/server";
 import type postgres from "postgres";
 import { checkDraft, fixFeedback } from "./check";
-import { generate, OPUS, SONNET, traceBlocks } from "./claude";
+import { generate, OPUS, SONNET, traceBlocks, type UsageTag } from "./claude";
 import { bsql } from "./db";
 import { getGuide } from "./guide";
 import { buildTrace, guideItems, numberedGuide, type Trace } from "./guide-items";
@@ -21,10 +21,10 @@ type ParentRow = { channel: Channel; body_md: string; notes: string | null; sour
 const merge = (...lists: Source[][]) => [...new Map(lists.flat().map((x) => [x.url, x])).values()];
 
 // 본문을 블록으로 나눠 블록별로 따른 가이드 항목을 고른다(SONNET 한 번)
-export async function traceDraft(body: string): Promise<Trace> {
+export async function traceDraft(body: string, tag?: UsageTag): Promise<Trace> {
   const g = await getGuide();
   const blocks = draftBlocks(body);
-  const raw = await traceBlocks(tracePrompt(numberedGuide(g.body_md), blocks));
+  const raw = await traceBlocks(tracePrompt(numberedGuide(g.body_md), blocks), tag);
   return buildTrace(raw, guideItems(g.body_md), blocks.length, g.id);
 }
 
@@ -33,7 +33,7 @@ export async function retrace(id: number) {
   try {
     const [d] = await bsql<{ body_md: string | null }[]>`select body_md from blog.drafts where id = ${id} and status in ('ready', 'approved')`;
     if (!d?.body_md) return;
-    const trace = await traceDraft(d.body_md);
+    const trace = await traceDraft(d.body_md, { phase: "retrace", draft_id: id });
     await bsql`update blog.drafts set trace = ${bsql.json(trace)} where id = ${id} and status in ('ready', 'approved')`;
     console.log(`retrace ${id}: ${trace.blocks.length} blocks`);
   } catch (e) {
@@ -70,7 +70,7 @@ export async function runDraft(id: number, origin: string) {
 
     if (!parent && d.notes == null) {
       phase = "research";
-      const out = await generate({ model: OPUS, system: await systemPrompt(), user: researchPrompt(t.spec, d.channel), webSearch: true, maxUses: 6, effort: "medium" });
+      const out = await generate({ model: OPUS, system: await systemPrompt(), user: researchPrompt(t.spec, d.channel), webSearch: true, maxUses: 6, effort: "medium", tag: { phase: "research", topic_id: d.topic_id, draft_id: id } });
       if (!out.text.trim()) throw new Error("empty research notes");
       if (!saved(await bsql`update blog.drafts set notes = ${out.text}, sources = ${bsql.json(out.sources)}, updated_at = now()
                  where id = ${id} and status = 'writing' returning id`)) return;
@@ -93,7 +93,7 @@ export async function runDraft(id: number, origin: string) {
         phase = "derive";
         user = derivePrompt(t.spec, d.channel, parent.body_md, parent.channel); base = parent.sources;
       }
-      const out = await generate({ model, system: await systemPrompt(), user, webSearch: false });
+      const out = await generate({ model, system: await systemPrompt(), user, webSearch: false, tag: { phase, topic_id: d.topic_id, draft_id: id } });
       if (!saved(await bsql`update blog.drafts set body_md = ${out.text}, sources = ${bsql.json(merge(base, out.sources))},
                  checks = ${bsql.json(checkDraft(out.text, d.channel, t.spec.keywords))}, updated_at = now()
                  where id = ${id} and status = 'writing' and body_md is null returning id`)) return;
@@ -108,7 +108,7 @@ export async function runDraft(id: number, origin: string) {
       let out: Awaited<ReturnType<typeof generate>> | null = null;
       try {
         out = await generate({
-          model: derived ? SONNET : OPUS, system: await systemPrompt(), webSearch: false,
+          model: derived ? SONNET : OPUS, system: await systemPrompt(), webSearch: false, tag: { phase: "fix", topic_id: d.topic_id, draft_id: id },
           user: revisePrompt(t.spec, d.channel, d.body_md, fixFeedback(checks), derived ? null : d.notes),
         });
       } catch (e) {
@@ -126,7 +126,7 @@ export async function runDraft(id: number, origin: string) {
     phase = "trace";
     let trace: Trace | null = null;
     try {
-      trace = await traceDraft(d.body_md);
+      trace = await traceDraft(d.body_md, { phase: "trace", topic_id: d.topic_id, draft_id: id });
     } catch (e) {
       console.error(`runDraft ${id} trace failed, finishing without trace:`, e);
     }

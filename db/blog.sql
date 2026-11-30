@@ -46,6 +46,23 @@ do $$ begin
     alter table blog.guides add constraint guides_kind check (kind in ('guide', 'facts'));
 exception when duplicate_object then null; end $$;
 
+-- Claude 호출마다 토큰·검색 수와 정가 기준 비용(USD)
+create table if not exists blog.usage (
+    id          bigserial primary key,
+    at          timestamptz not null default now(),
+    topic_id    bigint,
+    draft_id    bigint,
+    phase       text not null,
+    model       text not null,
+    input       int not null default 0,
+    output      int not null default 0,
+    cache_write int not null default 0,
+    cache_read  int not null default 0,
+    searches    int not null default 0,
+    cost_usd    numeric(10, 4) not null default 0
+);
+create index if not exists usage_draft on blog.usage (draft_id);
+
 -- PostgREST(anon/authenticated)로는 닿지 않게 한다
 revoke all on schema blog from public;
 
