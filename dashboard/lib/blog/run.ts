@@ -91,7 +91,7 @@ export async function runDraft(id: number, origin: string) {
         user = revisePrompt(t.spec, d.channel, parent.body_md, d.feedback ?? "", null);
       } else {
         phase = "derive";
-        user = derivePrompt(t.spec, d.channel, parent.body_md);
+        user = derivePrompt(t.spec, d.channel, parent.body_md, parent.channel); base = parent.sources;
       }
       const out = await generate({ model, system: await systemPrompt(), user, webSearch: false });
       if (!saved(await bsql`update blog.drafts set body_md = ${out.text}, sources = ${bsql.json(merge(base, out.sources))},

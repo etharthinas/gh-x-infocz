@@ -6,6 +6,8 @@ import { verifyCount } from "@/lib/blog/check";
 import type { Trace } from "@/lib/blog/guide-items";
 import { draftBlocks, renderMd } from "@/lib/blog/md";
 import { CHANNEL_LABEL, type Channel, type TopicSpec } from "@/lib/blog/types";
+
+const DERIVE_LABEL: Record<Channel, string> = { blog_en: "영문으로", blog_ko: "국문으로", naver: "네이버 블로그용", linkedin: "LinkedIn용" };
 import { TYPE } from "./Blog";
 
 type Draft = {
@@ -153,12 +155,18 @@ export function BlogTopic({ id }: { id: string }) {
                   className="rounded-lg bg-surface px-3 py-1.5 ring-1 ring-line">{copied ? "복사됨" : "마크다운 복사"}</button>
                 {draft.status === "ready" && <button disabled={busy} onClick={() => post({ action: "approve" })} className="rounded-md bg-[var(--b-cta)] px-3 py-1.5 font-medium text-[var(--b-cta-ink)] hover:opacity-90 disabled:opacity-50">이 버전 승인</button>}
               </div>
-              {isOriginal && draft.status === "approved" && (
-                <div className="flex flex-wrap gap-2">
-                  {(draft.channel === "blog_en" ? (["linkedin"] as const) : (["naver", "linkedin"] as const)).map((c) => (
-                    <button key={c} disabled={busy || derived(c)} onClick={() => post({ action: "derive", channel: c })}
-                      className="rounded-lg bg-surface px-3 py-1.5 ring-1 ring-line disabled:opacity-40">{CHANNEL_LABEL[c]} 변형 만들기</button>
-                  ))}
+              {isOriginal && (draft.status === "ready" || draft.status === "approved") && (
+                <div>
+                  <p className="mb-2 font-medium text-ink">다른 매체로 다시 쓰기</p>
+                  <div className="flex flex-wrap gap-2">
+                    {([draft.channel === "blog_ko" ? "blog_en" : "blog_ko", "naver", "linkedin"] as const).map((c) => (
+                      <button key={c} disabled={busy} onClick={() => post({ action: "derive", channel: c })}
+                        className="rounded-lg bg-surface px-3 py-1.5 ring-1 ring-line disabled:opacity-40">
+                        {DERIVE_LABEL[c]}{derived(c) && " (다시)"}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-[12px] text-ink-3">이 버전을 바탕으로 새 탭에 씁니다. LinkedIn은 원본 언어를 따릅니다.</p>
                 </div>
               )}
               <div>

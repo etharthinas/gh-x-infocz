@@ -26,3 +26,7 @@ export function channelFor(market: TopicSpec["market"]): Channel {
 export const CHANNEL_LABEL: Record<Channel, string> = {
   blog_ko: "블로그 원본", blog_en: "영문 원본", naver: "네이버 블로그", linkedin: "LinkedIn",
 };
+
+// 출력 언어: 영문 원본은 영어, 국문 원본·네이버는 한국어, LinkedIn은 원본 언어를 따른다
+export const deriveLang = (to: Channel, from: Channel) =>
+  to === "blog_en" || (to === "linkedin" && from === "blog_en") ? "en" : "ko";

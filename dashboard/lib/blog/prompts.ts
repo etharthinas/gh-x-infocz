@@ -4,7 +4,7 @@ import path from "node:path";
 import { getGuide } from "./guide";
 import { numberedGuide } from "./guide-items";
 import type { Gap } from "./gaps";
-import { CHANNEL_LABEL, type Channel, type TopicSpec } from "./types";
+import { CHANNEL_LABEL, deriveLang, type Channel, type TopicSpec } from "./types";
 
 const read = (f: string) => readFileSync(path.join(process.cwd(), "lib/blog", f), "utf8");
 
@@ -76,11 +76,18 @@ export function revisePrompt(s: TopicSpec, channel: Channel, prev: string, feedb
   ].filter(Boolean).join("\n");
 }
 
-export function derivePrompt(s: TopicSpec, channel: Channel, source: string) {
+export function derivePrompt(s: TopicSpec, channel: Channel, source: string, from: Channel) {
+  const en = deriveLang(channel, from) === "en";
+  const translate = (from === "blog_en") !== en;
   return [
-    `아래 승인된 원본을 ${CHANNEL_LABEL[channel]}용으로 다시 쓴다. 가이드 6절의 해당 채널 규칙을 따른다.`,
-    "원본에 없는 사실은 추가하지 않는다. 원본 링크 자리에는 [원본 링크]라고 쓴다.",
-    s.market === "us_security" ? "영문으로 쓴다." : "한국어로 쓴다.",
+    `아래 원본을 ${CHANNEL_LABEL[channel]}용으로 다시 쓴다. 가이드 6절의 해당 채널 규칙을 따른다.`,
+    "원본에 없는 사실은 추가하지 않는다.",
+    channel === "naver" || channel === "linkedin" ? "원본 링크 자리에는 [원본 링크]라고 쓴다." : "참고 자료 섹션의 URL은 그대로 유지한다.",
+    translate
+      ? (en
+        ? "영문으로 쓴다. 직역하지 말고 미국 보안 실무자가 읽는 글로 다시 쓴다(가이드 6.4의 어휘·톤). [확인 필요: …]는 [verify: …]로 바꾼다."
+        : "한국어로 쓴다. 직역하지 말고 국내 독자가 읽는 글로 다시 쓴다(가이드 3절 보이스). [verify: …]는 [확인 필요: …]로 바꾼다.")
+      : en ? "영문으로 쓴다." : "한국어로 쓴다.",
     OUTPUT_RULE,
     spec(s),
     "<source>\n" + source + "\n</source>",
