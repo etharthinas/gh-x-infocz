@@ -102,11 +102,33 @@ export function keywordRegex(term: string) {
     : new RegExp(esc, "gi");
 }
 
-export type KeywordHit = { term: string; role: Keyword["role"]; count: number; positions: [number, number][] };
+// 키워드가 실제로 놓인 자리(재생 화면용). check.ts의 채널별 점검과 같은 기준을 채널 구분 없이 단순하게 적용한다:
+// title = 첫 줄(H1 또는 LinkedIn 첫 줄), lead = 그다음 첫 문단, h2 = ## 줄, meta = frontmatter description, tags = 해시태그·태그 줄
+export function keywordZones(md: string): Record<Place, string> {
+  const fm = md.match(/^---\r?\n([\s\S]*?)\r?\n---[ \t]*(?:\r?\n\s*)?/);
+  const meta = fm?.[1].match(/^description:\s*(.*)$/m)?.[1] ?? "";
+  const body = fm ? md.slice(fm[0].length) : md;
+  const lines = body.split("\n");
+  return {
+    title: lines[0] ?? "",
+    lead: body.split(/\n\s*\n/).slice(1).find((b) => b.trim() && !/^(#|\||[-*] |\d+\. )/.test(b.trim())) ?? "",
+    h2: lines.filter((l) => /^##\s/.test(l)).join("\n"),
+    meta,
+    tags: lines.filter((l) => /(^|\s)#[^\s#]/.test(l) || /^\s*(태그|tags?)\s*[:：]/i.test(l)).join(" ").replace(/\s+/g, ""),
+  };
+}
 
-export function keywordHits(body: string, keywords: Pick<Keyword, "term" | "role">[]): KeywordHit[] {
+// count·positions(시작 위치)는 md 전체 기준. spans는 [시작, 끝]. places는 키워드가 들어간 자리
+export type KeywordHit = {
+  term: string; role?: Keyword["role"]; count: number; places: Place[]; positions: number[]; spans: [number, number][];
+};
+
+export function keywordHits(md: string, keywords: Pick<Keyword, "term" | "role">[]): KeywordHit[] {
+  const zones = keywordZones(md);
   return keywords.map((k) => {
-    const positions = [...body.matchAll(keywordRegex(k.term))].map((m) => [m.index!, m.index! + m[0].length] as [number, number]);
-    return { term: k.term, role: k.role, count: positions.length, positions };
+    const spans = [...md.matchAll(keywordRegex(k.term))].map((m) => [m.index!, m.index! + m[0].length] as [number, number]);
+    const places = (Object.keys(zones) as Place[]).filter((p) =>
+      p === "tags" ? zones.tags.toLowerCase().includes(k.term.replace(/\s+/g, "").toLowerCase()) : keywordRegex(k.term).test(zones[p]));
+    return { term: k.term, role: k.role, count: spans.length, places, positions: spans.map((s) => s[0]), spans };
   });
 }

@@ -61,8 +61,12 @@ test("keywordHits finds spacing variants and respects latin word boundaries", ()
   const body = "지식 그래프와 지식그래프는 같다. OT 보안, ROT13, #OT보안";
   const [kg, ot] = keywordHits(body, [{ term: "지식그래프", role: "primary" }, { term: "OT 보안", role: "secondary" }]);
   assert.equal(kg.count, 2);
-  assert.deepEqual(kg.positions[0], [0, 6]);
+  assert.deepEqual(kg.spans[0], [0, 6]);
+  assert.equal(kg.positions[1], 8);
   assert.equal(ot.count, 2);
+  const md = "---\ndescription: 망분리 규제 요약\n---\n\n# 망분리란?\n\n망분리는 망을 나눕니다.\n\n## 규제 완화\n\n#망분리";
+  assert.deepEqual(keywordHits(md, [{ term: "망분리", role: "primary" }])[0].places, ["title", "lead", "meta", "tags"]);
+  assert.deepEqual(keywordHits(md, [{ term: "규제 완화", role: "secondary" }])[0].places, ["h2"]);
 });
 
 test("selectKeywords drops plain English words in Korean markets but keeps acronyms", () => {
