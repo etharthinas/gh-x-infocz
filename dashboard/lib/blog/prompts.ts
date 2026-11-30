@@ -24,12 +24,20 @@ export function topicsPrompt(gaps: Gap[], existing: string[]) {
     "- 보도자료형은 제안하지 않는다. case 유형은 팩트 시트에 해당 사례 수치가 있을 때만 제안한다.",
     "- 아래 '이미 있는 주제'와 겹치는 주제는 내지 않는다.",
     "- queries에는 입력 데이터의 질의 문장을 그대로 쓴다. rationale에는 입력 데이터의 수치를 인용한다.",
+    "- keywords는 그 주제가 나온 질문군의 keywords 후보에서만 고른다(term·tier는 그대로). 가이드 9절에 따라 primary 하나와 secondary를 정하고 자리(place)를 배정한다. brand 후보는 comparison 유형일 때만 쓴다. why에는 후보 evidence의 수치를 인용한다. 후보가 없으면 빈 배열.",
+    "- 제목·outline은 고른 키워드 배치(가이드 9절)를 반영한다. example은 엔진이 실제로 던진 팬아웃 검색어다.",
     "<gaps>\n" + JSON.stringify(gaps, null, 1) + "\n</gaps>",
     "<existing_titles>\n" + (existing.join("\n") || "(없음)") + "\n</existing_titles>",
   ].join("\n");
 }
 
-const spec = (s: TopicSpec) => "<topic>\n" + JSON.stringify(s, null, 1) + "\n</topic>";
+// 키워드 세트는 본문 프롬프트에 역할·자리만 따로 보여 준다(근거 수치는 주제 카드용)
+const spec = ({ keywords, ...s }: TopicSpec) =>
+  "<topic>\n" + JSON.stringify(s, null, 1) + "\n</topic>" +
+  (keywords?.length
+    ? "\n<keywords>\n" + keywords.map((k) => `- ${k.term} (${k.role}, ${k.tier}): ${k.place.join(", ") || "본문"}`).join("\n") +
+      "\n</keywords>\n키워드는 가이드 9절 배치 규칙을 따른다. 표기는 위 그대로 쓰고, 문장이 어색해지면 넣지 않는다."
+    : "");
 const OUTPUT_RULE = "출력은 완성된 마크다운 문서 하나만 쓴다. 문서 앞뒤에 설명·인사·메모를 붙이지 않는다.";
 
 const notesBlock = (notes: string) => "<research_notes>\n" + notes + "\n</research_notes>";

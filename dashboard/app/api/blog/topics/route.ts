@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { proposeTopics } from "@/lib/blog/claude";
 import { bsql } from "@/lib/blog/db";
 import { findGaps } from "@/lib/blog/gaps";
+import { groundKeywords } from "@/lib/blog/keywords";
 import { systemPrompt, topicsPrompt } from "@/lib/blog/prompts";
 
 export const maxDuration = 300;
@@ -31,6 +32,9 @@ export async function POST() {
     const topics = await proposeTopics(await systemPrompt(), topicsPrompt(gaps, existing.map((r) => r.title)));
     const ids: number[] = [];
     for (const s of topics) {
+      // 키워드는 같은 시장·단계 질문군의 근거 후보 안에서만, 근거 수치는 데이터에서 붙인다
+      const cands = gaps.filter((g) => g.market === s.market && g.stage === s.stage).flatMap((g) => g.keywords ?? []);
+      s.keywords = groundKeywords(s.keywords ?? [], cands, s.type);
       const [r] = await bsql<{ id: number }[]>`insert into blog.topics (spec) values (${bsql.json(s)}) returning id`;
       ids.push(r.id);
     }

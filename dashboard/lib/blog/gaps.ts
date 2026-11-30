@@ -1,10 +1,12 @@
 import "server-only";
 import { run } from "@/lib/db";
+import { selectKeywords, type Candidate, type GapTerm } from "./keywords";
 
 export type Gap = {
   market: string; stage: string; topic: string;
   responses: number; mention_rate: number;
   top_domains: string[]; sample_queries: string[];
+  keywords?: Candidate[]; // 팬아웃·인용 페이지 근거로 고른 후보 (dash.gap_term)
 };
 
 // 질문군 전체: 시장 × 인지 단계 × 인용 페이지 주제, 응답 50건 이상
@@ -37,6 +39,17 @@ from seg s order by s.responses * (1 - s.mention_rate) desc`;
 export type Segment = Pick<Gap, "market" | "stage" | "topic" | "responses" | "mention_rate">;
 export const findSegments = () => run<Segment>(SEGS);
 
-export function findGaps() {
-  return run<Gap>(SQL);
+type Row = GapTerm & { market: string; stage: string; topic: string };
+const segKey = (g: { market: string; stage: string; topic: string }) => `${g.market}/${g.stage}/${g.topic}`;
+
+// 질문군마다 dash.gap_term에서 키워드 후보를 붙인다. 뷰가 아직 없으면(적용 전) 키워드 없이 진행
+export async function findGaps(): Promise<Gap[]> {
+  const gaps = await run<Gap>(SQL);
+  let terms: Row[] = [];
+  try {
+    terms = await run<Row>(`select * from dash.gap_term where market || '/' || stage || '/' || topic = any($1::text[])`, [gaps.map(segKey)]);
+  } catch (e) {
+    console.error("dash.gap_term unavailable, proposing without keywords:", e);
+  }
+  return gaps.map((g) => ({ ...g, keywords: selectKeywords(terms.filter((t) => segKey(t) === segKey(g)), g) }));
 }
