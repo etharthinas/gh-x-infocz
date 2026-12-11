@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import type { TopicSpec } from "@/lib/blog/types";
+import { BlogUpload } from "./BlogUpload";
 
 type Topic = { id: string; status: string; spec: TopicSpec; error: string | null; created_at: string; draft_count: number; latest_status: string | null };
 
@@ -66,6 +67,7 @@ export function Blog() {
           {busy ? "주제 찾는 중… (1~2분)" : "주제 5개 제안받기"}
         </button>
       </div>
+      <BlogUpload onDone={load} />
       {err && <p role="alert" className={`mt-4 text-[14px] ${ERR}`}>{err}</p>}
       <label className="mt-6 flex items-center gap-2 text-[13px] text-ink-2">
         <input type="checkbox" checked={showRejected} onChange={(e) => setShowRejected(e.target.checked)} /> 거절한 주제도 보기
@@ -80,6 +82,8 @@ export function Blog() {
                 <span className="rounded-full bg-accent-soft px-2 py-0.5 font-medium text-accent">{STATUS[t.status] ?? t.status}</span>
                 {t.latest_status === "failed" && <span className={`rounded-full px-2 py-0.5 font-medium ring-1 ring-red-600/40 dark:ring-red-400/40 ${ERR}`}>최근 초안 실패</span>}
                 <span>{MARKET[t.spec.market]}</span>·<span>{STAGE[t.spec.stage]}</span>·<span>{TYPE[t.spec.type]}</span>
+                {t.spec.brief && <span>· 직접 올림</span>}
+                {t.spec.channels && <span>· {t.spec.channels.map((c) => (c === "blog_en" ? "영문" : "국문")).join("·")}</span>}
               </div>
               <Link href={`/blog/${t.id}`} className="mt-2 block text-[17px] font-semibold tracking-tight hover:underline">{t.spec.title}</Link>
               <p className="mt-2 text-[14px] leading-relaxed text-ink-2">{t.spec.rationale}</p>

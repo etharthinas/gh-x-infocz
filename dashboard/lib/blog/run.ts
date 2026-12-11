@@ -56,7 +56,7 @@ export async function runDraft(id: number, origin: string) {
       user = revisePrompt(t.spec, d.channel, parent.body_md, d.feedback ?? "", null);
     } else {
       phase = "derive";
-      user = derivePrompt(t.spec, d.channel, parent.body_md);
+      user = derivePrompt(t.spec, d.channel, parent.body_md, parent.channel);
     }
     const out = await generate({ model, system, user, webSearch: false });
     const checks = checkDraft(out.text, d.channel);

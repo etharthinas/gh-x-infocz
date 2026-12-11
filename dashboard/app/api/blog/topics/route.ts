@@ -1,9 +1,10 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { connection } from "next/server";
-import { proposeTopics } from "@/lib/blog/claude";
+import { proposeTopics, topicFromUpload, type UploadImage } from "@/lib/blog/claude";
 import { bsql } from "@/lib/blog/db";
 import { findGaps } from "@/lib/blog/gaps";
-import { systemPrompt, topicsPrompt } from "@/lib/blog/prompts";
+import { systemPrompt, topicsPrompt, uploadPrompt } from "@/lib/blog/prompts";
+import { parseUpload } from "@/lib/blog/upload";
 
 export const maxDuration = 300;
 
@@ -17,7 +18,9 @@ export async function GET() {
   return NextResponse.json(rows);
 }
 
-export async function POST() {
+// 본문 없음: GEO 공백에서 주제 5개 제안. JSON 본문: 직접 올린 이미지·메모로 주제 1개.
+export async function POST(req: NextRequest) {
+  if (req.headers.get("content-type")?.includes("application/json")) return fromUpload(req);
   try {
     const [gaps, existing] = await Promise.all([
       findGaps(),
@@ -30,6 +33,19 @@ export async function POST() {
       ids.push(r.id);
     }
     return NextResponse.json({ ids });
+  } catch (e) {
+    console.error(e);
+    return NextResponse.json({ error: e instanceof Error ? e.message : "failed" }, { status: 500 });
+  }
+}
+
+async function fromUpload(req: NextRequest) {
+  const up = parseUpload(await req.json().catch(() => null));
+  if ("error" in up) return NextResponse.json({ error: up.error }, { status: 400 });
+  try {
+    const spec = await topicFromUpload(systemPrompt(), uploadPrompt(up.note, up.images.length), up.images as UploadImage[]);
+    const [r] = await bsql<{ id: number }[]>`insert into blog.topics (spec) values (${bsql.json({ ...spec, channels: up.channels })}) returning id`;
+    return NextResponse.json({ ids: [r.id] });
   } catch (e) {
     console.error(e);
     return NextResponse.json({ error: e instanceof Error ? e.message : "failed" }, { status: 500 });

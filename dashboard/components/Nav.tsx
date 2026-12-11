@@ -1,10 +1,11 @@
 "use client";
-import { ChartLineUp, Compass, Lightbulb, ListMagnifyingGlass, PencilLine } from "@phosphor-icons/react";
+import { CalendarCheck, ChartLineUp, Compass, Lightbulb, ListMagnifyingGlass, PencilLine } from "@phosphor-icons/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const LINKS = [
   { href: "/", label: "개요", icon: ChartLineUp },
+  { href: "/daily", label: "매일 측정", icon: CalendarCheck },
   { href: "/prompts", label: "프롬프트", icon: ListMagnifyingGlass },
   { href: "/explore", label: "탐색", icon: Compass },
   { href: "/insights", label: "콘텐츠 제안", icon: Lightbulb },

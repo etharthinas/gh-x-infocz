@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connection } from "next/server";
 import { bsql } from "@/lib/blog/db";
 import { queueDraft, startDraft } from "@/lib/blog/run";
-import { channelFor, type TopicSpec } from "@/lib/blog/types";
+import { originalsFor, type TopicSpec } from "@/lib/blog/types";
 
 export const maxDuration = 300;
 
@@ -34,12 +34,16 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
   }
   if (action !== "approve") return NextResponse.json({ error: "bad action" }, { status: 400 });
   // 주제 상태 변경과 초안 행 생성은 한 트랜잭션: 하나라도 실패하면 주제가 writing에 갇히지 않는다
-  const draftId = await bsql.begin(async (tx) => {
+  // 직접 올린 주제는 국문·영문 원본을 함께 만들 수 있다
+  const ids = await bsql.begin(async (tx) => {
     const [t] = await tx<{ spec: TopicSpec }[]>`
       update blog.topics set status = 'writing', updated_at = now() where id = ${id} and status = 'proposed' returning spec`;
-    return t ? startDraft(id, channelFor(t.spec.market), null, null, tx) : null;
+    if (!t) return null;
+    const out: number[] = [];
+    for (const c of originalsFor(t.spec)) out.push(await startDraft(id, c, null, null, tx));
+    return out;
   });
-  if (draftId == null) return NextResponse.json({ error: "not in proposed state" }, { status: 409 });
-  queueDraft(draftId, req.nextUrl.origin);
-  return NextResponse.json({ ok: true, draft_id: draftId });
+  if (ids == null) return NextResponse.json({ error: "not in proposed state" }, { status: 409 });
+  for (const d of ids) queueDraft(d, req.nextUrl.origin);
+  return NextResponse.json({ ok: true, draft_id: ids[0], draft_ids: ids });
 }

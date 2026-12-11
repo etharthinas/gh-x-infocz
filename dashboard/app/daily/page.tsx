@@ -1,0 +1,61 @@
+import { cacheLife } from "next/cache";
+import { Daily, type DailyData } from "@/components/Daily";
+import { sql } from "@/lib/db";
+
+export const metadata = { title: "매일 측정 | 인포시즈 GEO" };
+
+// 매일 측정(패널): 대표 질문 150개를 매일 Claude에 묻는다 (batch panel-YYYY-MM-DD, 크롤러 서버 data/run_panel.py).
+// 비교 기준은 같은 150개 질문의 10월 기준 측정(baseline-2026-10) Claude 답변.
+const P = "batch like 'panel-%'";
+const IDS = `query_id in (select distinct query_id from dash.response_fact where ${P})`;
+
+function run<T>(text: string) {
+  return sql.unsafe(text) as unknown as Promise<T[]>;
+}
+
+// 화면 하나를 통째로 캐시하고, 커넥션 풀(3)을 넘지 않게 나눠 돌린다 (쿼리마다 따로 캐시하면 멈춘다. Overview와 같은 이유)
+async function load(): Promise<DailyData> {
+  "use cache: remote";
+  cacheLife({ stale: 300, revalidate: 1800, expire: 86400 });
+  const [days, [base], queries] = await Promise.all([
+    run<DailyData["days"][number]>(`select substr(batch, 7) as d, count(*)::int as n, count(distinct query_id)::int as q,
+        avg(mentioned::int)::float8 as v, avg(own_cited::int)::float8 as own, avg(infocz_rank) filter (where mentioned)::float8 as rank
+      from dash.response_fact where ${P} group by 1 order by 1`),
+    run<{ v: number; n: number }>(`select avg(mentioned::int)::float8 as v, count(*)::int as n
+      from dash.response_fact where batch = 'baseline-2026-10' and engine = 'claude' and ${IDS}`),
+    // 한 번이라도 언급된 질문만: 날짜별 언급 여부 + 기준 측정 언급률
+    run<{ id: number; text: string; market: string; stage: string; hits: Record<string, number>; base: number | null }>(`
+      with p as (select query_id, substr(batch, 7) as d, avg(mentioned::int)::float8 as v
+                 from dash.response_fact where ${P} group by 1, 2),
+           b as (select query_id, avg(mentioned::int)::float8 as v from dash.response_fact
+                 where batch = 'baseline-2026-10' and engine = 'claude' and ${IDS} group by 1),
+           m as (select query_id, max(market) as market, max(stage) as stage from dash.response_fact where ${P} group by 1)
+      select p.query_id::int as id, qd.query_text as text, m.market, m.stage, jsonb_object_agg(p.d, p.v) as hits, b.v as base
+      from p join dash.query_dim qd using (query_id) join m using (query_id) left join b using (query_id)
+      group by p.query_id, qd.query_text, m.market, m.stage, b.v
+      having max(p.v) > 0 or coalesce(b.v, 0) > 0
+      order by sum(p.v) desc, b.v desc nulls last`),
+  ]);
+  const [brands, domains] = await Promise.all([
+    run<{ d: string; name: string; role: string; v: number }>(`
+      with r as (select response_id, substr(batch, 7) as d from dash.response_fact where ${P}),
+           t as (select d, count(*) as n from r group by 1),
+           top as (select name from dash.brand_mention where response_id in (select response_id from r)
+                   group by name, role order by (role = 'self') desc, count(*) desc limit 9)
+      select r.d, m.name, m.role, count(distinct m.response_id)::float8 / t.n as v
+      from r join dash.brand_mention m using (response_id) join t using (d)
+      where m.name in (select name from top) group by 1, 2, 3, t.n order by 1`),
+    run<{ domain: string; k: number; own: boolean }>(`
+      select domain, count(*)::int as k, bool_or(is_infocz) as own from dash.citation_fact
+      where batch = (select max(batch) from dash.response_fact where ${P}) group by 1 order by 2 desc limit 12`),
+  ]);
+  return JSON.parse(JSON.stringify({ days, base, queries, brands, domains }));
+}
+
+export default async function Page() {
+  return (
+    <main className="mx-auto max-w-[1400px] px-4 pb-24 pt-8 md:px-8">
+      <Daily data={await load()} />
+    </main>
+  );
+}
