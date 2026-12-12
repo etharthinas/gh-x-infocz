@@ -1,8 +1,10 @@
 import { cacheLife } from "next/cache";
+import { connection } from "next/server";
+import { Suspense } from "react";
 import { Daily, type DailyData } from "@/components/Daily";
 import { sql } from "@/lib/db";
 
-export const metadata = { title: "매일 측정 | 인포시즈 GEO" };
+export const metadata = { title: "변화 추적 | 인포시즈 GEO" };
 
 // 매일 측정(패널): 대표 질문 150개를 매일 Claude에 묻는다 (batch panel-YYYY-MM-DD, 크롤러 서버 data/run_panel.py).
 // 비교 기준은 같은 150개 질문의 10월 기준 측정(baseline-2026-10) Claude 답변.
@@ -52,10 +54,16 @@ async function load(): Promise<DailyData> {
   return JSON.parse(JSON.stringify({ days, base, queries, brands, domains }));
 }
 
-export default async function Page() {
+// 빌드 때 미리 그리지 않는다 (무거운 쿼리가 빌드 워커끼리 커넥션 풀을 다투다 시간 초과). 요청 때 그리고 결과는 위 캐시가 30분 잡는다.
+async function Content() {
+  await connection();
+  return <Daily data={await load()} />;
+}
+
+export default function Page() {
   return (
     <main className="mx-auto max-w-[1400px] px-4 pb-24 pt-8 md:px-8">
-      <Daily data={await load()} />
+      <Suspense fallback={<div className="skeleton h-[480px] rounded-xl" />}><Content /></Suspense>
     </main>
   );
 }

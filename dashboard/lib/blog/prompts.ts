@@ -17,9 +17,11 @@ export function systemPrompt() {
   ].join("\n\n");
 }
 
-export function topicsPrompt(gaps: Gap[], existing: string[]) {
+export function topicsPrompt(gaps: Gap[], existing: string[], n = 5) {
   return [
-    "GEO 측정 데이터에서 인포시즈가 언급되지 않는데 인용이 많은 질문군 목록이다. 여기서 블로그 주제 5개를 제안하라.",
+    gaps.length === 1
+      ? `GEO 측정 데이터에서 인포시즈가 언급되지 않는데 인용이 많은 질문군 하나다. 이 질문군에 답하는 블로그 주제 ${n}개를 제안하라. 서로 다른 질문을 노리게 한다.`
+      : `GEO 측정 데이터에서 인포시즈가 언급되지 않는데 인용이 많은 질문군 목록이다. 여기서 블로그 주제 ${n}개를 제안하라.`,
     "- 가이드 2절 표에 따라 시장·퍼널 단계에 맞는 글 유형(type)을 고른다. problem·tech_name 단계를 우선한다.",
     "- 보도자료형은 제안하지 않는다. case 유형은 팩트 시트에 해당 사례 수치가 있을 때만 제안한다.",
     "- 아래 '이미 있는 주제'와 겹치는 주제는 내지 않는다.",

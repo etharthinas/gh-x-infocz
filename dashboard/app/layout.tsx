@@ -23,9 +23,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="ko" className={`${pretendard.variable} antialiased`}>
       <body className="min-h-[100dvh] bg-canvas font-sans">
         <div className="md:flex">
-          <aside className="sticky top-0 z-20 flex items-center gap-4 border-b border-line bg-canvas/90 px-4 py-3 backdrop-blur md:h-[100dvh] md:w-56 md:shrink-0 md:flex-col md:items-stretch md:gap-6 md:border-b-0 md:border-r md:px-3 md:py-5">
-            <Link href="/" className="px-3 text-[15px] font-semibold tracking-tight">
-              인포시즈 <span className="text-accent">GEO</span>
+          <aside className="sticky top-0 z-20 flex items-center gap-4 border-b border-line bg-canvas/90 px-4 py-3 backdrop-blur md:h-[100dvh] md:w-56 md:shrink-0 md:flex-col md:items-stretch md:gap-6 md:border-b-0 md:px-3 md:py-5">
+            <Link href="/" className="shrink-0 whitespace-nowrap px-3 text-[15px] font-semibold text-ink">
+              인포시즈 GEO
             </Link>
             <Suspense fallback={null}><Nav /></Suspense>
           </aside>

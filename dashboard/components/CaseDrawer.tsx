@@ -25,7 +25,7 @@ function Highlight({ text }: { text: string }) {
 
 function Tag({ children, tone = "plain" }: { children: React.ReactNode; tone?: "plain" | "accent" }) {
   return (
-    <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${tone === "accent" ? "bg-accent-soft text-accent" : "bg-surface-2 text-ink-2"}`}>
+    <span className={`inline-flex items-center rounded-md px-1.5 py-0.5 text-xs font-medium ${tone === "accent" ? "bg-accent-soft text-accent" : "bg-surface-2 text-ink-2"}`}>
       {children}
     </span>
   );
@@ -70,9 +70,9 @@ export function CaseDrawer({ title, filters, onClose }: { title: string; filters
   };
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end">
+    <div className="fixed inset-0 z-40 flex items-center justify-center p-4">
       <button aria-label="닫기" onClick={onClose} className="fade-in absolute inset-0 bg-ink/20" />
-      <aside className="slide-in relative flex h-full w-full max-w-[640px] flex-col border-l border-line bg-surface shadow-[-12px_0_40px_rgb(20_20_15/0.12)]">
+      <aside role="dialog" aria-modal="true" className="pop-in relative flex max-h-[min(860px,calc(100dvh-2rem))] w-full max-w-[760px] flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
         <div className="flex items-start gap-3 border-b border-line px-5 py-4">
           {detail ? (
             <button onClick={() => setDetail(null)} className="mt-0.5 rounded-md p-1 text-ink-2 hover:bg-surface-2" aria-label="목록으로">
@@ -89,7 +89,7 @@ export function CaseDrawer({ title, filters, onClose }: { title: string; filters
         </div>
 
         {detail ? (
-          <div className="fade-in flex-1 overflow-y-auto px-5 py-5">
+          <div className="flex-1 overflow-y-auto px-5 py-5">
             <div className="flex flex-wrap gap-1.5">
               <Tag>{valueLabel("engine", detail.engine)}{detail.model ? ` · ${detail.model}` : ""}</Tag>
               <Tag>{valueLabel("market", detail.market)}</Tag>
@@ -168,7 +168,7 @@ export function CaseDrawer({ title, filters, onClose }: { title: string; filters
                       </button>
                     </li>
                   ))}
-              {!loading && rows.length === 0 && <li className="py-16 text-center text-sm text-ink-3">해당하는 답변이 없습니다.</li>}
+              {!loading && rows.length === 0 && <li className="py-16 text-center text-sm text-ink-3">해당하는 답변이 없어요.</li>}
               {rows.length < total && (
                 <li className="px-3 pt-2">
                   <button onClick={() => setPage((p) => p + 1)} disabled={loading} className="w-full rounded-lg border border-line py-2 text-sm text-ink-2 hover:bg-surface-2">

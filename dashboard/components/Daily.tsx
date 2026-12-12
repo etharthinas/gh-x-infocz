@@ -1,8 +1,9 @@
 "use client";
 import { ArrowDown, ArrowUp } from "@phosphor-icons/react";
 import { valueLabel } from "@/lib/axes";
-import { num, pct } from "@/lib/scope";
+import { pct } from "@/lib/scope";
 import { LineChart, type Series } from "./LineChart";
+import { PageHeader } from "./PageHeader";
 
 export type DailyData = {
   days: { d: string; n: number; q: number; v: number; own: number; rank: number | null }[];
@@ -27,7 +28,7 @@ function Card({ title, hint, children, className = "" }: { title: string; hint?:
   return (
     <section className={`min-w-0 rounded-xl border border-line bg-surface p-5 ${className}`}>
       <header className="mb-4">
-        <h2 className="text-[15px] font-semibold tracking-tight">{title}</h2>
+        <h2 className="text-[15px] font-semibold">{title}</h2>
         {hint && <p className="mt-0.5 text-xs text-ink-3">{hint}</p>}
       </header>
       {children}
@@ -51,7 +52,7 @@ function Kpi({ label, value, children }: { label: string; value: string; childre
   return (
     <div className="rounded-xl border border-line bg-surface p-5">
       <p className="text-xs text-ink-3">{label}</p>
-      <p className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums">{value}</p>
+      <p className="mt-1 text-[22px] font-semibold tabular-nums">{value}</p>
       <div className="mt-2 flex min-h-4 flex-wrap gap-x-3 gap-y-1">{children}</div>
     </div>
   );
@@ -59,7 +60,7 @@ function Kpi({ label, value, children }: { label: string; value: string; childre
 
 export function Daily({ data }: { data: DailyData }) {
   const { days, base, queries, brands, domains } = data;
-  if (!days.length) return <p className="text-ink-2">아직 매일 측정 데이터가 없습니다.</p>;
+  if (!days.length) return <p className="text-ink-2">아직 측정 데이터가 없어요.</p>;
 
   // 지표는 다 모은 날(질문 90% 이상) 기준. 오늘처럼 모으는 중인 날은 따로 알린다
   const done = days.filter((x) => x.q >= PANEL * 0.9);
@@ -67,7 +68,6 @@ export function Daily({ data }: { data: DailyData }) {
   const partial = days[days.length - 1] !== last ? days[days.length - 1] : null;
   const dates = allDates(days[0].d, days[days.length - 1].d);
   const measured = new Set(days.map((x) => x.d));
-  const missing = dates.filter((d) => !measured.has(d));
 
   const series: Series[] = [
     { key: "v", label: "인포시즈 언급률", color: "var(--accent)", points: new Map(days.map((x) => [x.d, { v: x.v, n: x.n }])) },
@@ -86,42 +86,36 @@ export function Daily({ data }: { data: DailyData }) {
 
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-2xl font-semibold tracking-tight">매일 측정</h1>
-        <p className="mt-1 max-w-[80ch] text-[14px] leading-relaxed text-ink-2">
-          대표 질문 {PANEL}개를 매일 한 번 Claude에 묻고, 답변에 인포시즈가 나오는지 봅니다. 기준선은 같은 질문을 10월에 10번씩 물었을 때의 언급률입니다.
-          마지막 측정 {dateLabel(last.d)} · 질문 {last.q}개 · 답변 {num(last.n)}건.
-        </p>
-        {partial && <p className="mt-2 text-[13px] text-ink-3">{dateLabel(partial.d)} 측정 진행 중: 질문 {partial.q}/{PANEL}개. 다 모이면 위 지표가 이 날짜로 바뀝니다.</p>}
-        {missing.length > 0 && (
-          <p className="mt-2 text-[13px] text-ink-3">측정하지 못한 날: {missing.map(dateLabel).join(", ")} (크롤러 오류·로그인 만료)</p>
-        )}
-      </header>
+      <PageHeader
+        eyebrow="작업 흐름"
+        title="변화 추적"
+        actions={partial && <span className="text-[13px] tabular-nums text-ink-2">{dateLabel(partial.d)} 수집 중 {partial.q}/{PANEL}</span>}
+      />
 
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Kpi label="인포시즈 언급률" value={pct(last.v)}>
-          <Delta now={last.v} before={prev?.v} label="전날 측정" />
+        <Kpi label="언급률" value={pct(last.v)}>
+          <Delta now={last.v} before={prev?.v} label="전 측정" />
           {base && <Delta now={last.v} before={base.v} label="10월 기준" />}
         </Kpi>
         <Kpi label="자사 페이지 인용률" value={pct(last.own)}>
-          <Delta now={last.own} before={prev?.own} label="전날 측정" />
+          <Delta now={last.own} before={prev?.own} label="전 측정" />
         </Kpi>
-        <Kpi label="언급될 때 평균 순위" value={last.rank == null ? "-" : `${last.rank.toFixed(1)}위`} />
+        <Kpi label="평균 순위" value={last.rank == null ? "-" : `${last.rank.toFixed(1)}위`} />
         <Kpi label="언급된 질문" value={`${queries.filter((q) => (q.hits[last.d] ?? 0) > 0).length}개`}>
           <span className="text-xs text-ink-3">{PANEL}개 중</span>
         </Kpi>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-2">
-        <Card title="날짜별 언급률" hint="회색 선은 10월 기준 측정. 하루 한 번 묻기 때문에 날마다 2~3%p는 흔들립니다">
+        <Card title="날짜별 언급률">
           <LineChart dates={dates} series={series} fmt={(v) => pct(v)} dateLabel={dateLabel} />
         </Card>
-        <Card title="경쟁사와 함께 보기" hint="각 회사가 나온 답변의 비율">
+        <Card title="브랜드별 언급률">
           <LineChart dates={dates} series={brandSeries} fmt={(v) => pct(v)} dateLabel={dateLabel} />
         </Card>
       </div>
 
-      <Card title="인포시즈가 나온 질문" hint={`최근 측정일별로 언급(●)됐는지. 10월 기준은 같은 질문을 10번 물었을 때 언급된 비율. 한 번이라도 언급된 질문만 보입니다 (${queries.length}개)`}>
+      <Card title={`언급된 질문 ${queries.length}개`}>
         <div className="-mx-5 overflow-x-auto px-5">
           <table className="w-full min-w-[640px] text-[13px]">
             <thead>
@@ -153,10 +147,10 @@ export function Daily({ data }: { data: DailyData }) {
         </div>
       </Card>
 
-      <Card title={`${dateLabel(last.d)} 많이 인용된 도메인`} hint="강조된 줄은 인포시즈 자사 도메인">
+      <Card title={`인용 도메인 · ${dateLabel(last.d)}`}>
         <ol className="grid gap-x-8 gap-y-1.5 text-[13px] sm:grid-cols-2 lg:grid-cols-3">
           {domains.map((x, i) => (
-            <li key={x.domain} className={`flex justify-between gap-3 ${x.own ? "font-semibold text-accent" : ""}`}>
+            <li key={x.domain} className={`flex justify-between gap-3 ${x.own ? "font-semibold" : ""}`}>
               <span className="truncate"><span className="mr-2 tabular-nums text-ink-3">{i + 1}</span>{x.domain}</span>
               <span className="tabular-nums text-ink-2">{x.k}</span>
             </li>

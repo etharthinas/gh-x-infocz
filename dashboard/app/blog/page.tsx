@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { Blog } from "@/components/Blog";
 
-export const metadata = { title: "블로그 | 인포시즈 GEO" };
+export const metadata = { title: "글 작업 | 인포시즈 GEO" };
 
 export default function Page() {
   return (

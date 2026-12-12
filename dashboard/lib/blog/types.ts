@@ -20,6 +20,7 @@ export const TopicSpecSchema = z.object({
 export type TopicSpec = z.infer<typeof TopicSpecSchema> & {
   brief?: string;                       // 직접 올린 자료에서 옮긴 내용 (인포시즈 사실의 출처로 쓴다)
   channels?: ("blog_ko" | "blog_en")[]; // 직접 올린 주제: 승인 시 만들 원본. 없으면 시장 기준 하나
+  gap?: { market: string; stage: string; topic: string }; // 이 주제를 낳은 공백 (기회 찾기 화면과 잇는다)
 };
 
 // 직접 올린 자료(이미지·메모)에서 주제 하나를 만들 때의 출력
@@ -36,3 +37,18 @@ export const originalsFor = (s: TopicSpec): Channel[] => (s.channels?.length ? s
 export const CHANNEL_LABEL: Record<Channel, string> = {
   blog_ko: "블로그 원본", blog_en: "영문 원본", naver: "네이버 블로그", linkedin: "LinkedIn",
 };
+
+// GEO 공백: 인용은 많은데 인포시즈 언급이 적은 질문군 (gaps.ts가 채운다)
+export type Gap = {
+  market: string; stage: string; topic: string;
+  responses: number; mention_rate: number;
+  top_domains: string[]; sample_queries: string[];
+};
+export type GapKey = Pick<Gap, "market" | "stage" | "topic">;
+export const sameGap = (a: GapKey, b: GapKey) => a.market === b.market && a.stage === b.stage && a.topic === b.topic;
+
+// 제안된 주제가 어느 공백에서 나왔는지: 주제의 queries는 공백의 sample_queries를 그대로 옮긴 것
+export function gapOf(queries: string[], gaps: Gap[]): GapKey | undefined {
+  const g = gaps.find((g) => g.sample_queries?.some((q) => queries.includes(q)));
+  return g && { market: g.market, stage: g.stage, topic: g.topic };
+}

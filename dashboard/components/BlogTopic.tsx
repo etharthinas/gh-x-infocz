@@ -30,7 +30,7 @@ export function BlogTopic({ id }: { id: string }) {
     try {
       const r = await fetch(`/api/blog/topics/${id}`);
       const j = await r.json().catch(() => null);
-      if (!r.ok) { setErr(j?.error ?? "불러오지 못했습니다"); return null; }
+      if (!r.ok) { setErr(j?.error ?? "불러오지 못했어요"); return null; }
       setErr(null); setNow(Date.now()); setData(j);
       return j as Data;
     } catch { setErr("네트워크 오류"); return null; }
@@ -73,7 +73,7 @@ export function BlogTopic({ id }: { id: string }) {
 
   return (
     <div>
-      <Link href="/blog" className="text-[13px] text-ink-2 hover:text-ink">← 블로그</Link>
+      <Link href="/blog" className="text-[13px] text-ink-2 hover:text-ink">← 글 작업</Link>
       <h1 className="mt-2 text-2xl font-semibold tracking-tight">{s.title}</h1>
       <p className="mt-2 max-w-[72ch] text-[14px] leading-relaxed text-ink-2">{s.rationale}</p>
       <details className="mt-3 text-[13px] text-ink-2">
@@ -88,7 +88,7 @@ export function BlogTopic({ id }: { id: string }) {
       {err && <p role="alert" className="mt-4 text-[14px] text-red-600 dark:text-red-400">{err}</p>}
 
       {data.drafts.length === 0 ? (
-        <p className="mt-8 text-ink-2">초안이 없습니다. 목록에서 주제를 승인하면 작성이 시작됩니다.</p>
+        <p className="mt-8 text-ink-2">아직 초안이 없어요. 주제를 승인하면 써요.</p>
       ) : (
         <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_300px]">
           <section className="min-w-0">
@@ -105,9 +105,9 @@ export function BlogTopic({ id }: { id: string }) {
             </div>
             {draft?.feedback && <p className="mt-3 rounded-lg bg-surface px-3 py-2 text-[13px] text-ink-2">이 버전의 수정 요청: {draft.feedback}</p>}
             <div className="mt-4 rounded-2xl border border-line bg-surface p-5 md:p-8">
-              {draft?.status === "writing" && !stuck && <p className="text-ink-2">{!isOriginal ? "작성 중입니다. 1~3분 걸립니다." : !draft.parent_id && !draft.notes ? "조사 중 (웹 검색, 최대 4~5분)" : "집필 중 (2~4분)"}</p>}
+              {draft?.status === "writing" && !stuck && <p className="text-ink-2">{!isOriginal ? "쓰는 중이에요 (1~3분)" : !draft.parent_id && !draft.notes ? "조사 중이에요 (최대 5분)" : "쓰는 중이에요 (2~4분)"}</p>}
               {(draft?.status === "failed" || stuck) && (
-                <div><p className="text-red-600 dark:text-red-400">{stuck ? "6분 넘게 응답이 없습니다. 다시 시도할 수 있습니다." : `실패: ${draft?.error}`}</p>
+                <div><p className="text-red-600 dark:text-red-400">{stuck ? "6분 넘게 응답이 없어요." : `실패: ${draft?.error}`}</p>
                   <button disabled={busy} onClick={() => post({ action: "retry" })} className="mt-3 rounded-lg px-3 py-1.5 text-[13px] ring-1 ring-line disabled:opacity-40">다시 시도</button></div>
               )}
               {draft?.body_md && draft.status !== "writing" && <article className="prose-blog" dangerouslySetInnerHTML={{ __html: renderMd(draft.body_md) }} />}
@@ -125,7 +125,7 @@ export function BlogTopic({ id }: { id: string }) {
               <div className="flex flex-wrap gap-2">
                 <button onClick={async () => { try { await navigator.clipboard.writeText(draft.body_md ?? ""); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { setErr("복사 실패"); } }}
                   className="rounded-lg px-3 py-1.5 ring-1 ring-line">{copied ? "복사됨" : "마크다운 복사"}</button>
-                {draft.status === "ready" && <button disabled={busy} onClick={() => post({ action: "approve" })} className="rounded-lg bg-accent px-3 py-1.5 font-medium text-white disabled:opacity-50">이 버전 승인</button>}
+                {draft.status === "ready" && <button disabled={busy} onClick={() => post({ action: "approve" })} className="rounded-lg bg-accent hover:bg-accent-hover px-3 py-1.5 font-medium text-white disabled:opacity-50">이 버전 승인</button>}
               </div>
               {isOriginal && draft.status === "approved" && (
                 <div className="flex flex-wrap gap-2">

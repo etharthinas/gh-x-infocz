@@ -1,4 +1,5 @@
 "use client";
+import { PageHeader } from "./PageHeader";
 import { CaretDown, CaretUp, MagnifyingGlass } from "@phosphor-icons/react";
 import { useEffect, useMemo, useState } from "react";
 import { valueLabel } from "@/lib/axes";
@@ -58,12 +59,7 @@ export function Prompts() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">프롬프트</h1>
-        <p className="mt-1 text-sm text-ink-3">
-          추적 중인 질문 {num(all.length)}개 · 인포시즈가 한 번이라도 나온 질문 {num(seen)}개
-        </p>
-      </div>
+      <PageHeader eyebrow="분석 도구" title="질문별 결과" />
       <ScopeBar scope={scope} set={set} />
 
       <section className="rounded-xl border border-line bg-surface">
@@ -149,7 +145,7 @@ export function Prompts() {
                 </tr>
               ))}
               {data && rows.length === 0 && (
-                <tr><td colSpan={9} className="py-16 text-center text-sm text-ink-3">조건에 맞는 질문이 없습니다.</td></tr>
+                <tr><td colSpan={9} className="py-16 text-center text-sm text-ink-3">조건에 맞는 질문이 없어요.</td></tr>
               )}
             </tbody>
           </table>

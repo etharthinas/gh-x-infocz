@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 export type Series = { key: string; label: string; color: string; points: Map<string, { v: number; n: number }> };
 
@@ -17,7 +17,8 @@ export function LineChart({ dates, series, fmt, dateLabel }: { dates: string[]; 
   const [w, setW] = useState(800);
   const [hover, setHover] = useState<number | null>(null);
 
-  useEffect(() => {
+  // 그리기 전에 실제 폭을 재서 첫 화면부터 카드 안에 맞춘다
+  useLayoutEffect(() => {
     if (!box.current) return;
     const ro = new ResizeObserver(([e]) => setW(Math.max(320, e.contentRect.width)));
     ro.observe(box.current);
@@ -50,7 +51,7 @@ export function LineChart({ dates, series, fmt, dateLabel }: { dates: string[]; 
     setHover(Math.min(dates.length - 1, Math.max(0, i)));
   };
 
-  if (!dates.length) return <p className="py-20 text-center text-sm text-ink-3">이 범위에는 데이터가 없습니다.</p>;
+  if (!dates.length) return <p className="py-20 text-center text-sm text-ink-3">이 범위에는 데이터가 없어요.</p>;
 
   const hd = hover != null ? dates[hover] : null;
   const rows = hd ? series.map((s) => ({ s, p: s.points.get(hd) })).filter((r) => r.p).sort((a, b) => b.p!.v - a.p!.v) : [];

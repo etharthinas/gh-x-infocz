@@ -37,21 +37,21 @@ export function BlogUpload({ onDone }: { onDone: () => void }) {
     setBusy(true); setErr(null);
     try {
       const images = (await Promise.all(files.map(tiles))).flat();
-      if (images.length > MAX) { setErr(`이미지가 잘린 뒤 ${images.length}장입니다. ${MAX}장 이내로 줄여 주세요.`); return; }
+      if (images.length > MAX) { setErr(`이미지가 ${images.length}장이에요. ${MAX}장 이내로 줄여 주세요.`); return; }
       const channels = [ko && "blog_ko", en && "blog_en"].filter(Boolean);
       const r = await fetch("/api/blog/topics", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ note, images, channels }) });
       if (!r.ok) { setErr(((await r.json().catch(() => null)) as { error?: string } | null)?.error ?? `실패 (${r.status})`); return; }
       setFiles([]); setNote(""); onDone();
-    } catch { setErr("이미지를 읽지 못했거나 네트워크 오류입니다"); }
+    } catch { setErr("이미지를 읽지 못했어요"); }
     finally { setBusy(false); }
   }
 
   return (
     <details className="mt-6 rounded-2xl border border-line bg-surface p-5">
-      <summary className="cursor-pointer text-[14px] font-semibold">자료나 주제를 직접 올려 주제 만들기</summary>
+      <summary className="cursor-pointer text-[14px] font-semibold">자료로 주제 만들기</summary>
       <form onSubmit={submit} className="mt-4 grid gap-3 text-[13px]">
         <label className="grid gap-1">
-          <span className="text-ink-2">이미지 (기획안, 페이지 시안 등 · 여러 장 가능)</span>
+          <span className="text-ink-2">이미지 (여러 장)</span>
           <input type="file" accept="image/png,image/jpeg,image/webp" multiple onChange={(e) => setFiles([...(e.target.files ?? [])])} />
         </label>
         <label className="grid gap-1">
@@ -65,12 +65,12 @@ export function BlogUpload({ onDone }: { onDone: () => void }) {
           <label className="flex items-center gap-1"><input type="checkbox" checked={ko} onChange={(e) => setKo(e.target.checked)} /> 국문</label>
           <label className="flex items-center gap-1"><input type="checkbox" checked={en} onChange={(e) => setEn(e.target.checked)} /> 영문</label>
           <button disabled={busy || (!ko && !en) || (!files.length && !note.trim())}
-            className="ml-auto rounded-lg bg-accent px-4 py-2 font-medium text-white disabled:opacity-50">
-            {busy ? "자료 읽는 중… (1~2분)" : "주제 만들기"}
+            className="ml-auto rounded-lg bg-accent hover:bg-accent-hover px-4 py-2 font-medium text-white disabled:opacity-50">
+            {busy ? "만드는 중… (1~2분)" : "주제 만들기"}
           </button>
         </div>
         {err && <p role="alert" className="text-red-600 dark:text-red-400">{err}</p>}
-        <p className="text-ink-2">만든 주제는 아래 목록에 &lsquo;제안됨&rsquo;으로 올라옵니다. 승인하면 고른 원본(국문·영문)을 함께 씁니다.</p>
+        
       </form>
     </details>
   );

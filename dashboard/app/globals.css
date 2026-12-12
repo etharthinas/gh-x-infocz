@@ -3,36 +3,47 @@
 /* 색: dataviz 기본 팔레트(검증됨) 그대로. 강조색은 파랑 하나. */
 :root {
   color-scheme: light;
-  --canvas: #f5f5f3;
+  /* 모양·회색 단계는 GH admin 디자인 토큰(apps/frontend/src/design-system/tokens.ts), 브랜드 색은 infocz.ai */
+  --canvas: #f5f6f8;          /* --ds-surface-canvas */
   --surface: #ffffff;
-  --surface-2: #f4f4f2;
-  --line: #e6e5e1;
-  --ink: #0b0b0b;
-  --ink-2: #52514e;
-  --ink-3: #85847f;
-  --accent: #2a78d6;
-  --accent-soft: #e8f1fc;
+  --surface-2: #f5f6f8;       /* --ds-gray-100 */
+  --line: #e8eaef;            /* --ds-gray-200 */
+  --ink: #061522;             /* infocz 가장 진한 네이비 */
+  --ink-2: #565d6c;           /* --ds-gray-700 */
+  --ink-3: #6c7383;           /* --ds-gray-600 */
+  --accent: #0d3d63;          /* infocz 네이비 (강조 글씨) */
+  --accent-hover: #061522;
+  --link: #3e78a2;            /* infocz 버튼 파랑 */
+  --accent-soft: #e7eef4;
+  --nav-on: color-mix(in srgb, #0d3d63 9%, transparent);
   --mark: #fff1c2;
-  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100;
+  --good: #1d7a33; --bad: #d70015;
+  --shadow-card: 0 0 0 0.5px rgb(6 21 34 / 0.08), 0 1px 2px rgb(6 21 34 / 0.05), 0 4px 14px rgb(6 21 34 / 0.05);
+  --s1: #3e78a2; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100;
   --s5: #e87ba4; --s6: #008300; --s7: #6250d6; --s8: #e34948;
-  --s-other: #b9b8b2;
+  --s-other: #bfc5d0;
 }
 @media (prefers-color-scheme: dark) {
   :root:where(:not([data-theme="light"])) {
     color-scheme: dark;
-    --canvas: #141413;
-    --surface: #1c1c1b;
-    --surface-2: #232322;
-    --line: #34332f;
-    --ink: #f0efec;
-    --ink-2: #c3c2b7;
-    --ink-3: #8f8e86;
-    --accent: #3987e5;
-    --accent-soft: #1f2d40;
+    --canvas: #0b0d12;
+    --surface: #15181f;
+    --surface-2: #1c1f26;
+    --line: #272b34;
+    --ink: #f2f4f8;
+    --ink-2: #a4aab7;
+    --ink-3: #8a91a0;
+    --accent: #3e78a2;
+    --accent-hover: #5189b2;
+    --link: #8db8d6;
+    --accent-soft: #14283a;
+    --nav-on: rgb(141 184 214 / 0.14);
     --mark: #4a3d12;
-    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500;
+    --good: #30d158; --bad: #ff6961;
+    --shadow-card: 0 0 0 0.5px rgb(255 255 255 / 0.08), 0 4px 16px rgb(0 0 0 / 0.35);
+    --s1: #6aa0c8; --s2: #d95926; --s3: #199e70; --s4: #c98500;
     --s5: #d55181; --s6: #008300; --s7: #9085e9; --s8: #e66767;
-    --s-other: #5c5b56;
+    --s-other: #474d5b;
   }
 }
 
@@ -46,12 +57,18 @@
   --color-ink-3: var(--ink-3);
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
+  --color-accent-hover: var(--accent-hover);
+  --color-link: var(--link);
+  --color-nav-on: var(--nav-on);
+  --shadow-card: var(--shadow-card);
+  --radius-xl: 10px;
+  --radius-2xl: 14px;
   --color-mark: var(--mark);
-  --font-sans: var(--font-pretendard), system-ui, sans-serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Apple SD Gothic Neo", var(--font-pretendard), "Helvetica Neue", system-ui, sans-serif;
 }
 
 body {
-  background: var(--surface);
+  background: var(--canvas);
   color: var(--ink);
   font-feature-settings: "tnum";
   word-break: keep-all;
@@ -68,11 +85,11 @@ select {
 @media (prefers-reduced-motion: no-preference) {
   .fade-in { animation: fade-in 0.35s cubic-bezier(0.16, 1, 0.3, 1) both; }
   .bar-in { animation: bar-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; transform-origin: left; }
-  .slide-in { animation: slide-in 0.3s cubic-bezier(0.16, 1, 0.3, 1) both; }
+  .pop-in { animation: pop-in 0.2s cubic-bezier(0.32, 0.72, 0, 1) both; }
 }
 @keyframes fade-in { from { opacity: 0; transform: translateY(4px); } }
 @keyframes bar-in { from { transform: scaleX(0); } }
-@keyframes slide-in { from { transform: translateX(24px); opacity: 0; } }
+@keyframes pop-in { from { transform: scale(0.98); opacity: 0; } }
 
 .skeleton { background: linear-gradient(90deg, var(--surface-2), var(--line), var(--surface-2)); background-size: 200% 100%; }
 @media (prefers-reduced-motion: no-preference) {
@@ -93,4 +110,4 @@ select {
 .prose-blog table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14px; display: block; overflow-x: auto; }
 .prose-blog th, .prose-blog td { border: 1px solid var(--color-line); padding: 6px 10px; text-align: left; vertical-align: top; }
 .prose-blog th { color: var(--color-ink); font-weight: 600; }
-.prose-blog a { color: var(--color-accent); text-decoration: underline; text-underline-offset: 2px; }
+.prose-blog a { color: var(--color-link); text-decoration: underline; text-underline-offset: 2px; }
