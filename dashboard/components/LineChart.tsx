@@ -1,10 +1,13 @@
 "use client";
 import { useLayoutEffect, useRef, useState } from "react";
 
-export type Series = { key: string; label: string; color: string; points: Map<string, { v: number; n: number }> };
+// est: 측정이 없는 날을 앞뒤 측정으로 추정한 점 (점선과 빈 동그라미로 그린다)
+export type Point = { v: number; n: number; est?: boolean };
+export type Series = { key: string; label: string; color: string; points: Map<string, Point> };
 
 const H = 260, PAD = { l: 44, r: 16, t: 12, b: 28 };
 const MIN_N = 10; // 답변이 이보다 적은 점은 끊어서 그리지 않는다 (수치가 흔들림)
+const ok = (p: Point | undefined): p is Point => !!p && (p.est || p.n >= MIN_N);
 
 function niceMax(v: number) {
   if (v <= 0) return 0.01;
@@ -27,20 +30,20 @@ export function LineChart({ dates, series, fmt, dateLabel, band }: { dates: stri
     return () => ro.disconnect();
   }, []);
 
-  const max = niceMax(Math.max(0, ...series.flatMap((s) => [...s.points.values()].filter((p) => p.n >= MIN_N).map((p) => p.v)), band?.hi ?? 0));
+  const max = niceMax(Math.max(0, ...series.flatMap((s) => [...s.points.values()].filter(ok).map((p) => p.v)), band?.hi ?? 0));
   const iw = w - PAD.l - PAD.r, ih = H - PAD.t - PAD.b;
   const x = (i: number) => PAD.l + (dates.length < 2 ? iw / 2 : (i / (dates.length - 1)) * iw);
   const y = (v: number) => PAD.t + ih - (v / max) * ih;
   const ticks = [0, max / 4, max / 2, (max * 3) / 4, max];
   const every = Math.max(1, Math.ceil(dates.length / Math.max(2, Math.floor(iw / 90))));
 
-  const path = (s: Series) => {
-    let d = "", pen = false;
+  // 실측끼리는 실선, 한쪽이라도 추정이면 점선
+  const path = (s: Series, est: boolean) => {
+    let d = "";
     dates.forEach((dt, i) => {
-      const p = s.points.get(dt);
-      if (!p || p.n < MIN_N) { pen = false; return; }
-      d += `${pen ? "L" : "M"}${x(i).toFixed(1)},${y(p.v).toFixed(1)}`;
-      pen = true;
+      const a = s.points.get(dates[i - 1]), b = s.points.get(dt);
+      if (!ok(a) || !ok(b) || !!(a.est || b.est) !== est) return;
+      d += `M${x(i - 1).toFixed(1)},${y(a.v).toFixed(1)}L${x(i).toFixed(1)},${y(b.v).toFixed(1)}`;
     });
     return d;
   };
@@ -86,11 +89,15 @@ export function LineChart({ dates, series, fmt, dateLabel, band }: { dates: stri
         ) : null))}
         {hover != null && <line x1={x(hover)} x2={x(hover)} y1={PAD.t} y2={PAD.t + ih} stroke="var(--ink-3)" strokeWidth={1} />}
         {series.map((s) => (
-          <path key={s.key} d={path(s)} fill="none" stroke={s.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+          <g key={s.key}>
+            <path d={path(s, false)} fill="none" stroke={s.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+            <path d={path(s, true)} fill="none" stroke={s.color} strokeWidth={2} strokeDasharray="3 4" strokeLinecap="round" opacity={0.7} />
+          </g>
         ))}
         {series.map((s) => dates.map((dt, i) => {
           const p = s.points.get(dt);
-          if (!p || p.n < MIN_N) return null;
+          if (!ok(p)) return null;
+          if (p.est) return <circle key={s.key + dt} cx={x(i)} cy={y(p.v)} r={hover === i ? 4 : 3} fill="var(--surface)" stroke={s.color} strokeWidth={1.5} />;
           const lone = !s.points.get(dates[i - 1]) && !s.points.get(dates[i + 1]);
           return lone || hover === i ? <circle key={s.key + dt} cx={x(i)} cy={y(p.v)} r={4} fill={s.color} stroke="var(--surface)" strokeWidth={2} /> : null;
         }))}
@@ -105,8 +112,8 @@ export function LineChart({ dates, series, fmt, dateLabel, band }: { dates: stri
             <p key={s.key} className="flex items-center gap-2 py-0.5">
               <span className="size-2 rounded-full" style={{ background: s.color }} />
               <span className="flex-1 text-ink-2">{s.label}</span>
-              <span className={`font-medium tabular-nums ${p!.n < MIN_N ? "text-ink-3" : "text-ink"}`}>{fmt(p!.v)}</span>
-              <span className="w-12 text-right text-ink-3 tabular-nums">n={p!.n}</span>
+              <span className={`font-medium tabular-nums ${ok(p) && !p.est ? "text-ink" : "text-ink-3"}`}>{fmt(p!.v)}</span>
+              <span className="w-12 text-right text-ink-3 tabular-nums">{p!.est ? "추정" : `n=${p!.n}`}</span>
             </p>
           ))}
         </div>
