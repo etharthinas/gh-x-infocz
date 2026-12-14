@@ -3,7 +3,8 @@ import { connection } from "next/server";
 import { bsql } from "@/lib/blog/db";
 import { queueDraft, startDraft } from "@/lib/blog/run";
 import { checkDraft } from "@/lib/blog/check";
-import { originalsFor, type TopicSpec } from "@/lib/blog/types";
+import { library } from "@/lib/blog/posts";
+import { deriveLang, originalsFor, type Channel, type TopicSpec } from "@/lib/blog/types";
 
 export const maxDuration = 300;
 
@@ -19,10 +20,17 @@ export async function GET(_: NextRequest, ctx: { params: Promise<{ id: string }>
   if (!id) return bad("bad id");
   const [topic] = await bsql`select * from blog.topics where id = ${id}`;
   if (!topic) return NextResponse.json({ error: "not found" }, { status: 404 });
-  const rows = await bsql`select * from blog.drafts where topic_id = ${id} order by channel, version`;
-  // 저장된 checks는 생성 시점 기준이라 낡을 수 있다. 표시용은 항상 다시 계산한다
-  const drafts = rows.map((d) => ({ ...d, checks: d.body_md ? checkDraft(d.body_md, d.channel, (topic.spec as TopicSpec).keywords) : d.checks }));
-  return NextResponse.json({ topic, drafts });
+  const [rows, posts] = await Promise.all([
+    bsql`select d.*, p.channel as parent_channel from blog.drafts d left join blog.drafts p on p.id = d.parent_id where d.topic_id = ${id} order by d.channel, d.version`,
+    library({ excludeTopic: id }),
+  ]);
+  // 저장된 checks는 생성 시점 기준이라 낡을 수 있다. 표시용은 항상 다시 계산한다 (블로그 링크는 같은 언어 글 기준)
+  const urls = (lang: string) => posts.filter((p) => p.lang === lang).map((p) => p.url);
+  const drafts = rows.map((d) => ({
+    ...d,
+    checks: d.body_md ? checkDraft(d.body_md, d.channel, (topic.spec as TopicSpec).keywords, urls(deriveLang(d.channel as Channel, (d.parent_channel ?? d.channel) as Channel))) : d.checks,
+  }));
+  return NextResponse.json({ topic, drafts, posts });
 }
 
 export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
@@ -31,6 +39,15 @@ export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: strin
   const body = await req.json().catch(() => null);
   if (!body || typeof body !== "object") return bad("bad body");
   const { action } = body as { action?: string };
+  // 보관: 목록에서 숨긴다. 보관 해제하면 전 상태로 돌아간다
+  if (action === "archive") {
+    await bsql`update blog.topics set archived_from = status, status = 'archived', updated_at = now() where id = ${id} and status not in ('archived', 'writing')`;
+    return NextResponse.json({ ok: true });
+  }
+  if (action === "unarchive") {
+    await bsql`update blog.topics set status = coalesce(archived_from, 'drafted'), archived_from = null, updated_at = now() where id = ${id} and status = 'archived'`;
+    return NextResponse.json({ ok: true });
+  }
   if (action === "reject") {
     await bsql`update blog.topics set status = 'rejected', updated_at = now() where id = ${id} and status = 'proposed'`;
     return NextResponse.json({ ok: true });

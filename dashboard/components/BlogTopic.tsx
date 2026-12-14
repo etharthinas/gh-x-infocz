@@ -24,7 +24,7 @@ type Draft = {
   id: string; channel: Channel; version: number; parent_id: string | null; body_md: string | null;
   sources: { url: string; title: string }[]; feedback: string | null; checks: Check[]; notes: string | null;
   status: "writing" | "ready" | "approved" | "failed"; error: string | null; created_at: string; updated_at: string;
-  trace: Trace | null; fixed: boolean;
+  trace: Trace | null; fixed: boolean; manual: boolean; published_url: string | null; published_at: string | null;
 };
 type Data = { topic: { id: string; status: string; spec: TopicSpec; error: string | null }; drafts: Draft[] };
 const ORDER: Channel[] = ["blog_ko", "blog_en", "naver", "linkedin"];
@@ -40,6 +40,7 @@ export function BlogTopic({ id }: { id: string }) {
   const [now, setNow] = useState(0);
 
   const [busy, setBusy] = useState(false);
+  const [pubUrl, setPubUrl] = useState("");
   const [showTrace, setShowTrace] = useState(false);
   // 가이드 반영 분석 요청 후 결과가 올 때까지(최대 3분) 폴링한다
   const [tracing, setTracing] = useState<{ id: string; until: number } | null>(null);
@@ -111,7 +112,7 @@ export function BlogTopic({ id }: { id: string }) {
                   </button>
                 ))}
                 <select value={draft?.id ?? ""} onChange={(e) => setDraftId(e.target.value)} className="field ml-auto pr-7" aria-label="버전">
-                  {versions.map((v) => <option key={v.id} value={v.id}>v{v.version} {DSTATUS[v.status]}</option>)}
+                  {versions.map((v) => <option key={v.id} value={v.id}>v{v.version} {v.published_url ? "발행됨" : DSTATUS[v.status]}{v.manual ? ", 직접 수정" : ""}</option>)}
                 </select>
               </div>
               {draft?.feedback && <p className="mt-3 rounded-lg bg-surface-2 px-3 py-2 font-sans text-[13px] text-ink-2">이 버전의 수정 요청: {draft.feedback}</p>}
@@ -164,8 +165,24 @@ export function BlogTopic({ id }: { id: string }) {
               <div className="flex flex-wrap gap-2">
                 <button onClick={async () => { try { await navigator.clipboard.writeText(draft.body_md ?? ""); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { setErr("복사 실패"); } }}
                   className="btn btn-line">{copied ? "복사됨" : "마크다운 복사"}</button>
+                <Link href={`/blog/write/${draft.id}`} className="btn btn-line">직접 수정</Link>
                 {draft.status === "ready" && <button disabled={busy} onClick={() => post({ action: "approve" })} className="btn btn-primary">이 버전 승인</button>}
               </div>
+              {draft.published_url ? (
+                <div>
+                  <p className="font-medium text-ink">발행됨</p>
+                  <a href={draft.published_url} target="_blank" rel="noreferrer" className="mt-1 block break-all text-accent underline">{draft.published_url}</a>
+                  <button disabled={busy} onClick={() => post({ action: "unpublish" })} className="btn-text mt-1">발행 기록 지우기</button>
+                </div>
+              ) : (
+                <form onSubmit={async (e) => { e.preventDefault(); if (await post({ action: "publish", url: pubUrl })) setPubUrl(""); }}>
+                  <label htmlFor="pub" className="font-medium text-ink">발행한 주소</label>
+                  <div className="mt-2 flex gap-2">
+                    <input id="pub" value={pubUrl} onChange={(e) => setPubUrl(e.target.value)} placeholder="https://blog.infocz.ai/…" className="field min-w-0 flex-1" />
+                    <button disabled={busy || !pubUrl.trim()} className="btn btn-primary">발행</button>
+                  </div>
+                </form>
+              )}
               {isOriginal && (draft.status === "ready" || draft.status === "approved") && (
                 <div>
                   <p className="mb-2 font-medium text-ink">다른 매체로 다시 쓰기</p>

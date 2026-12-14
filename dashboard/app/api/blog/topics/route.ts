@@ -10,10 +10,23 @@ import { parseUpload } from "@/lib/blog/upload";
 
 export const maxDuration = 300;
 
-export async function GET() {
+export async function GET(req: NextRequest) {
   await connection();
+  // ?q=: 본문까지 찾아 맞는 주제 id만 돌려준다 (제목·설명은 화면에서 바로 거른다)
+  const q = req.nextUrl.searchParams.get("q")?.trim();
+  if (q) {
+    const like = "%" + q.replace(/[\\%_]/g, (c) => "\\" + c) + "%";
+    const hits = await bsql<{ id: string; snippet: string | null }[]>`
+      select t.id::text, (select substr(d.body_md, greatest(strpos(lower(d.body_md), lower(${q})) - 40, 1), 120)
+                          from blog.drafts d where d.topic_id = t.id and d.body_md ilike ${like} order by d.updated_at desc limit 1) as snippet
+      from blog.topics t
+      where t.spec::text ilike ${like} or exists (select 1 from blog.drafts d where d.topic_id = t.id and d.body_md ilike ${like})`;
+    return NextResponse.json(hits);
+  }
   const rows = await bsql`
     select t.*, count(d.id)::int as draft_count,
+           greatest(t.updated_at, max(d.updated_at)) as touched_at,
+           coalesce(array_agg(distinct d.published_url) filter (where d.published_url is not null), '{}') as published,
            (array_agg(d.status order by d.created_at desc))[1] as latest_status,
            coalesce(array_agg(distinct d.channel) filter (where d.id is not null), '{}') as channels,
            -- 초안 언어: 영문 원본, 영문에서 만든 LinkedIn은 en. 초안이 없으면 시장으로 정한다
