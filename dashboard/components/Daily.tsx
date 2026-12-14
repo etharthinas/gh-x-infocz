@@ -130,7 +130,7 @@ export function Daily({ data }: { data: DailyData }) {
   const noSearch = done.filter((x) => (searchByDay[x.d] ?? 0) < x.q * 0.5).map((x) => x.d);
   const band = base ? noise(base.v, PANEL) : 0;
 
-  // 측정 없는 날은 앞뒤로 가장 가까운 측정일(다 모은 날)을 날짜 거리로 이어 추정한다 (12/3 → 12/2·12/4 평균)
+  // 측정 없는 날은 앞뒤로 가장 가까운 측정일(다 모은 날)을 날짜 거리로 이어 채운다 (12/3 → 12/2·12/4 평균)
   const points = new Map<string, Point>(days.map((x) => [x.d, { v: x.v, n: x.n }]));
   for (const d of missing) {
     const t = Date.parse(d);
@@ -164,7 +164,7 @@ export function Daily({ data }: { data: DailyData }) {
             {partial ? `${dateLabel(partial.d)} 수집 중 ${partial.q}/${PANEL}` : `${dateLabel(last.d)} 측정`}
           </span></HeaderActions>
 
-      {(noCites.length > 0 || noSearch.length > 0 || missing.length > 0) && (
+      {(noCites.length > 0 || noSearch.length > 0) && (
         <div className="flex items-start gap-2.5 text-[13px] leading-relaxed">
           <WarningCircle size={18} weight="fill" className="mt-0.5 shrink-0 text-ink-3" />
           <div className="space-y-0.5">
@@ -179,7 +179,6 @@ export function Daily({ data }: { data: DailyData }) {
                 <span className="font-semibold">검색한 답변이 절반 아래인 날 <span className="text-[var(--bad)]">{noSearch.map(dateLabel).join(", ")}</span></span>
               </p>
             )}
-            {missing.length > 0 && <p className="text-ink-2">측정 없는 날 {missing.map(dateLabel).join(", ")}  앞뒤 날로 추정해 차트에 점선으로 그렸어요.</p>}
           </div>
         </div>
       )}

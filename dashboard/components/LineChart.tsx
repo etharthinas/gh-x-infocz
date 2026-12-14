@@ -1,7 +1,7 @@
 "use client";
 import { useLayoutEffect, useRef, useState } from "react";
 
-// est: 측정이 없는 날을 앞뒤 측정으로 추정한 점 (점선과 빈 동그라미로 그린다)
+// est: 측정이 없는 날을 앞뒤 측정일로 보간한 점 (답변 수가 없어 MIN_N 검사를 건너뛴다)
 export type Point = { v: number; n: number; est?: boolean };
 export type Series = { key: string; label: string; color: string; points: Map<string, Point> };
 
@@ -37,13 +37,13 @@ export function LineChart({ dates, series, fmt, dateLabel, band }: { dates: stri
   const ticks = [0, max / 4, max / 2, (max * 3) / 4, max];
   const every = Math.max(1, Math.ceil(dates.length / Math.max(2, Math.floor(iw / 90))));
 
-  // 실측끼리는 실선, 한쪽이라도 추정이면 점선
-  const path = (s: Series, est: boolean) => {
-    let d = "";
+  const path = (s: Series) => {
+    let d = "", pen = false;
     dates.forEach((dt, i) => {
-      const a = s.points.get(dates[i - 1]), b = s.points.get(dt);
-      if (!ok(a) || !ok(b) || !!(a.est || b.est) !== est) return;
-      d += `M${x(i - 1).toFixed(1)},${y(a.v).toFixed(1)}L${x(i).toFixed(1)},${y(b.v).toFixed(1)}`;
+      const p = s.points.get(dt);
+      if (!ok(p)) { pen = false; return; }
+      d += `${pen ? "L" : "M"}${x(i).toFixed(1)},${y(p.v).toFixed(1)}`;
+      pen = true;
     });
     return d;
   };
@@ -89,15 +89,11 @@ export function LineChart({ dates, series, fmt, dateLabel, band }: { dates: stri
         ) : null))}
         {hover != null && <line x1={x(hover)} x2={x(hover)} y1={PAD.t} y2={PAD.t + ih} stroke="var(--ink-3)" strokeWidth={1} />}
         {series.map((s) => (
-          <g key={s.key}>
-            <path d={path(s, false)} fill="none" stroke={s.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
-            <path d={path(s, true)} fill="none" stroke={s.color} strokeWidth={2} strokeDasharray="3 4" strokeLinecap="round" opacity={0.7} />
-          </g>
+          <path key={s.key} d={path(s)} fill="none" stroke={s.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
         ))}
         {series.map((s) => dates.map((dt, i) => {
           const p = s.points.get(dt);
           if (!ok(p)) return null;
-          if (p.est) return <circle key={s.key + dt} cx={x(i)} cy={y(p.v)} r={hover === i ? 4 : 3} fill="var(--surface)" stroke={s.color} strokeWidth={1.5} />;
           const lone = !s.points.get(dates[i - 1]) && !s.points.get(dates[i + 1]);
           return lone || hover === i ? <circle key={s.key + dt} cx={x(i)} cy={y(p.v)} r={4} fill={s.color} stroke="var(--surface)" strokeWidth={2} /> : null;
         }))}
@@ -112,8 +108,8 @@ export function LineChart({ dates, series, fmt, dateLabel, band }: { dates: stri
             <p key={s.key} className="flex items-center gap-2 py-0.5">
               <span className="size-2 rounded-full" style={{ background: s.color }} />
               <span className="flex-1 text-ink-2">{s.label}</span>
-              <span className={`font-medium tabular-nums ${ok(p) && !p.est ? "text-ink" : "text-ink-3"}`}>{fmt(p!.v)}</span>
-              <span className="w-12 text-right text-ink-3 tabular-nums">{p!.est ? "추정" : `n=${p!.n}`}</span>
+              <span className={`font-medium tabular-nums ${ok(p) ? "text-ink" : "text-ink-3"}`}>{fmt(p!.v)}</span>
+              <span className="w-12 text-right text-ink-3 tabular-nums">{p!.est ? "" : `n=${p!.n}`}</span>
             </p>
           ))}
         </div>
