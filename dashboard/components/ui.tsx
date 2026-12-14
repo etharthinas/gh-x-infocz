@@ -1,4 +1,5 @@
-import type { ReactNode } from "react";
+"use client";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 // 모든 화면이 같이 쓰는 틀. 상자 없이 머리선과 여백으로 나눈다 (변화 추적 화면의 모양을 기준으로 통일)
 
@@ -39,6 +40,27 @@ export function Seg<T extends string>({ value, options, onChange, label }: { val
       {options.map(([v, l]) => (
         <button key={v} type="button" aria-pressed={value === v} onClick={() => onChange(v)}>{l}</button>
       ))}
+    </div>
+  );
+}
+
+// 밑줄 탭(버튼): 고른 탭으로 밑줄이 미끄러진다. 개수는 이름 옆에
+export function UnderTabs<T extends string>({ value, items, onChange }: { value: T; items: readonly { key: T; label: ReactNode; count?: number }[]; onChange: (v: T) => void }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [bar, setBar] = useState<{ x: number; w: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = box.current?.querySelector<HTMLButtonElement>(`[data-k="${CSS.escape(value)}"]`);
+    if (el) setBar({ x: el.offsetLeft, w: el.offsetWidth });
+  }, [value, items]);
+  return (
+    <div ref={box} role="tablist" className="relative flex gap-6 overflow-x-auto border-b border-line">
+      {items.map((t) => (
+        <button key={t.key} data-k={t.key} role="tab" aria-selected={value === t.key} onClick={() => onChange(t.key)}
+          className={`shrink-0 whitespace-nowrap pb-2.5 text-[14px] transition-colors ${value === t.key ? "font-semibold text-ink" : "text-ink-3 hover:text-ink"}`}>
+          {t.label}{t.count != null && <span className="ml-1.5 tabular-nums text-ink-3">{t.count}</span>}
+        </button>
+      ))}
+      {bar && <span aria-hidden className="absolute bottom-0 left-0 h-0.5 bg-ink transition-[transform,width] duration-[360ms] ease-[cubic-bezier(.32,.72,0,1)]" style={{ width: bar.w, transform: `translateX(${bar.x}px)` }} />}
     </div>
   );
 }

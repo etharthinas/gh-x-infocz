@@ -10,7 +10,8 @@ import { chainStep } from "./internal";
 import { draftBlocks } from "./md";
 import { derivePrompt, researchPrompt, revisePrompt, systemPrompt, tracePrompt, writePrompt } from "./prompts";
 import type { Source } from "./sources";
-import type { Channel, TopicSpec } from "./types";
+import { library } from "./posts";
+import { deriveLang, type Channel, type TopicSpec } from "./types";
 
 type DraftRow = {
   id: number; topic_id: number; channel: Channel; parent_id: number | null; feedback: string | null; notes: string | null; sources: Source[];
@@ -56,6 +57,9 @@ export async function runDraft(id: number, origin: string) {
       ? (await bsql<ParentRow[]>`select channel, body_md, notes, sources from blog.drafts where id = ${d.parent_id}`)[0]
       : null;
     const derived = d.channel === "naver" || d.channel === "linkedin";
+    // 서로 참조할 블로그 글 후보(같은 언어, 이 주제 제외). 조사 단계에는 필요 없다
+    const posts = !parent && d.notes == null ? [] : await library({ lang: deriveLang(d.channel, parent?.channel ?? d.channel), excludeTopic: d.topic_id });
+    const urls = posts.map((p) => p.url);
     const log = () => console.log(`runDraft ${id} ${phase} ${((Date.now() - t0) / 1000).toFixed(1)}s`);
     // status = 'writing' 조건으로 저장: 중복 실행이 이미 끝난 결과를 덮어쓰지 않게
     const saved = (rows: readonly unknown[]) => {
@@ -81,26 +85,26 @@ export async function runDraft(id: number, origin: string) {
       let model = SONNET, user: string, base: Source[] = [];
       if (!parent) {
         phase = "write";
-        model = OPUS; user = writePrompt(t.spec, d.channel, d.notes!); base = d.sources;
+        model = OPUS; user = writePrompt(t.spec, d.channel, d.notes!, posts); base = d.sources;
       } else if (parent.channel === d.channel && !derived) {
         phase = "revise";
         await bsql`update blog.drafts set notes = ${parent.notes} where id = ${id}`;
-        model = OPUS; user = revisePrompt(t.spec, d.channel, parent.body_md, d.feedback ?? "", parent.notes); base = parent.sources;
+        model = OPUS; user = revisePrompt(t.spec, d.channel, parent.body_md, d.feedback ?? "", parent.notes, posts); base = parent.sources;
       } else if (parent.channel === d.channel) {
         phase = "revise-derived";
-        user = revisePrompt(t.spec, d.channel, parent.body_md, d.feedback ?? "", null);
+        user = revisePrompt(t.spec, d.channel, parent.body_md, d.feedback ?? "", null, posts);
       } else {
         phase = "derive";
-        user = derivePrompt(t.spec, d.channel, parent.body_md, parent.channel); base = parent.sources;
+        user = derivePrompt(t.spec, d.channel, parent.body_md, parent.channel, posts); base = parent.sources;
       }
       const out = await generate({ model, system: await systemPrompt(), user, webSearch: false, tag: { phase, topic_id: d.topic_id, draft_id: id } });
       if (!saved(await bsql`update blog.drafts set body_md = ${out.text}, sources = ${bsql.json(merge(base, out.sources))},
-                 checks = ${bsql.json(checkDraft(out.text, d.channel, t.spec.keywords))}, updated_at = now()
+                 checks = ${bsql.json(checkDraft(out.text, d.channel, t.spec.keywords, urls))}, updated_at = now()
                  where id = ${id} and status = 'writing' and body_md is null returning id`)) return;
       return await next();
     }
 
-    const checks = checkDraft(d.body_md, d.channel, t.spec.keywords);
+    const checks = checkDraft(d.body_md, d.channel, t.spec.keywords, urls);
     if (!d.fixed && checks.some((c) => !c.ok)) {
       // 2단계와 같은 모델: 원본·원본 수정은 OPUS + 조사 메모(수정본은 2단계에서 부모 notes를 복사해 둠), 파생은 SONNET
       phase = "fix";
@@ -109,7 +113,7 @@ export async function runDraft(id: number, origin: string) {
       try {
         out = await generate({
           model: derived ? SONNET : OPUS, system: await systemPrompt(), webSearch: false, tag: { phase: "fix", topic_id: d.topic_id, draft_id: id },
-          user: revisePrompt(t.spec, d.channel, d.body_md, fixFeedback(checks), derived ? null : d.notes),
+          user: revisePrompt(t.spec, d.channel, d.body_md, fixFeedback(checks), derived ? null : d.notes, posts),
         });
       } catch (e) {
         console.error(`runDraft ${id} fix failed, keeping unfixed body:`, e);
@@ -117,7 +121,7 @@ export async function runDraft(id: number, origin: string) {
       // and not fixed: 늦게 끝난 중복 실행이 이미 고친 본문을 덮어쓰지 않게
       if (!saved(out
         ? await bsql`update blog.drafts set body_md = ${out.text}, sources = ${bsql.json(merge(d.sources, out.sources))},
-                 checks = ${bsql.json(checkDraft(out.text, d.channel, t.spec.keywords))}, fixed = true, updated_at = now()
+                 checks = ${bsql.json(checkDraft(out.text, d.channel, t.spec.keywords, urls))}, fixed = true, updated_at = now()
                  where id = ${id} and status = 'writing' and not fixed returning id`
         : await bsql`update blog.drafts set fixed = true, updated_at = now() where id = ${id} and status = 'writing' and not fixed returning id`)) return;
       return await next();

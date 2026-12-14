@@ -63,6 +63,31 @@ create table if not exists blog.usage (
 );
 create index if not exists usage_draft on blog.usage (draft_id);
 
+-- 글 관리(CMS): 주제 보관, 초안 발행 기록
+alter table blog.topics drop constraint if exists topics_status_check;
+alter table blog.topics add constraint topics_status_check
+    check (status in ('proposed', 'approved', 'rejected', 'writing', 'drafted', 'failed', 'archived'));
+alter table blog.topics add column if not exists archived_from text;   -- 보관 전 상태(보관 해제 때 되돌린다)
+alter table blog.drafts add column if not exists published_url text;   -- 실제로 올린 주소
+alter table blog.drafts add column if not exists published_at timestamptz;
+alter table blog.drafts add column if not exists manual boolean not null default false;  -- 사람이 직접 고친 버전
+
+-- 실제로 있는 글: blog.infocz.ai RSS에서 가져온 글(site) + 우리가 발행한 초안(ours).
+-- 새 글을 쓸 때 서로 참조할 링크 후보는 여기 있는 것뿐이다
+create table if not exists blog.posts (
+    id           bigserial primary key,
+    url          text not null unique,
+    title        text not null,
+    summary      text,
+    category     text,
+    image        text,
+    lang         text not null default 'ko' check (lang in ('ko', 'en')),
+    published_at timestamptz,
+    source       text not null check (source in ('site', 'ours')),
+    draft_id     bigint references blog.drafts (id) on delete set null,
+    synced_at    timestamptz not null default now()
+);
+
 -- PostgREST(anon/authenticated)로는 닿지 않게 한다
 revoke all on schema blog from public;
 
@@ -72,5 +97,6 @@ do $$ begin
         grant usage on schema blog to blog_rw;
         grant select, insert, update on all tables in schema blog to blog_rw;
         grant usage on all sequences in schema blog to blog_rw;
+        grant delete on blog.posts to blog_rw;  -- 발행 취소
     end if;
 end $$;

@@ -37,3 +37,12 @@ Numbers and decisions for the Infocz GEO project. Claude keeps this file.
 - Company page rates use the October 5-engine run (panel excluded); 매일 측정 언급률 is the last 7 panel days weighted by `PANEL_WEIGHT`, same as the trend chart. Mentions here come from `response_mentions` (all roles), so 인포시즈's 언급률 on its page (1.3%) is mentions of the entity, not the `infocz_mentioned` flag the KPIs use.
 - Migration: view `dash.entity` (granted to `dash_ro`), applied to the DB on 2026-12-14 before merge.
 - Blog CMS, direct editing and cross-links come in the next PR. Link targets: live blog.infocz.ai posts plus our posts once marked 발행됨 with a URL (Jay's pick).
+
+## Blog CMS, direct editing, cross-links (2026-12-14, PR feat/blog-cms)
+- 글 작업 tabs: 글 (CMS table), 발행된 글, 작성 가이드, 팩트 시트.
+- 글: one table of all topics. Status tabs with counts (전체, 제안됨, 작성 중, 초안, 발행됨, 실패, 보관); search over title, question, rationale, keywords and draft bodies (server-side `ilike`, with a snippet); market/type/channel filters; sortable title/state/updated; bulk approve, reject, archive, unarchive. Archive keeps the previous status in `topics.archived_from`.
+- 발행 = recording the live URL on a draft (`drafts.published_url`). It also adds the post to `blog.posts` (source `ours`). Removing the record takes it out again.
+- Direct editing (Jay picked it over request-only edits): full-screen writer at /blog/write/[draft]. Markdown on the left, rendered post on the right, saves 1.2 s after typing stops and on blur. The first edit of a generated or published version creates a new version (`manual = true`, feedback 직접 수정); later saves update that version in place.
+- Link targets (Jay's pick): posts that really exist = blog.infocz.ai RSS (25 posts on 2026-12-14, re-synced when older than 6 h) + our posts marked 발행됨. Write, revise and derive prompts get a `<related_posts>` list (same language, excluding the topic's own posts) and are told to link 1–3 related posts inside body sentences.
+- New check `internal_links`: any link to blog.infocz.ai that is not in that list fails, and originals/네이버 need at least one link when 3+ candidates exist. A failure feeds the existing auto-fix.
+- Migration (db/blog.sql): `blog.posts`, `drafts.published_url/published_at/manual`, `topics.archived_from`, status `archived`. Applied to the DB on 2026-12-14 before merge.

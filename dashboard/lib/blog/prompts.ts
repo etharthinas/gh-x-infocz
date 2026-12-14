@@ -2,6 +2,7 @@ import "server-only";
 import { getDoc, getGuide } from "./guide";
 import { numberedGuide } from "./guide-items";
 import type { Gap } from "./gaps";
+import type { Post } from "./links";
 import { CHANNEL_LABEL, deriveLang, type Channel, type TopicSpec } from "./types";
 
 
@@ -59,6 +60,18 @@ const briefRule = (s: TopicSpec) =>
 const langRule = (c: Channel) => (c === "blog_en" ? "영문으로 쓴다." : "한국어로 쓴다.");
 const OUTPUT_RULE = "출력은 완성된 마크다운 문서 하나만 쓴다. 문서 앞뒤에 설명·인사·메모를 붙이지 않는다.";
 
+// 서로 참조: 블로그에 실제로 있는 글만 후보로 준다. 후보 밖의 블로그 주소는 만들지 않는다
+export function relatedBlock(posts: Post[] | undefined, channel: Channel) {
+  if (!posts?.length || channel === "linkedin") return "";
+  return [
+    "다른 주제의 글도 읽어 보도록 본문에 블로그 글 링크를 건다.",
+    "- 아래 <related_posts>에서 이 글의 흐름과 실제로 이어지는 글 1~3개를 골라, 그 내용을 언급하는 본문 문장 안에 [글 제목 또는 자연스러운 구절](URL)로 건다. 참고 자료 섹션이 아니라 본문에 건다.",
+    "- URL은 목록에 있는 그대로 쓴다. 목록에 없는 blog.infocz.ai 주소나 글을 지어내지 않는다. 맞는 글이 없으면 링크를 걸지 않는다.",
+    "- 링크 문장은 그 글을 읽을 이유를 한 구절로 준다(예: '도입 사례는 ~에서 자세히 다뤘다'). '관련 글:' 목록으로 몰아 붙이지 않는다.",
+    "<related_posts>\n" + posts.map((p) => `- ${p.title} | ${p.url}${p.category ? ` | ${p.category}` : ""}${p.summary ? ` | ${p.summary}` : ""}`).join("\n") + "\n</related_posts>",
+  ].join("\n");
+}
+
 const notesBlock = (notes: string) => "<research_notes>\n" + notes + "\n</research_notes>";
 
 // 1단계: 웹 검색으로 사실만 모은다. 본문은 2단계(writePrompt)에서 검색 없이 쓴다.
@@ -74,7 +87,7 @@ export function researchPrompt(s: TopicSpec, channel: Channel) {
   ].filter(Boolean).join("\n");
 }
 
-export function writePrompt(s: TopicSpec, channel: Channel, notes: string) {
+export function writePrompt(s: TopicSpec, channel: Channel, notes: string, posts?: Post[]) {
   return [
     `아래 주제로 ${CHANNEL_LABEL[channel]}을 쓴다. 가이드 5절의 '${s.type}' 유형 구조와 6절의 채널 규칙을 따른다.`,
     "웹 검색은 하지 않는다. 외부 사실은 아래 조사 메모에 있는 것만, 인포시즈 사실은 팩트 시트에 있는 것만 쓴다.",
@@ -82,13 +95,14 @@ export function writePrompt(s: TopicSpec, channel: Channel, notes: string) {
     "가이드 8절 점검 항목을 모두 만족시킨다.",
     briefRule(s),
     langRule(channel),
+    relatedBlock(posts, channel),
     OUTPUT_RULE,
     spec(s),
     notesBlock(notes),
   ].filter(Boolean).join("\n");
 }
 
-export function revisePrompt(s: TopicSpec, channel: Channel, prev: string, feedback: string, notes: string | null) {
+export function revisePrompt(s: TopicSpec, channel: Channel, prev: string, feedback: string, notes: string | null, posts?: Post[]) {
   const derived = channel === "naver" || channel === "linkedin";
   return [
     `아래 ${CHANNEL_LABEL[channel]} 초안을 수정 요청에 맞게 고친다. 요청과 관계없는 부분은 유지한다.`,
@@ -96,6 +110,8 @@ export function revisePrompt(s: TopicSpec, channel: Channel, prev: string, feedb
       ? "원본에 없는 사실은 추가하지 않는다. 가이드 규칙은 계속 지킨다."
       : "웹 검색은 하지 않는다. 새 사실이 필요하면 아래 조사 메모에 있는 것만 쓴다. 가이드 규칙은 계속 지킨다.",
     briefRule(s),
+    posts?.length && channel !== "linkedin" ? "블로그 글 링크는 아래 <related_posts>에 있는 URL만 쓴다. 목록에 없는 blog.infocz.ai 링크는 지운다." : "",
+    relatedBlock(posts, channel) && "<related_posts>\n" + posts!.map((p) => `- ${p.title} | ${p.url}`).join("\n") + "\n</related_posts>",
     OUTPUT_RULE,
     spec(s),
     "<draft>\n" + prev + "\n</draft>",
@@ -104,13 +120,14 @@ export function revisePrompt(s: TopicSpec, channel: Channel, prev: string, feedb
   ].filter(Boolean).join("\n");
 }
 
-export function derivePrompt(s: TopicSpec, channel: Channel, source: string, from: Channel) {
+export function derivePrompt(s: TopicSpec, channel: Channel, source: string, from: Channel, posts?: Post[]) {
   const en = deriveLang(channel, from) === "en";
   const translate = (from === "blog_en") !== en;
   return [
     `아래 원본을 ${CHANNEL_LABEL[channel]}용으로 다시 쓴다. 가이드 6절의 해당 채널 규칙을 따른다.`,
     "원본에 없는 사실은 추가하지 않는다.",
     channel === "naver" || channel === "linkedin" ? "원본 링크 자리에는 [원본 링크]라고 쓴다." : "참고 자료 섹션의 URL은 그대로 유지한다.",
+    channel === "linkedin" ? "" : "원본 본문의 블로그 글 링크는 유지한다." + (posts?.length ? " 언어가 바뀌어 맞는 글이 아래 목록에 없으면 링크를 지우고 글자만 남긴다.\n<related_posts>\n" + posts.map((p) => `- ${p.title} | ${p.url}`).join("\n") + "\n</related_posts>" : ""),
     translate
       ? (en
         ? "영문으로 쓴다. 직역하지 말고 미국 보안 실무자가 읽는 글로 다시 쓴다(가이드 6.4의 어휘·톤). [확인 필요: …]는 [verify: …]로 바꾼다."

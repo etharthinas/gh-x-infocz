@@ -1,45 +1,66 @@
 "use client";
+import { ArrowDown, ArrowUp } from "@phosphor-icons/react";
 import Link from "next/link";
-import { HeaderActions } from "./SectionHeader";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChannelIcon } from "@/components/ChannelIcon";
-import { useCallback, useEffect, useState } from "react";
+import { UnderTabs } from "@/components/ui";
 import { valueLabel } from "@/lib/axes";
 import type { TopicSpec } from "@/lib/blog/types";
 import { BlogUpload } from "./BlogUpload";
+import { HeaderActions } from "./SectionHeader";
 
-type Topic = { id: string; status: string; spec: TopicSpec; error: string | null; created_at: string; draft_count: number; latest_status: string | null; channels: string[]; langs: string[] };
+type Topic = {
+  id: string; status: string; spec: TopicSpec; error: string | null; created_at: string; touched_at: string;
+  draft_count: number; latest_status: string | null; channels: string[]; langs: string[]; published: string[];
+};
 
 export const STATUS: Record<string, string> = {
-  proposed: "제안됨", approved: "승인됨", rejected: "거절됨", writing: "작성 중", drafted: "초안 있음", failed: "실패",
+  proposed: "제안됨", approved: "승인됨", rejected: "거절됨", writing: "작성 중", drafted: "초안 있음", failed: "실패", archived: "보관됨",
 };
 export const TYPE: Record<string, string> = { explainer: "해설", comparison: "비교", case: "사례", guide: "가이드" };
-const STAGE: Record<string, string> = { problem: "문제 인지", tech_name: "기술명 인지", tech_detail: "기술 상세", vendor: "업체 탐색" };
 const MARKET: Record<string, string> = { kr_ax: "국내 AX", kr_security: "국내 보안", us_security: "미국 보안" };
-const ERR = "text-red-600 dark:text-red-400";
 const CHANNEL: Record<string, string> = { blog_ko: "블로그 국문", blog_en: "블로그 영문", naver: "네이버 블로그", linkedin: "LinkedIn" };
-const LANG: Record<string, string> = { ko: "국문", en: "영문" };
+const ERR = "text-red-600 dark:text-red-400";
 
-// 필터 축: 주제 하나가 여러 값을 가질 수 있는 축(매체·언어)은 배열로 본다
-type Dim = { key: string; label: string; names: Record<string, string>; of: (t: Topic) => string[] };
-const DIMS: Dim[] = [
-  { key: "channel", label: "매체", names: CHANNEL, of: (t) => t.channels },
-  { key: "lang", label: "언어", names: LANG, of: (t) => t.langs },
-  { key: "market", label: "시장", names: MARKET, of: (t) => [t.spec.market] },
-  { key: "stage", label: "단계", names: STAGE, of: (t) => [t.spec.stage] },
-  { key: "type", label: "유형", names: TYPE, of: (t) => [t.spec.type] },
-  { key: "status", label: "상태", names: STATUS, of: (t) => [t.status] },
+// 목록에서 보는 상태: 발행 주소가 하나라도 있으면 발행됨
+const stateOf = (t: Topic) => (t.published.length && t.status !== "archived" ? "published" : t.status);
+const STATE_LABEL: Record<string, string> = { ...STATUS, published: "발행됨" };
+const STATE_ORDER = ["failed", "proposed", "writing", "approved", "drafted", "published", "rejected", "archived"];
+
+type TabKey = "all" | "proposed" | "writing" | "drafted" | "published" | "failed" | "archived";
+const TABS: { key: TabKey; label: string; has: (s: string) => boolean }[] = [
+  { key: "all", label: "전체", has: (s) => s !== "archived" && s !== "rejected" },
+  { key: "proposed", label: "제안됨", has: (s) => s === "proposed" },
+  { key: "writing", label: "작성 중", has: (s) => s === "writing" || s === "approved" },
+  { key: "drafted", label: "초안", has: (s) => s === "drafted" },
+  { key: "published", label: "발행됨", has: (s) => s === "published" },
+  { key: "failed", label: "실패", has: (s) => s === "failed" },
+  { key: "archived", label: "보관", has: (s) => s === "archived" || s === "rejected" },
 ];
+
+type SortKey = "title" | "state" | "touched";
 
 async function errOf(r: Response, fallback: string) {
   return ((await r.json().catch(() => null)) as { error?: string } | null)?.error ?? fallback;
 }
 
+const day = (s: string) => {
+  const d = new Date(s);
+  return d.getFullYear() === new Date().getFullYear() ? `${d.getMonth() + 1}/${d.getDate()}` : d.toLocaleDateString("ko-KR");
+};
+
 export function Blog() {
   const [topics, setTopics] = useState<Topic[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [showRejected, setShowRejected] = useState(false);
-  const [filter, setFilter] = useState<Record<string, string>>({});
+  const [tab, setTab] = useState<TabKey>("all");
+  const [q, setQ] = useState("");
+  const [hits, setHits] = useState<{ q: string; m: Map<string, string | null> } | null>(null);
+  const [market, setMarket] = useState("");
+  const [type, setType] = useState("");
+  const [channel, setChannel] = useState("");
+  const [sort, setSort] = useState<{ k: SortKey; desc: boolean }>({ k: "touched", desc: true });
+  const [sel, setSel] = useState<Set<string>>(new Set());
 
   const load = useCallback(async () => {
     try {
@@ -55,6 +76,20 @@ export function Blog() {
     return () => clearInterval(h);
   }, [topics, load]);
 
+  // 본문 검색은 서버에서 (입력이 멈추고 0.3초 뒤)
+  const term = q.trim();
+  useEffect(() => {
+    if (term.length < 2) return;
+    const ctl = new AbortController();
+    const h = setTimeout(async () => {
+      try {
+        const r = await fetch(`/api/blog/topics?q=${encodeURIComponent(term)}`, { signal: ctl.signal });
+        if (r.ok) setHits({ q: term, m: new Map(((await r.json()) as { id: string; snippet: string | null }[]).map((x) => [x.id, x.snippet])) });
+      } catch { /* 다음 입력에서 다시 */ }
+    }, 300);
+    return () => { clearTimeout(h); ctl.abort(); };
+  }, [term]);
+
   async function generate() {
     setBusy(true); setErr(null);
     try {
@@ -63,78 +98,134 @@ export function Blog() {
     } catch { setErr("네트워크 오류"); }
     setBusy(false); load();
   }
-  async function act(id: string, action: "approve" | "reject") {
+  async function act(ids: string[], action: "approve" | "reject" | "archive" | "unarchive") {
     setErr(null);
-    try {
-      const r = await fetch(`/api/blog/topics/${id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ action }) });
-      if (!r.ok) setErr(await errOf(r, "요청 실패"));
-    } catch { setErr("네트워크 오류"); }
+    const res = await Promise.all(ids.map((id) =>
+      fetch(`/api/blog/topics/${id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ action }) }).catch(() => null)));
+    const bad = res.filter((r) => !r?.ok).length;
+    if (bad) setErr(`${bad}개는 바꾸지 못했습니다 (상태가 맞지 않음)`);
+    setSel(new Set());
     load();
   }
 
-  const pool = topics?.filter((t) => showRejected || filter.status === "rejected" || t.status !== "rejected") ?? [];
-  const match = (t: Topic, skip?: string) => DIMS.every((d) => d.key === skip || !filter[d.key] || d.of(t).includes(filter[d.key]));
-  const visible = pool.filter((t) => match(t));
+  const all = useMemo(() => topics ?? [], [topics]);
+  const searched = useMemo(() => {
+    if (!term) return all;
+    const low = term.toLowerCase();
+    const local = (t: Topic) => [t.spec.title, t.spec.question, t.spec.rationale, ...(t.spec.keywords ?? []).map((k) => k.term)].some((x) => x?.toLowerCase().includes(low));
+    return all.filter((t) => local(t) || (hits?.q === term && hits.m.has(t.id)));
+  }, [all, term, hits]);
+  const filtered = searched.filter((t) => (!market || t.spec.market === market) && (!type || t.spec.type === type) && (!channel || t.channels.includes(channel)));
+  const counts = Object.fromEntries(TABS.map((x) => [x.key, filtered.filter((t) => x.has(stateOf(t))).length]));
+  const tabDef = TABS.find((x) => x.key === tab)!;
+  const rows = filtered.filter((t) => tabDef.has(stateOf(t))).sort((a, b) => {
+    const v = sort.k === "title" ? a.spec.title.localeCompare(b.spec.title, "ko")
+      : sort.k === "state" ? STATE_ORDER.indexOf(stateOf(a)) - STATE_ORDER.indexOf(stateOf(b))
+      : a.touched_at.localeCompare(b.touched_at);
+    return sort.desc ? -v : v;
+  });
+
+  const picked = rows.filter((t) => sel.has(t.id));
+  const allOn = rows.length > 0 && picked.length === rows.length;
+  const toggle = (id: string) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const head = (k: SortKey, label: string, cls = "") => (
+    <th className={cls}>
+      <button onClick={() => setSort((s) => ({ k, desc: s.k === k ? !s.desc : k === "touched" }))} className="inline-flex items-center gap-1 hover:text-ink">
+        {label}{sort.k === k && (sort.desc ? <ArrowDown size={11} /> : <ArrowUp size={11} />)}
+      </button>
+    </th>
+  );
+  const ids = (f: (t: Topic) => boolean) => picked.filter(f).map((t) => t.id);
+  const opts = (names: Record<string, string>, present: string[]) => Object.keys(names).filter((v) => present.includes(v));
+
   return (
     <div>
-      <HeaderActions><button onClick={generate} disabled={busy} className="btn btn-primary">
-            {busy ? "주제 찾는 중… (1~2분)" : "주제 5개 제안받기"}
-          </button></HeaderActions>
+      <HeaderActions>
+        <button onClick={generate} disabled={busy} className="btn btn-primary">{busy ? "주제 찾는 중… (1~2분)" : "주제 5개 제안받기"}</button>
+      </HeaderActions>
       <BlogUpload onDone={load} />
       {err && <p role="alert" className={`mt-4 text-[14px] ${ERR}`}>{err}</p>}
-      {pool.length > 0 && (
-        <div className="mt-6 space-y-2.5 border-y border-line py-4 text-[13px]">
-          {DIMS.map((d) => {
-            // 값별 개수는 다른 축 필터를 적용한 상태에서 센다
-            const counts = new Map<string, number>();
-            for (const t of pool) if (match(t, d.key)) for (const v of new Set(d.of(t))) counts.set(v, (counts.get(v) ?? 0) + 1);
-            const vals = Object.keys(d.names).filter((v) => counts.has(v) || filter[d.key] === v);
-            if (vals.length < 2 && !filter[d.key]) return null;
-            const pill = (on: boolean) => `rounded-md px-2.5 py-1 transition-colors ${on ? "bg-ink font-medium text-canvas" : "bg-surface-2 text-ink-2 hover:text-ink"}`;
-            return (
-              <div key={d.key} className="flex flex-wrap items-center gap-1.5">
-                <span className="w-10 shrink-0 text-ink-3">{d.label}</span>
-                <button onClick={() => setFilter((f) => ({ ...f, [d.key]: "" }))} className={pill(!filter[d.key])}>전체</button>
-                {vals.map((v) => (
-                  <button key={v} onClick={() => setFilter((f) => ({ ...f, [d.key]: f[d.key] === v ? "" : v }))} className={pill(filter[d.key] === v)}>
-                    <span className="inline-flex items-center gap-1.5">{d.key === "channel" && <ChannelIcon channel={v} size={13} />}{d.names[v]} <span className="opacity-60">{counts.get(v) ?? 0}</span></span>
-                  </button>
-                ))}
-              </div>
-            );
-          })}
-          <div className="flex flex-wrap items-center gap-4 pt-1 text-ink-2">
-            <label className="flex items-center gap-2"><input type="checkbox" checked={showRejected} onChange={(e) => setShowRejected(e.target.checked)} /> 거절한 주제도 보기</label>
-            {Object.values(filter).some(Boolean) && <button onClick={() => setFilter({})} className="btn-text">필터 초기화</button>}
-            <span className="ml-auto tabular-nums text-ink-3">{visible.length}개</span>
-          </div>
-        </div>
-      )}
-      {topics === null ? <div className="mt-8 grid gap-6 md:grid-cols-2">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton h-40 rounded-lg" />)}</div> : visible.length === 0 ? (
-        <p className="mt-8 text-ink-2">{pool.length ? "조건에 맞는 주제가 없습니다." : "아직 주제가 없습니다. 위 버튼으로 제안받으세요."}</p>
+
+      <div className="mt-8">
+        <UnderTabs value={tab} onChange={(v) => { setTab(v); setSel(new Set()); }} items={TABS.map((x) => ({ key: x.key, label: x.label, count: topics ? counts[x.key] : undefined }))} />
+      </div>
+
+      <div className="mt-4 flex min-h-[38px] flex-wrap items-center gap-2">
+        {picked.length ? (
+          <>
+            <span className="mr-2 text-[14px] font-medium tabular-nums">{picked.length}개 선택</span>
+            {ids((t) => t.status === "proposed").length > 0 && <button onClick={() => act(ids((t) => t.status === "proposed"), "approve")} className="btn btn-primary btn-sm">승인하고 초안 쓰기</button>}
+            {ids((t) => t.status === "proposed").length > 0 && <button onClick={() => act(ids((t) => t.status === "proposed"), "reject")} className="btn btn-line btn-sm">거절</button>}
+            {ids((t) => !["archived", "writing"].includes(t.status)).length > 0 && <button onClick={() => act(ids((t) => !["archived", "writing"].includes(t.status)), "archive")} className="btn btn-line btn-sm">보관</button>}
+            {ids((t) => t.status === "archived").length > 0 && <button onClick={() => act(ids((t) => t.status === "archived"), "unarchive")} className="btn btn-line btn-sm">보관 해제</button>}
+            <button onClick={() => setSel(new Set())} className="btn-text ml-auto">선택 해제</button>
+          </>
+        ) : (
+          <>
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="제목, 설명, 본문 검색" className="field min-w-[220px] flex-1" />
+            <select value={market} onChange={(e) => setMarket(e.target.value)} className="field pr-8" aria-label="시장">
+              <option value="">시장 전체</option>
+              {opts(MARKET, all.map((t) => t.spec.market)).map((v) => <option key={v} value={v}>{MARKET[v]}</option>)}
+            </select>
+            <select value={type} onChange={(e) => setType(e.target.value)} className="field pr-8" aria-label="유형">
+              <option value="">유형 전체</option>
+              {opts(TYPE, all.map((t) => t.spec.type)).map((v) => <option key={v} value={v}>{TYPE[v]}</option>)}
+            </select>
+            <select value={channel} onChange={(e) => setChannel(e.target.value)} className="field pr-8" aria-label="매체">
+              <option value="">매체 전체</option>
+              {opts(CHANNEL, all.flatMap((t) => t.channels)).map((v) => <option key={v} value={v}>{CHANNEL[v]}</option>)}
+            </select>
+          </>
+        )}
+      </div>
+
+      {topics === null ? <div className="skeleton mt-4 h-[420px] rounded-lg" /> : rows.length === 0 ? (
+        <p className="mt-10 text-[14px] text-ink-2">{all.length ? "조건에 맞는 글이 없습니다." : "아직 주제가 없습니다. 위 버튼으로 제안받으세요."}</p>
       ) : (
-        <ul className="mt-2 grid gap-x-12 md:grid-cols-2">
-          {visible.map((t) => (
-            <li key={t.id} className="flex flex-col border-b border-line py-6">
-              <Link href={`/blog/${t.id}`} className="text-[17px] font-semibold leading-snug tracking-[-0.01em] text-ink hover:text-accent dark:hover:text-link">{t.spec.title}</Link>
-              <p className="mt-2 line-clamp-2 text-[13px] leading-relaxed text-ink-2">{t.spec.rationale}</p>
-              {t.error && <p className={`mt-2 text-[13px] ${ERR}`}>{t.error}</p>}
-              {t.channels.length > 0 && <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-ink-3">{Object.keys(CHANNEL).filter((c) => t.channels.includes(c)).map((c) => <span key={c} className="inline-flex items-center gap-1.5"><ChannelIcon channel={c} size={13} />{CHANNEL[c]}</span>)}</p>}
-              <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-4 text-[12px] text-ink-3">
-                <span className="chip chip-accent">{STATUS[t.status] ?? t.status}</span>
-                {t.latest_status === "failed" && <span className={`chip ${ERR}`}>최근 초안 실패</span>}
-                <span className="mr-1 tabular-nums">{new Date(t.created_at).toLocaleDateString("ko-KR")}</span>
-                {[MARKET[t.spec.market], STAGE[t.spec.stage], TYPE[t.spec.type], t.spec.gap && valueLabel("topic", t.spec.gap.topic), t.spec.brief && "직접 올린 자료"].filter((x): x is string => !!x).map((x) => <span key={x} className="chip">{x}</span>)}
-              </div>
-              {t.status === "proposed" && (
-                <div className="mt-4 flex gap-2">
-                  <button onClick={() => act(t.id, "approve")} className="btn btn-primary btn-sm">승인하고 초안 쓰기</button>
-                  <button onClick={() => act(t.id, "reject")} className="btn btn-line btn-sm">거절</button>
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
+        <table className="tbl mt-2">
+          <colgroup>
+            <col className="w-9" /><col /><col className="w-[96px]" /><col className="hidden w-[110px] lg:table-column" />
+            <col className="hidden w-[150px] md:table-column" /><col className="w-[72px]" />
+          </colgroup>
+          <thead>
+            <tr>
+              <th><input type="checkbox" aria-label="모두 선택" checked={allOn} onChange={() => setSel(allOn ? new Set() : new Set(rows.map((t) => t.id)))} /></th>
+              {head("title", "제목")}
+              {head("state", "상태")}
+              <th className="hidden lg:table-cell">매체</th>
+              <th className="hidden md:table-cell">시장, 유형</th>
+              {head("touched", "수정", "num")}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((t) => {
+              const st = stateOf(t);
+              const snippet = term && hits?.q === term ? hits.m.get(t.id) : null;
+              return (
+                <tr key={t.id} className={sel.has(t.id) ? "bg-accent-soft/60" : ""}>
+                  <td><input type="checkbox" aria-label={`${t.spec.title} 선택`} checked={sel.has(t.id)} onChange={() => toggle(t.id)} /></td>
+                  <td className="max-w-0">
+                    <Link href={`/blog/${t.id}`} className="block truncate font-medium text-ink hover:text-accent dark:hover:text-link" title={t.spec.title}>{t.spec.title}</Link>
+                    <p className={`mt-0.5 truncate text-[12px] ${t.error ? ERR : "text-ink-3"}`}>
+                      {t.error ?? (snippet ? `…${snippet.replace(/\s+/g, " ")}…` : t.spec.gap ? `${valueLabel("topic", t.spec.gap.topic)} 질문군` : t.spec.brief ? "직접 올린 자료" : t.spec.question)}
+                    </p>
+                  </td>
+                  <td>
+                    <span className={`chip ${st === "published" ? "chip-accent" : ""} ${st === "failed" || t.latest_status === "failed" ? ERR : ""}`}>{STATE_LABEL[st] ?? st}</span>
+                  </td>
+                  <td className="hidden lg:table-cell">
+                    <span className="flex items-center gap-1.5 text-[12px] text-ink-3">
+                      {t.langs.map((l) => <span key={l}>{l === "en" ? "EN" : "KO"}</span>)}
+                      {t.channels.filter((c) => c === "naver" || c === "linkedin").map((c) => <ChannelIcon key={c} channel={c} size={13} />)}
+                    </span>
+                  </td>
+                  <td className="hidden truncate text-[13px] text-ink-2 md:table-cell">{MARKET[t.spec.market]}, {TYPE[t.spec.type]}</td>
+                  <td className="num text-[13px] text-ink-3">{day(t.touched_at ?? t.created_at)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
       )}
     </div>
   );

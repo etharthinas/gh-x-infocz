@@ -1,4 +1,5 @@
 import { keywordHits, keywordRegex, type Keyword } from "./keywords.ts";
+import { internalLinks } from "./links.ts";
 import type { Channel } from "./types";
 
 // 글 맨 앞의 YAML frontmatter를 떼어낸다. meta는 --- 사이 원문(없으면 null).
@@ -87,7 +88,19 @@ export function keywordChecks(raw: string, channel: Channel, keywords: Keyword[]
   return out;
 }
 
-export function checkDraft(raw: string, channel: Channel, keywords?: Keyword[]): Check[] {
+// 블로그 글끼리 참조: 우리 블로그로 가는 링크는 실제 있는 글(library)이어야 하고, 원본·네이버는 1개 이상 건다.
+// library가 없으면(화면 다시보기 등) 점검하지 않는다. 후보가 3개 미만이면 개수는 보지 않는다
+export function linkChecks(raw: string, channel: Channel, library?: string[]): Check[] {
+  if (!library) return [];
+  const { ok, broken } = internalLinks(splitFrontmatter(raw).body, library);
+  const need = channel !== "linkedin" && library.length >= 3 ? 1 : 0;
+  return [{
+    key: "internal_links", label: "블로그 글 링크", ok: !broken.length && ok.length >= need,
+    detail: broken.length ? `없는 글: ${broken.map((l) => l.url).join(", ")}` : `${ok.length}개${ok.length < need ? " (관련 글 1개 이상)" : ""}`,
+  }];
+}
+
+export function checkDraft(raw: string, channel: Channel, keywords?: Keyword[], library?: string[]): Check[] {
   const md = splitFrontmatter(raw).body;
   const r = RULES[channel];
   const { body, size } = measure(raw, channel);
@@ -111,7 +124,7 @@ export function checkDraft(raw: string, channel: Channel, keywords?: Keyword[]):
   const lower = md.toLowerCase();
   const hit = BANNED.filter((w) => lower.includes(w.toLowerCase()));
   out.push({ key: "banned", label: "금지 표현", ok: hit.length === 0, detail: hit.join(", ") });
-  return [...out, ...keywordChecks(raw, channel, keywords)];
+  return [...out, ...keywordChecks(raw, channel, keywords), ...linkChecks(raw, channel, library)];
 }
 
 // 가이드 8절 점검 항목. 자동 보완(runDraft)과 "점검 항목 고치기"가 같은 문구로 고쳐 달라고 한다
@@ -126,6 +139,7 @@ const RULE_TEXT: Record<string, string> = {
   kw_primary: "주 키워드를 제목과 첫 문단 답변에 자연스럽게 넣는다(가이드 9절).",
   kw_cover: "빠진 보조 키워드를 본문에 자연스럽게 넣는다. 억지로 넣을 자리가 없으면 소제목 하나를 그 질문으로 쓴다.",
   kw_place: "빠진 키워드를 배정된 자리(소제목·메타 설명·태그 등)에 넣는다. 문장이 어색해지면 다른 표현을 유지한다.",
+  internal_links: "블로그 글 링크는 <related_posts> 목록의 URL로만 건다. 목록에 없는 블로그 주소는 링크를 지우고 글자만 남긴다. 링크가 없으면 맥락이 맞는 글 1~2개를 본문 문장 안에 [글 제목](URL)로 건다.",
   kw_stuffing: "많이 반복된 키워드 일부를 대명사나 다른 표현으로 바꾼다. 제목·첫 문단·소제목의 키워드는 유지한다.",
 };
 
