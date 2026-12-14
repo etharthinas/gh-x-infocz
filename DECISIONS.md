@@ -30,3 +30,10 @@ Numbers and decisions for the Infocz GEO project. Claude keeps this file.
   - 글 작업: 주제, 작성 가이드, 팩트 시트 (the guide was its own menu item; the fact sheet was only reachable by a link).
   - 분석: 질문별 (was 질문별 결과) and 항목별 (was 탐색). Both slice the October baseline.
 - The sidebar folds to an icon rail with ⌘S / Ctrl+S (not while typing) or its button, as in the GH admin. The state is kept in localStorage and applied before first paint.
+
+## Entity and domain pages (2026-12-14, PR feat/entity-pages)
+- Jay asked for every recurring object to be a link to its own page. Picked: companies (all 49 rows of `public.entities`: self, competitor, ecosystem, customer) and cited domains. Questions do not get pages.
+- Pages live as tabs under 분석: 질문별, 업체 (/entities), 출처 (/domains), 항목별. Every company name (경쟁 구도, 브랜드별 언급률, top competitor, case drawer) and domain (출처 lists, 기회 찾기) links there, with the company/site favicon as logo.
+- Company page rates use the October 5-engine run (panel excluded); 매일 측정 언급률 is the last 7 panel days weighted by `PANEL_WEIGHT`, same as the trend chart. Mentions here come from `response_mentions` (all roles), so 인포시즈's 언급률 on its page (1.3%) is mentions of the entity, not the `infocz_mentioned` flag the KPIs use.
+- Migration: view `dash.entity` (granted to `dash_ro`), applied to the DB on 2026-12-14 before merge.
+- Blog CMS, direct editing and cross-links come in the next PR. Link targets: live blog.infocz.ai posts plus our posts once marked 발행됨 with a URL (Jay's pick).

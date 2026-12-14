@@ -7,6 +7,7 @@ import { pct } from "@/lib/scope";
 import { LineChart, type Point, type Series } from "./LineChart";
 import { HeaderActions } from "./SectionHeader";
 import { Section, Stat, StatRow } from "./ui";
+import { DomainLink, EntityLink } from "@/components/EntityLink";
 
 export type DailyData = {
   days: { d: string; n: number; q: number; v: number; own: number; rank: number | null }[];
@@ -210,7 +211,7 @@ export function Daily({ data }: { data: DailyData }) {
           <ol className="divide-y divide-line">
             {brandRows.map((b) => (
               <li key={b.name} className="flex items-center gap-4 py-2.5 text-[14px]">
-                <span className={`min-w-0 flex-1 truncate ${b.self ? "font-semibold text-accent" : ""}`}>{b.name}</span>
+                <span className="min-w-0 flex-1"><EntityLink name={b.name} self={b.self} /></span>
                 <Spark values={b.line} color={b.self ? "var(--accent)" : "var(--ink-3)"} max={brandMax} />
                 <span className="w-12 text-right font-medium tabular-nums">{pct(b.now, 0)}</span>
               </li>
@@ -271,9 +272,9 @@ export function Daily({ data }: { data: DailyData }) {
           <ol className="grid gap-x-10 sm:grid-cols-2 lg:grid-cols-3">
             {domains.map((x, i) => (
               <li key={x.domain} className="flex justify-between gap-3 border-b border-line py-2.5 text-[14px]">
-                <span className={`truncate ${x.own ? "font-semibold text-accent" : ""}`}>
+                <span className="flex min-w-0 items-center">
                   <span className="mr-3 tabular-nums text-ink-3">{i + 1}</span>
-                  {x.domain}
+                  <DomainLink domain={x.domain} className={x.own ? "font-semibold" : ""} />
                 </span>
                 <span className="tabular-nums text-ink-2">{x.k}</span>
               </li>

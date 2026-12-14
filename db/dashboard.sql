@@ -248,6 +248,10 @@ do $$ begin
     end if;
 end $$;
 
+-- 업체 페이지: 엔티티 목록(이름·역할·도메인·메모). 대시보드 계정은 public.entities를 직접 못 읽어서 dash에 뷰로 연다
+create or replace view dash.entity as
+select id, name, role::text as role, aliases, domains, markets::text[] as markets, notes from entities;
+
 -- 읽기 전용 계정 권한 (계정이 있을 때만)
 do $$ begin
     if exists (select 1 from pg_roles where rolname = 'dash_ro') then

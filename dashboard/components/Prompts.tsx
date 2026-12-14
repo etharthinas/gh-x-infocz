@@ -6,6 +6,7 @@ import { ENGINE_COLOR, ENGINES, num, pct, scopeQuery } from "@/lib/scope";
 import { CaseDrawer } from "./CaseDrawer";
 import { Seg } from "./ui";
 import { ScopeBar, useScope } from "./ScopeBar";
+import { EntityLink } from "@/components/EntityLink";
 
 type Row = {
   query_id: number; query_text: string; market: string; stage: string; lang: string; industry: string;
@@ -135,7 +136,7 @@ export function Prompts() {
                       })}
                     </div>
                   </td>
-                  <td className="text-ink-2">{r.top_competitor ?? <span className="text-ink-3">-</span>}</td>
+                  <td className="max-w-0 text-ink-2">{r.top_competitor ? <EntityLink name={r.top_competitor} /> : <span className="text-ink-3">-</span>}</td>
                 </tr>
               ))}
               {data && rows.length === 0 && (

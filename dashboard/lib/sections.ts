@@ -8,7 +8,7 @@ export const SECTIONS: Section[] = [
   { key: "status", href: "/", label: "현황", tabs: [{ href: "/", label: "매일 측정" }, { href: "/baseline", label: "10월 측정" }] },
   { key: "insights", href: "/insights", label: "기회 찾기", tabs: [] },
   { key: "blog", href: "/blog", label: "글 작업", tabs: [{ href: "/blog", label: "주제" }, { href: "/blog/guide", label: "작성 가이드" }, { href: "/blog/facts", label: "팩트 시트" }] },
-  { key: "analysis", href: "/prompts", label: "분석", tabs: [{ href: "/prompts", label: "질문별" }, { href: "/explore", label: "항목별" }] },
+  { key: "analysis", href: "/prompts", label: "분석", tabs: [{ href: "/prompts", label: "질문별" }, { href: "/entities", label: "업체" }, { href: "/domains", label: "출처" }, { href: "/explore", label: "항목별" }] },
 ];
 
 const owns = (s: Section, path: string) =>
