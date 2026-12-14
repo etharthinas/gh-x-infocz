@@ -133,7 +133,7 @@ export function Overview() {
       </div>
 
       <Card
-        title="가시성 추이"
+        title="Claude 가시성 추이"
         right={
           <div className="flex gap-2">
             <Seg value={mode} options={[["engine", "엔진별"], ["brand", "경쟁사 비교"]]} onChange={setMode} />

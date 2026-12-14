@@ -20,12 +20,17 @@ function run<T>(text: string) {
 async function load(): Promise<DailyData> {
   "use cache: remote";
   cacheLife({ stale: 300, revalidate: 1800, expire: 86400 });
-  const [days, [base], queries] = await Promise.all([
-    run<DailyData["days"][number]>(`select substr(batch, 7) as d, count(*)::int as n, count(distinct query_id)::int as q,
-        avg(mentioned::int)::float8 as v, avg(own_cited::int)::float8 as own, avg(infocz_rank) filter (where mentioned)::float8 as rank
-      from dash.response_fact where ${P} group by 1 order by 1`),
-    run<{ v: number; n: number }>(`select avg(mentioned::int)::float8 as v, count(*)::int as n
-      from dash.response_fact where batch = 'baseline-2026-10' and engine = 'claude' and ${IDS}`),
+  // 두 번에 나눠 돌린다 (풀 3개). 전체 환산(가중) 언급률은 층 가중치를 values로 넘겨 SQL에서 바로 낸다
+  const W = `w(query_id, w) as (values ${Object.entries(PANEL_WEIGHT).map(([id, w]) => `(${Number(id)}, ${Number(w)}::float8)`).join(", ")})`;
+  const [days, baseRows, queries] = await Promise.all([
+    run<DailyData["days"][number] & { wv: number }>(`with ${W}
+      select substr(batch, 7) as d, count(*)::int as n, count(distinct query_id)::int as q,
+        avg(mentioned::int)::float8 as v, avg(own_cited::int)::float8 as own, avg(infocz_rank) filter (where mentioned)::float8 as rank,
+        sum(w.w * mentioned::int) / nullif(sum(w.w), 0) as wv
+      from dash.response_fact left join w using (query_id) where ${P} group by 1 order by 1`),
+    // 같은 150개 질문의 10월 Claude: 질문별 언급률과 답변 수 (단순·가중 기준선 둘 다 여기서 낸다)
+    run<{ id: number; v: number; n: number }>(`select query_id::int as id, avg(mentioned::int)::float8 as v, count(*)::int as n
+      from dash.response_fact where batch = 'baseline-2026-10' and engine = 'claude' and ${IDS} group by 1`),
     // 한 번이라도 언급된 질문만: 날짜별 언급 여부 + 기준 측정 언급률
     run<{ id: number; text: string; market: string; stage: string; hits: Record<string, number>; base: number | null }>(`
       with p as (select query_id, substr(batch, 7) as d, avg(mentioned::int)::float8 as v
@@ -39,7 +44,7 @@ async function load(): Promise<DailyData> {
       having max(p.v) > 0 or coalesce(b.v, 0) > 0
       order by sum(p.v) desc, b.v desc nulls last`),
   ]);
-  const [brands, domains] = await Promise.all([
+  const [brands, domains, cites] = await Promise.all([
     run<{ d: string; name: string; role: string; v: number }>(`
       with r as (select response_id, substr(batch, 7) as d from dash.response_fact where ${P}),
            t as (select d, count(*) as n from r group by 1),
@@ -55,31 +60,19 @@ async function load(): Promise<DailyData> {
       where f.batch = (select f2.batch from dash.response_fact f2 join dash.citation_detail c2 using (response_id) where f2.${P}
                        group by 1 having count(*) >= 75 order by 1 desc limit 1)
       group by 1 order by 2 desc limit 12`),
-  ]);
-  // 전체 환산(가중) 언급률용 질문 × 날짜 언급률, 수집 점검용 날짜별 인용 수
-  const [rates, cites] = await Promise.all([
-    run<{ d: string; id: number; v: number }>(`select substr(batch, 7) as d, query_id::int as id, avg(mentioned::int)::float8 as v
-      from dash.response_fact where ${P} group by 1, 2`),
+    // 수집 점검: 날짜별 인용 수, 검색한 답변 수
     run<{ d: string; k: number; s: number }>(`with c as (select response_id, count(*) as n from dash.citation_detail
                  where response_id in (select response_id from dash.response_fact where ${P}) group by 1)
       select substr(f.batch, 7) as d, coalesce(sum(c.n), 0)::int as k, count(s.response_id)::int as s
       from dash.response_fact f left join c using (response_id) left join dash.response_search s using (response_id)
       where f.${P} group by 1 order by 1`),
   ]);
-  const weighted: Record<string, number> = {};
-  for (const d of new Set(rates.map((r) => r.d))) {
-    let num = 0, den = 0;
-    for (const r of rates) if (r.d === d && PANEL_WEIGHT[r.id]) { num += PANEL_WEIGHT[r.id] * r.v; den += PANEL_WEIGHT[r.id]; }
-    weighted[d] = den ? num / den : 0;
-  }
-  let baseW: number | undefined;
-  {
-    const b = await run<{ id: number; v: number }>(`select query_id::int as id, avg(mentioned::int)::float8 as v
-      from dash.response_fact where batch = 'baseline-2026-10' and engine = 'claude' and ${IDS} group by 1`);
-    let num = 0, den = 0;
-    for (const r of b) if (PANEL_WEIGHT[r.id]) { num += PANEL_WEIGHT[r.id] * r.v; den += PANEL_WEIGHT[r.id]; }
-    baseW = den ? num / den : undefined;
-  }
+  const weighted = Object.fromEntries(days.map((r) => [r.d, r.wv ?? 0]));
+  const bn = baseRows.reduce((a, r) => a + r.n, 0);
+  const base = { n: bn, v: bn ? baseRows.reduce((a, r) => a + r.v * r.n, 0) / bn : 0 };
+  let num = 0, den = 0;
+  for (const r of baseRows) if (PANEL_WEIGHT[r.id]) { num += PANEL_WEIGHT[r.id] * r.v; den += PANEL_WEIGHT[r.id]; }
+  const baseW = den ? num / den : undefined;
   const citesByDay = Object.fromEntries(cites.map((c) => [c.d, c.k]));
   const searchByDay = Object.fromEntries(cites.map((c) => [c.d, c.s]));
   return JSON.parse(JSON.stringify({ days, base, queries, brands, domains, weighted, baseW, citesByDay, searchByDay }));
