@@ -2,7 +2,7 @@
 import { ChartLineUp, Lightbulb, ListMagnifyingGlass, PencilLine, SidebarSimple } from "@phosphor-icons/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { SECTIONS, sectionOf, type SectionKey } from "@/lib/sections";
 import { InfoczLogo, InfoczMark } from "./InfoczLogo";
 import { ThemeToggle } from "./ThemeToggle";
@@ -20,13 +20,7 @@ const typing = (t: EventTarget | null) =>
   t instanceof HTMLElement && (t.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(t.tagName));
 
 export function Sidebar() {
-  const path = usePathname();
-  const [picked, setPicked] = useState<{ at: string; key: string } | null>(null);
-  const on = (picked?.at === path ? picked.key : null) ?? sectionOf(path)?.key;
-  const list = useRef<HTMLDivElement>(null);
-  const [mark, setMark] = useState<{ y: number; h: number } | null>(null);
   const [shortcut, setShortcut] = useState("Ctrl+S");
-
   // ⌘S(맥) / Ctrl+S: 글을 쓰는 중이 아니면 사이드바를 접고 편다
   useEffect(() => {
     if (/Mac|iPhone|iPad/.test(navigator.platform)) setShortcut("⌘S"); // eslint-disable-line react-hooks/set-state-in-effect
@@ -38,12 +32,6 @@ export function Sidebar() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
-
-  // 선택 표시는 누르는 즉시 다음 줄로 미끄러진다
-  useLayoutEffect(() => {
-    const el = list.current?.querySelector<HTMLElement>(`[data-key="${on}"]`);
-    if (el) setMark({ y: el.offsetTop, h: el.offsetHeight });
-  }, [on]);
 
   return (
     <aside className="sb sticky top-0 z-20 flex items-center gap-4 border-b border-line bg-canvas/90 px-4 py-3 backdrop-blur md:h-[100dvh] md:w-56 md:shrink-0 md:flex-col md:items-stretch md:gap-6 md:overflow-hidden md:border-b-0 md:border-r md:px-3 md:py-5">
@@ -64,30 +52,52 @@ export function Sidebar() {
         </button>
       </div>
 
-      <nav ref={list} className="relative flex gap-1 overflow-x-auto md:flex-col md:overflow-visible">
-        {mark && (
-          <span aria-hidden className="absolute inset-x-0 top-0 hidden rounded-lg bg-nav-on transition-transform duration-[360ms] ease-[cubic-bezier(.32,.72,0,1)] md:block"
-            style={{ height: mark.h, transform: `translateY(${mark.y}px)` }} />
-        )}
-        {SECTIONS.map((s) => {
-          const Icon = ICON[s.key], isOn = s.key === on;
-          return (
-            <Link
-              key={s.key}
-              data-key={s.key}
-              href={s.href}
-              onClick={() => setPicked({ at: path, key: s.key })}
-              title={s.label}
-              aria-current={isOn ? "page" : undefined}
-              className={`relative flex items-center gap-2.5 rounded-lg px-3 py-2 text-[14px] text-ink transition-colors ${isOn ? "font-semibold max-md:bg-nav-on" : "hover:bg-nav-on/60"}`}
-            >
-              <Icon size={17} weight={isOn ? "fill" : "regular"} className="shrink-0" />
-              <span className="sb-label hidden sm:inline">{s.label}</span>
-            </Link>
-          );
-        })}
-      </nav>
+      {/* usePathname은 요청 때만 알 수 있어 Suspense 안에 둔다. 그 전에는 선택 표시 없이 같은 목록을 그린다 */}
+      <Suspense fallback={<NavList path="" />}><CurrentNav /></Suspense>
       <ThemeToggle />
     </aside>
+  );
+}
+
+function CurrentNav() {
+  return <NavList path={usePathname()} />;
+}
+
+function NavList({ path }: { path: string }) {
+  const [picked, setPicked] = useState<{ at: string; key: string } | null>(null);
+  const on = (picked?.at === path ? picked.key : null) ?? (path ? sectionOf(path)?.key : undefined);
+  const list = useRef<HTMLElement>(null);
+  const [mark, setMark] = useState<{ y: number; h: number } | null>(null);
+
+  // 선택 표시는 누르는 즉시 다음 줄로 미끄러진다
+  useLayoutEffect(() => {
+    const el = list.current?.querySelector<HTMLElement>(`[data-key="${on}"]`);
+    if (el) setMark({ y: el.offsetTop, h: el.offsetHeight });
+  }, [on]);
+
+  return (
+    <nav ref={list} className="relative flex gap-1 overflow-x-auto md:flex-col md:overflow-visible">
+      {mark && (
+        <span aria-hidden className="absolute inset-x-0 top-0 hidden rounded-lg bg-nav-on transition-transform duration-[360ms] ease-[cubic-bezier(.32,.72,0,1)] md:block"
+          style={{ height: mark.h, transform: `translateY(${mark.y}px)` }} />
+      )}
+      {SECTIONS.map((s) => {
+        const Icon = ICON[s.key], isOn = s.key === on;
+        return (
+          <Link
+            key={s.key}
+            data-key={s.key}
+            href={s.href}
+            onClick={() => setPicked({ at: path, key: s.key })}
+            title={s.label}
+            aria-current={isOn ? "page" : undefined}
+            className={`relative flex items-center gap-2.5 rounded-lg px-3 py-2 text-[14px] text-ink transition-colors ${isOn ? "font-semibold max-md:bg-nav-on" : "hover:bg-nav-on/60"}`}
+          >
+            <Icon size={17} weight={isOn ? "fill" : "regular"} className="shrink-0" />
+            <span className="sb-label hidden sm:inline">{s.label}</span>
+          </Link>
+        );
+      })}
+    </nav>
   );
 }

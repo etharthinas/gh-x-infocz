@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { Suspense, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { activeTab, sectionOf, type Tab } from "@/lib/sections";
 
@@ -9,18 +9,27 @@ const SLOT = "section-actions";
 
 // 화면 맨 위: 메뉴 이름 + 오른쪽 행동, 그 아래 탭(Toss식 밑줄이 미끄러져 옮겨 간다).
 // 루트 레이아웃에 한 번만 두어 화면을 옮겨도 그대로 남는다(그래야 밑줄이 미끄러진다). 화면별 버튼은 <HeaderActions>로 넣는다.
+// usePathname은 요청 때만 알 수 있어 Suspense 안에 둔다(빌드 때 미리 그리는 틀을 막지 않게). 버튼 자리는 밖에 둬서 늘 같은 칸이다
 export function SectionHeader() {
-  const path = usePathname();
-  const section = sectionOf(path);
   return (
     <header className="mb-6">
       <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <h1 className="text-xl font-semibold leading-tight text-ink">{section?.label}</h1>
+        <h1 className="text-xl font-semibold leading-tight text-ink"><Suspense fallback={null}><Title /></Suspense></h1>
         <div id={SLOT} className="flex flex-wrap items-center gap-3" />
       </div>
-      {section && section.tabs.length > 0 && <TabBar tabs={section.tabs} path={path} />}
+      <Suspense fallback={null}><Tabs /></Suspense>
     </header>
   );
+}
+
+function Title() {
+  return <>{sectionOf(usePathname())?.label}</>;
+}
+
+function Tabs() {
+  const path = usePathname();
+  const section = sectionOf(path);
+  return section && section.tabs.length > 0 ? <TabBar tabs={section.tabs} path={path} /> : null;
 }
 
 function TabBar({ tabs, path }: { tabs: Tab[]; path: string }) {
