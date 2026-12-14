@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { num, pct, scopeQuery } from "@/lib/scope";
 import { ScopeBar, useScope } from "./ScopeBar";
 import { Section, Stat, StatRow } from "./ui";
+import { DomainLink, EntityLink } from "@/components/EntityLink";
 
 type Kpi = { responses: number; visibility: number | null; own: number | null; rank: number | null; sov: number | null };
 type Data = {
@@ -93,7 +94,7 @@ export function Overview() {
                   return (
                     <tr key={c.name} className={self ? "bg-accent-soft/70" : ""}>
                       <td className="tabular-nums text-ink-3">{c.pos}</td>
-                      <td className={`max-w-[240px] truncate whitespace-nowrap ${self ? "font-semibold text-accent dark:text-link" : "text-ink"}`} title={c.name}>{c.name}</td>
+                      <td className="max-w-[240px] whitespace-nowrap"><EntityLink name={c.name} self={self} /></td>
                       <td>
                         <div className="flex items-center gap-3">
                           <div className="h-1.5 min-w-16 flex-1 overflow-hidden rounded-full bg-surface-2">
@@ -119,7 +120,7 @@ export function Overview() {
             {(d?.domains ?? []).map((x) => (
               <li key={x.domain} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-1.5 text-[13px]">
                 <span className="flex min-w-0 items-center gap-1.5">
-                  <span className="truncate text-ink">{x.domain}</span>
+                  <DomainLink domain={x.domain} />
                   {x.own && <span className="chip chip-accent">자사</span>}
                 </span>
                 <span className="text-xs tabular-nums text-ink-3">{num(x.k)}건</span>

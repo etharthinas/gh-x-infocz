@@ -2,6 +2,7 @@
 import { ArrowLeft, ArrowSquareOut, X } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { valueLabel, type Filters } from "@/lib/axes";
+import { DomainLink, EntityLink } from "@/components/EntityLink";
 
 type Case = {
   response_id: number; engine: string; run_no: number; market: string; stage: string; mentioned: boolean;
@@ -105,9 +106,10 @@ export function CaseDrawer({ title, filters, onClose }: { title: string; filters
                 <h3 className="text-xs font-medium text-ink-3">답변에 나온 회사</h3>
                 <p className="mt-2 flex flex-wrap gap-1.5">
                   {detail.mentions.map((m) => (
-                    <Tag key={m.name} tone={m.role === "self" ? "accent" : "plain"}>
-                      {m.rank ? `${m.rank}. ` : ""}{m.name}
-                    </Tag>
+                    <span key={m.name} className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[12px] ${m.role === "self" ? "bg-accent-soft" : "bg-surface-2"}`}>
+                      {m.rank ? <span className="tabular-nums text-ink-3">{m.rank}</span> : null}
+                      <EntityLink name={m.name} self={m.role === "self"} />
+                    </span>
                   ))}
                 </p>
               </section>
@@ -132,7 +134,7 @@ export function CaseDrawer({ title, filters, onClose }: { title: string; filters
                         <ArrowSquareOut size={12} className="shrink-0 opacity-0 group-hover:opacity-100" />
                       </a>
                       <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-ink-3">
-                        <span>{c.domain}</span>
+                        <DomainLink domain={c.domain} className="text-ink-3" />
                         {c.is_infocz && <Tag tone="accent">인포시즈</Tag>}
                         {c.format && <Tag>{valueLabel("format", c.format)}</Tag>}
                         {c.publisher && <Tag>{valueLabel("publisher", c.publisher)}</Tag>}

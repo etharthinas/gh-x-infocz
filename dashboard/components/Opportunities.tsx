@@ -6,6 +6,7 @@ import type { Gap } from "@/lib/blog/types";
 import type { TopicSpec } from "@/lib/blog/types";
 import { num, pct } from "@/lib/scope";
 import { STATUS } from "./Blog";
+import { DomainLink } from "@/components/EntityLink";
 
 type Topic = { id: string; status: string; spec: TopicSpec };
 const key = (g: { market: string; stage: string; topic: string }) => `${g.market}/${g.stage}/${g.topic}`;
@@ -75,7 +76,7 @@ export function Opportunities({ gaps }: { gaps: Gap[] }) {
                   </td>
                   <td className="num">{num(g.responses)}</td>
                   <td className="num">{pct(g.mention_rate)}</td>
-                  <td className="break-words text-xs text-ink-2">{g.top_domains?.slice(0, 3).join(", ")}</td>
+                  <td className="text-xs text-ink-2"><span className="flex flex-col gap-1">{g.top_domains?.slice(0, 3).map((x) => <DomainLink key={x} domain={x} />)}</span></td>
                   <td className="min-w-0">
                     {mine.slice(0, 2).map((t) => (
                       <Link key={t.id} href={`/blog/${t.id}`} className="mb-1 flex items-baseline gap-1.5 hover:underline">

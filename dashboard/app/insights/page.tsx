@@ -10,6 +10,7 @@ import { GAPS_SQL, type Gap } from "@/lib/blog/gaps";
 import { sql } from "@/lib/db";
 import { num, pct } from "@/lib/scope";
 import { viewToQuery, type View } from "@/lib/view";
+import { DomainLink } from "@/components/EntityLink";
 
 export const metadata = { title: "기회 찾기" };
 
@@ -145,7 +146,7 @@ async function Insights() {
             {byEngine.map((e) => (
               <div key={e} className="grid grid-cols-[120px_1fr] gap-3">
                 <dt className="font-medium">{valueLabel("engine", e)}</dt>
-                <dd className="text-ink-2">{engines.filter((x) => x.engine === e).map((x) => `${x.domain} ${num(x.k)}`).join(", ")}</dd>
+                <dd className="flex flex-wrap gap-x-4 gap-y-1 text-ink-2">{engines.filter((x) => x.engine === e).map((x) => <span key={x.domain} className="inline-flex items-center gap-1.5"><DomainLink domain={x.domain} /><span className="tabular-nums text-ink-3">{num(x.k)}</span></span>)}</dd>
               </div>
             ))}
           </dl>
