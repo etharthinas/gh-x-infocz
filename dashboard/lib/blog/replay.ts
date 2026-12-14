@@ -127,14 +127,14 @@ export function plan(d: ReplayData) {
   b.push({ stage: 1, key: "pick", ms: 5000, cap: `이 글의 주제: ${d.topic.spec.title}`, focus: "rp-topics" });
   if (kws.length) {
     const pk = kws.find((k) => k.role === "primary");
-    b.push({ stage: 1, key: "kw", ms: Math.min(5200, 1800 + kws.length * 550), cap: `키워드 고르기 · 엔진이 이 질문군에서 실제로 검색한 말 ${kws.length}개`, focus: "rp-kw" });
-    b.push({ stage: 1, key: "kw-pick", ms: 3400, cap: pk ? `주 키워드는 ${pk.term} · 키워드마다 들어갈 자리를 정했어요` : "키워드마다 들어갈 자리를 정했어요" });
+    b.push({ stage: 1, key: "kw", ms: Math.min(5200, 1800 + kws.length * 550), cap: `키워드 고르기, 엔진이 이 질문군에서 실제로 검색한 말 ${kws.length}개`, focus: "rp-kw" });
+    b.push({ stage: 1, key: "kw-pick", ms: 3400, cap: pk ? `주 키워드는 ${pk.term}, 키워드마다 들어갈 자리를 정했어요` : "키워드마다 들어갈 자리를 정했어요" });
   }
 
   if (notes.length) {
     b.push({ stage: 2, key: "search", ms: 1800, cap: "Opus가 웹 검색을 시작해요 (최대 6번)", focus: "rp-s2" });
     b.push({ stage: 2, key: "sources", ms: Math.min(4000, 1200 + (root?.sources.length ?? 0) * 220), cap: `출처 ${root?.sources.length ?? 0}곳을 찾았어요` });
-    notes.forEach((s, i) => b.push({ stage: 2, key: `note-${i}`, ms: Math.min(3600, 1200 + s.items.length * 450), cap: `조사 메모 정리 중 · ${s.title || "메모"}` }));
+    notes.forEach((s, i) => b.push({ stage: 2, key: `note-${i}`, ms: Math.min(3600, 1200 + s.items.length * 450), cap: `조사 메모 정리 중, ${s.title || "메모"}` }));
   }
   if (body && root) {
     b.push({ stage: 3, key: "outline", ms: 2200, cap: `소제목 ${secs.length - 1}개로 뼈대를 잡았어요`, focus: "rp-s3" });
@@ -143,9 +143,9 @@ export function plan(d: ReplayData) {
       const len = blocks.slice(s.from, s.to).join("").length;
       const rule = root.trace?.blocks.find((t) => t.i >= s.from && t.i < s.to)?.ids[0];
       b.push({ stage: 3, key: `write-${i}`, ms: Math.min(5200, Math.max(2000, 800 + len * 1.1 + (s.to - s.from) * 450)),
-        cap: `${s.title} 쓰는 중${rule && text.has(rule) ? ` · ${rule} ${shortRule(text.get(rule)!)}` : ""}` });
+        cap: `${s.title} 쓰는 중${rule && text.has(rule) ? `, ${rule} ${shortRule(text.get(rule)!)}` : ""}` });
     });
-    b.push({ stage: 4, key: "checks", ms: 3200, cap: `자동 점검 ${checks.length}개 항목 · 통과 ${checks.filter((c) => c.ok).length}개`, focus: "rp-s4" });
+    b.push({ stage: 4, key: "checks", ms: 3200, cap: `자동 점검 ${checks.length}개 항목, 통과 ${checks.filter((c) => c.ok).length}개`, focus: "rp-s4" });
     if (root.fixed) b.push({ stage: 4, key: "fix", ms: 2400, cap: "기준에 안 맞는 항목이 있어 한 번 고쳐 썼어요" });
     b.push({ stage: 4, key: "flags", ms: 2600, cap: flags.length ? `팩트 시트에 없는 주장 ${flags.length}곳에 [확인 필요]를 붙였어요` : "팩트 시트와 어긋나는 주장은 없었어요" });
   }
@@ -156,10 +156,10 @@ export function plan(d: ReplayData) {
     b.push({ stage: 5, key: "summary", ms: 4800, cap: `가장 많이 따른 규칙: ${best.id} ${shortRule(best.text)} (${count.get(best.id)}곳)`, focus: "rp-s5" });
   }
   if (children.length) {
-    b.push({ stage: 6, key: "fan", ms: 2600, cap: `원본을 매체별로 다시 썼어요 · ${children.map((c) => CHANNEL_LABEL[c.channel]).join(", ")}`, focus: "rp-s6" });
+    b.push({ stage: 6, key: "fan", ms: 2600, cap: `원본을 매체별로 다시 썼어요, ${children.map((c) => CHANNEL_LABEL[c.channel]).join(", ")}`, focus: "rp-s6" });
     children.forEach((c, i) => b.push({ stage: 6, key: `why-${i}`, ms: 4200, cap: `${CHANNEL_LABEL[c.channel]}: 매체 규칙에 맞춰 바꾼 곳` }));
   }
-  b.push({ stage: b[b.length - 1].stage, key: "done", ms: 1500, cap: `끝났어요${body ? ` · 원본 1편${children.length ? `, 매체 변환 ${children.length}편` : ""}` : ""}` });
+  b.push({ stage: b[b.length - 1].stage, key: "done", ms: 1500, cap: `끝났어요${body ? `, 원본 1편${children.length ? `, 매체 변환 ${children.length}편` : ""}` : ""}` });
 
   return { beats: b, root, blocks, secs, notes, kws, checks, flags, size, children, revisions, trace };
 }

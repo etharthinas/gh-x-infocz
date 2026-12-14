@@ -5,7 +5,7 @@ import { Daily, type DailyData } from "@/components/Daily";
 import { sql } from "@/lib/db";
 import { PANEL_WEIGHT } from "@/lib/panel";
 
-export const metadata = { title: "변화 추적 | 인포시즈 GEO" };
+export const metadata = { title: "변화 추적" };
 
 // 매일 측정(패널): 대표 질문 150개를 매일 Claude에 묻는다 (batch panel-YYYY-MM-DD, 크롤러 서버 data/run_panel.py).
 // 비교 기준은 같은 150개 질문의 10월 기준 측정(baseline-2026-10) Claude 답변.
@@ -86,7 +86,7 @@ async function Content() {
 
 export default function Page() {
   return (
-    <main className="mx-auto max-w-[1200px] px-4 pb-24 pt-8 md:px-10">
+    <main className="mx-auto max-w-[1400px] px-4 pb-24 pt-8 md:px-8">
       <Suspense fallback={<div className="skeleton h-[480px] rounded-2xl" />}><Content /></Suspense>
     </main>
   );

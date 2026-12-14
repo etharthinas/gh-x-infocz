@@ -9,7 +9,7 @@ import { guideItems } from "@/lib/blog/guide-items";
 import type { ReplayData } from "@/lib/blog/replay";
 import { DEMO_KEYWORDS, topicKeywords } from "@/lib/blog/replay-keywords";
 
-export const metadata = { title: "작성 과정 | 인포시즈 GEO" };
+export const metadata = { title: "작성 과정" };
 
 const json = <T,>(x: unknown) => JSON.parse(JSON.stringify(x)) as T;
 

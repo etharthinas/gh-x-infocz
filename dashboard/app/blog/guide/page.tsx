@@ -5,7 +5,7 @@ import { GuideEvidence } from "@/components/GuideEvidence";
 import { getGuide } from "@/lib/blog/guide";
 import { renderGuide } from "@/lib/blog/md";
 
-export const metadata = { title: "작성 가이드 | 인포시즈 GEO" };
+export const metadata = { title: "작성 가이드" };
 
 async function Guide() {
   await connection(); // 빌드 때 DB를 읽지 않는다(편집 내용이 바로 보이게, 미리보기 배포에는 DB가 없음)

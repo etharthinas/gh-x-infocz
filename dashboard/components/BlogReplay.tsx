@@ -101,10 +101,10 @@ export function BlogReplay({ data }: { data: ReplayData }) {
 
   return (
     <div className="rp">
-      <Link href={`/blog/${data.topic.id}`} className="text-[14px] text-[var(--b-muted)] hover:text-[var(--b-title)]">← 주제로</Link>
+      <Link href={`/blog/${data.topic.id}`} className="btn-text">← 주제로</Link>
       <header className="mt-5">
         <p className="text-[13px] font-medium text-accent">작성 과정 다시 보기</p>
-        <h1 className="mt-1 text-[22px] font-semibold leading-snug tracking-tight text-[var(--b-title)] md:text-[26px]">{s.title}</h1>
+        <h1 className="mt-1 text-[22px] font-semibold leading-snug tracking-tight text-ink md:text-[26px]">{s.title}</h1>
         <p className="mt-2 text-[13px] text-ink-3">
           저장된 기록으로 다시 그려요. 모델을 새로 부르지 않아요.
           {root && root.status !== "writing" && <> 원본 작성에 실제로 {dur(root.created_at, root.updated_at)} 걸렸어요.</>}
@@ -157,19 +157,19 @@ export function BlogReplay({ data }: { data: ReplayData }) {
         <Geo d={data} c={ctx} kws={p.kws} />
       </Stage>
       <Stage n={2} title="리서치" state={state(2)} jump={jump}
-        note={root?.notes ? `웹 검색 · 출처 ${root.sources.length}곳 · 메모 ${p.notes.reduce((a, x) => a + x.items.length, 0)}줄` : ""}>
+        note={root?.notes ? `웹 검색, 출처 ${root.sources.length}곳, 메모 ${p.notes.reduce((a, x) => a + x.items.length, 0)}줄` : ""}>
         <Research p={p} c={ctx} question={s.question} />
       </Stage>
-      <Stage n={3} title="집필" state={state(3)} jump={jump} note={root?.body_md ? `${CHANNEL_LABEL[root.channel]} · 블록 ${p.blocks.length}개 · 블록마다 따른 규칙을 옆에 표시` : ""}>
+      <Stage n={3} title="집필" state={state(3)} jump={jump} note={root?.body_md ? `${CHANNEL_LABEL[root.channel]}, 블록 ${p.blocks.length}개, 블록마다 따른 규칙을 옆에 표시` : ""}>
         <Writing p={p} c={ctx} />
       </Stage>
-      <Stage n={4} title="점검" state={state(4)} jump={jump} note={p.checks.length ? `${p.checks.filter((x) => x.ok).length}/${p.checks.length} 통과 · 확인 필요 ${p.flags.length}곳` : ""}>
+      <Stage n={4} title="점검" state={state(4)} jump={jump} note={p.checks.length ? `${p.checks.filter((x) => x.ok).length}/${p.checks.length} 통과, 확인 필요 ${p.flags.length}곳` : ""}>
         <Checks p={p} c={ctx} />
       </Stage>
       <Stage n={5} title="가이드 반영" state={state(5)} jump={jump} note={p.trace ? `규칙 ${p.trace.items.length}개가 블록 ${p.trace.blocks.length}개에 쓰였어요` : ""}>
         <Guide p={p} c={ctx} />
       </Stage>
-      <Stage n={6} title="매체 변환" state={state(6)} jump={jump} note={p.children.length ? p.children.map((x) => CHANNEL_LABEL[x.channel]).join(" · ") : ""} last>
+      <Stage n={6} title="매체 변환" state={state(6)} jump={jump} note={p.children.length ? p.children.map((x) => CHANNEL_LABEL[x.channel]).join(", ") : ""} last>
         <Media p={p} c={ctx} topicId={data.topic.id} title={s.title} rules={data.rules} />
       </Stage>
     </div>
@@ -179,7 +179,7 @@ export function BlogReplay({ data }: { data: ReplayData }) {
 function IconBtn({ label, primary, onClick, children }: { label: string; primary?: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button onClick={onClick} aria-label={label} title={label}
-      className={`grid h-7 w-7 place-items-center rounded-md ${primary ? "bg-[var(--b-cta)] text-[var(--b-cta-ink)]" : "text-ink-2 hover:bg-surface-2 hover:text-ink"}`}>{children}</button>
+      className={`grid h-7 w-7 place-items-center rounded-md ${primary ? "bg-ink text-canvas" : "text-ink-2 hover:bg-surface-2 hover:text-ink"}`}>{children}</button>
   );
 }
 
@@ -196,7 +196,7 @@ function Stage({ n, title, note, state, jump, last, children }: { n: number; tit
       </div>
       <div className="min-w-0 pb-2">
         <header className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <h2 className={`text-[18px] font-semibold md:text-[20px] ${state === "wait" || state === "skip" ? "text-ink-3" : "text-[var(--b-title)]"}`}>{title}</h2>
+          <h2 className={`text-[18px] font-semibold md:text-[20px] ${state === "wait" || state === "skip" ? "text-ink-3" : "text-ink"}`}>{title}</h2>
           {note && state !== "wait" && state !== "skip" && <span className="text-[13px] text-ink-3">{note}</span>}
           {state !== "skip" && state !== "now" && <button onClick={() => jump(n)} className="ml-auto text-[12px] text-ink-3 hover:text-accent">여기부터 재생</button>}
         </header>
@@ -259,7 +259,7 @@ function Geo({ d, c, kws }: { d: ReplayData; c: Ctx; kws: RKeyword[] }) {
     const tint = x.mention_rate === 0 ? 0 : 16 + Math.min(1, x.mention_rate / maxRate) * 62;
     const isMine = pick && mine && segKey(mine) === key;
     return (
-      <div key={key} id={`rp-seg-${key}`} title={`${MK[x.market]} · ${ST[x.stage]} · ${TP[x.topic] ?? x.topic}\n답변 ${n0(x.responses)}건 · 인포시즈 언급률 ${pct(x.mention_rate)}`}
+      <div key={key} id={`rp-seg-${key}`} title={`${MK[x.market]}, ${ST[x.stage]}, ${TP[x.topic] ?? x.topic}\n답변 ${n0(x.responses)}건, 인포시즈 언급률 ${pct(x.mention_rate)}`}
         className={`rp-tile rp-in ${top && r === undefined ? "dim" : ""} ${top && r !== undefined ? "hot" : ""} ${isMine ? "mine rp-pulse" : ""} ${pick && !isMine ? "dim" : ""}`}
         style={{ flexGrow: x.responses, flexBasis: `${38 + Math.sqrt(x.responses) * 2}px`, background: `color-mix(in oklab, var(--accent) ${tint}%, var(--surface-2))`, color: tint > 48 ? "#fff" : undefined, ...delay(j * 7) }}>
         <span className="truncate">{TP[x.topic] ?? x.topic}</span>
@@ -284,7 +284,7 @@ function Geo({ d, c, kws }: { d: ReplayData; c: Ctx; kws: RKeyword[] }) {
           {scan && g0 && (
             <p className="rp-in mt-3 rounded-lg bg-[var(--rp-gap-soft)] px-3 py-2 text-[13px] text-ink">
               <b className="font-semibold">빈자리 점수 = 답변 수 × (1 − 언급률)</b>
-              <span className="ml-2 text-ink-2">1위 {MK[g0.market]} · {ST[g0.stage]} · {TP[g0.topic]}: {n0(g0.responses)} × (1 − {pct(g0.mention_rate)}) = {n0(Math.round(g0.responses * (1 - g0.mention_rate)))}</span>
+              <span className="ml-2 text-ink-2">1위 {MK[g0.market]}, {ST[g0.stage]}, {TP[g0.topic]}: {n0(g0.responses)} × (1 − {pct(g0.mention_rate)}) = {n0(Math.round(g0.responses * (1 - g0.mention_rate)))}</span>
             </p>
           )}
           <div className="mt-4 space-y-5">
@@ -311,7 +311,7 @@ function Geo({ d, c, kws }: { d: ReplayData; c: Ctx; kws: RKeyword[] }) {
         <div id="rp-tray" className={`rp-anchor relative mt-6 overflow-hidden rounded-xl border border-line bg-canvas p-4 ${c.now("read") ? "rp-reading" : ""}`}>
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <h3 className="text-[14px] font-semibold text-ink">Claude에게 넘긴 빈자리 {d.gaps.length}곳</h3>
-            <span className="text-[12px] text-ink-3">+ 대표 질의 4개 · 인용 도메인 5개씩 · 작성 가이드</span>
+            <span className="text-[12px] text-ink-3">+ 대표 질의 4개, 인용 도메인 5개씩, 작성 가이드</span>
           </div>
           <ol className="mt-3 flex flex-wrap gap-1.5">
             {d.gaps.map((g, i) => <GapChip key={segKey(g)} g={g} i={i} live={c.now("top")} />)}
@@ -347,8 +347,8 @@ function Geo({ d, c, kws }: { d: ReplayData; c: Ctx; kws: RKeyword[] }) {
               <ul className="mt-1 space-y-0.5 text-ink-2">{d.topic.spec.queries.map((q) => <li key={q}>“{q}”</li>)}</ul>
             </div>
             <div className="rp-in text-ink-2" style={delay(c.ms("pick") * 0.55)}>
-              <p className="text-[12px] text-ink-3">글 유형 · 노리는 엔진</p>
-              <p className="mt-1">{TYPE[d.topic.spec.type]} · {d.topic.spec.engines.join(", ")}</p>
+              <p className="text-[12px] text-ink-3">글 유형, 노리는 엔진</p>
+              <p className="mt-1">{TYPE[d.topic.spec.type]}, {d.topic.spec.engines.join(", ")}</p>
             </div>
           </div>
         </div>
@@ -381,7 +381,7 @@ function Keywords({ kws, c }: { kws: RKeyword[]; c: Ctx }) {
           if (!list.length) return null;
           return (
             <div key={t} className={`min-w-0 ${t === "core" && list.length > 2 ? "md:col-span-2" : ""}`}>
-              <p className="text-[12px] text-ink-3"><b className="font-semibold text-ink">{label}</b> · {note}</p>
+              <p className="text-[12px] text-ink-3"><b className="font-semibold text-ink">{label}</b>, {note}</p>
               <ul className={`mt-2 grid gap-2 ${t === "core" && list.length > 2 ? "sm:grid-cols-2" : ""}`}>
                 {list.map((k) => {
                   const i = n++, main = picked && k.role === "primary";
@@ -398,7 +398,7 @@ function Keywords({ kws, c }: { kws: RKeyword[]; c: Ctx }) {
                       })()}
                       <div className="relative">
                       <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <span className={`text-[14px] ${main ? "font-semibold text-[var(--b-title)]" : "font-medium text-ink"}`}>{k.term}</span>
+                        <span className={`text-[14px] ${main ? "font-semibold text-ink" : "font-medium text-ink"}`}>{k.term}</span>
                         {main && <span className={`${pickLive ? "rp-pop" : ""} rounded bg-accent px-1.5 text-[11px] font-medium text-white`}>주 키워드</span>}
                         {picked && !main && <span className="text-[11px] text-ink-3">보조</span>}
                       </p>
@@ -445,7 +445,7 @@ function GapChip({ g, i, live }: { g: Seg; i: number; live: boolean }) {
     <li ref={ref} id={`rp-gap-${i}`} data-follow={live ? "" : undefined} className="flex items-center gap-1.5 rounded-md bg-surface px-2 py-1 text-[12px] ring-1 ring-[var(--rp-gap)]/40">
       <b className="tabular-nums text-[var(--rp-gap)]">{i + 1}</b>
       <span className="text-ink">{TP[g.topic] ?? g.topic}</span>
-      <span className="text-ink-3">{MK[g.market]} · {ST[g.stage]}</span>
+      <span className="text-ink-3">{MK[g.market]}, {ST[g.stage]}</span>
     </li>
   );
 }
@@ -601,7 +601,7 @@ function Writing({ p, c }: { p: Plan; c: Ctx }) {
           <ul className="flex flex-wrap gap-x-3 gap-y-1 text-[11px]">
             {lines.map((x) => (
               <li key={x.key} className={`flex items-center gap-1 ${x.ok ? "text-ink" : "text-ink-3"}`}>
-                <span key={String(x.ok)} className={x.ok ? "rp-pop text-[var(--rp-ok)]" : ""}>{x.ok ? "✓" : "○"}</span>{x.short}{x.key === "headings" && ` · ${h2}`}
+                <span key={String(x.ok)} className={x.ok ? "rp-pop text-[var(--rp-ok)]" : ""}>{x.ok ? "✓" : "○"}</span>{x.short}{x.key === "headings" && `, ${h2}`}
               </li>
             ))}
             <li className="tabular-nums text-ink-2">{n0(size)}{unit}</li>
@@ -673,7 +673,7 @@ function KwNote({ kws, md, place, now, at }: { kws: RKeyword[]; md: string; plac
       <span className="text-ink-3">키워드 배치</span>
       {[...by].map(([k, pls]) => (
         <span key={k.term} className="rounded bg-accent-soft px-1.5 py-px text-accent">
-          <b className={k.role === "primary" ? "font-semibold" : "font-medium"}>{k.term}</b> · 9절 {k.role === "primary" ? "주 키워드는 " : ""}{pls.length > 1 ? `${pls.map((x) => PLACE_LABEL[x]).join("·")}에` : PLACE_RULE[pls[0]]}
+          <b className={k.role === "primary" ? "font-semibold" : "font-medium"}>{k.term}</b>, 9절 {k.role === "primary" ? "주 키워드는 " : ""}{pls.length > 1 ? `${pls.map((x) => PLACE_LABEL[x]).join("·")}에` : PLACE_RULE[pls[0]]}
         </span>
       ))}
     </p>
@@ -781,7 +781,7 @@ function Guide({ p, c }: { p: Plan; c: Ctx }) {
       {rest.length > 0 && (
         <p className="mt-3 flex flex-wrap items-center gap-1.5 text-[12px] text-ink-3">
           그 밖에
-          {rest.map((x) => <a key={x.id} href={`/blog/guide#g-${x.id}`} title={plain(x.text)} className="rounded bg-surface-2 px-1.5 py-0.5 tabular-nums text-ink-2 hover:text-accent">{x.id} · {count.get(x.id)}</a>)}
+          {rest.map((x) => <a key={x.id} href={`/blog/guide#g-${x.id}`} title={plain(x.text)} className="rounded bg-surface-2 px-1.5 py-0.5 tabular-nums text-ink-2 hover:text-accent">{x.id}, {count.get(x.id)}</a>)}
         </p>
       )}
     </div>
@@ -795,7 +795,7 @@ function Media({ p, c, topicId, title, rules }: { p: Plan; c: Ctx; topicId: stri
   return (
     <div>
       <div id="rp-origin" className="rounded-lg border border-line bg-canvas px-4 py-3">
-        <p className="text-[11px] text-ink-3">원본 · {CHANNEL_LABEL[root.channel]} · {n0(a.size)}{a.unit} · 소제목 {a.h2}개 · 표 {a.tables}개 · 문단 {a.paras}개</p>
+        <p className="text-[11px] text-ink-3">원본, {CHANNEL_LABEL[root.channel]}, {n0(a.size)}{a.unit}, 소제목 {a.h2}개, 표 {a.tables}개, 문단 {a.paras}개</p>
         <p className="mt-0.5 text-[14px] font-medium text-ink">{title}</p>
       </div>
       <div className="mx-auto h-5 w-px bg-line" aria-hidden="true" />
@@ -823,7 +823,7 @@ function MediaCard({ i, c, root, child, rules, kws }: { i: number; c: Ctx; root:
     <li ref={ref} data-follow={c.now("fan") || live ? "" : undefined} className={`rounded-xl border bg-surface p-4 transition-colors duration-500 ${live ? "border-accent/60" : "border-line"}`}>
       <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-[12px]">
         <span className="inline-flex items-center gap-1.5 text-[14px] font-semibold text-ink"><ChannelIcon channel={child.channel} size={16} />{CHANNEL_LABEL[child.channel]}</span>
-        <span className="tabular-nums text-ink-3">{n0(b.size)}{b.unit} · 소제목 {b.h2}개 · 표 {b.tables}개 · 문단 {b.paras}개 · {b.lang}</span>
+        <span className="tabular-nums text-ink-3">{n0(b.size)}{b.unit}, 소제목 {b.h2}개, 표 {b.tables}개, 문단 {b.paras}개, {b.lang}</span>
       </p>
       <div className="mt-3 grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,300px)]">
         <div className="min-w-0">

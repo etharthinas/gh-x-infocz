@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { PageHeader } from "./PageHeader";
 import { ChannelIcon } from "@/components/ChannelIcon";
 import { useCallback, useEffect, useState } from "react";
 import { valueLabel } from "@/lib/axes";
@@ -76,29 +77,30 @@ export function Blog() {
   const visible = pool.filter((t) => match(t));
   return (
     <div>
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-semibold leading-[1.3] tracking-tight text-[var(--b-title)] md:text-[40px]">블로그</h1>
-          <p className="mt-2 text-[15px] text-[var(--b-muted)]">GEO 공백에서 주제를 제안받고, 승인한 주제의 초안을 받습니다. <Link href="/blog/guide" className="text-accent underline underline-offset-2">작성 가이드</Link> · <Link href="/blog/facts" className="text-accent underline underline-offset-2">팩트 시트</Link></p>
-        </div>
-        <button onClick={generate} disabled={busy} className="rounded-md bg-[var(--b-cta)] px-4 py-2 text-[14px] font-medium text-[var(--b-cta-ink)] hover:opacity-90 disabled:opacity-50">
-          {busy ? "주제 찾는 중… (1~2분)" : "주제 5개 제안받기"}
-        </button>
-      </div>
+      <PageHeader
+        title="글 작업"
+        actions={<>
+          <Link href="/blog/guide" className="btn-text">작성 가이드</Link>
+          <Link href="/blog/facts" className="btn-text">팩트 시트</Link>
+          <button onClick={generate} disabled={busy} className="btn btn-primary">
+            {busy ? "주제 찾는 중… (1~2분)" : "주제 5개 제안받기"}
+          </button>
+        </>}
+      />
       <BlogUpload onDone={load} />
       {err && <p role="alert" className={`mt-4 text-[14px] ${ERR}`}>{err}</p>}
       {pool.length > 0 && (
-        <div className="mt-8 space-y-2.5 border-y border-[var(--b-line)] py-4 text-[13px]">
+        <div className="mt-6 space-y-2.5 border-y border-line py-4 text-[13px]">
           {DIMS.map((d) => {
             // 값별 개수는 다른 축 필터를 적용한 상태에서 센다
             const counts = new Map<string, number>();
             for (const t of pool) if (match(t, d.key)) for (const v of new Set(d.of(t))) counts.set(v, (counts.get(v) ?? 0) + 1);
             const vals = Object.keys(d.names).filter((v) => counts.has(v) || filter[d.key] === v);
             if (vals.length < 2 && !filter[d.key]) return null;
-            const pill = (on: boolean) => `rounded-md px-2.5 py-1 transition ${on ? "bg-[var(--b-cta)] font-medium text-[var(--b-cta-ink)]" : "bg-[var(--b-chip)] text-[var(--b-chip-ink)] hover:text-ink"}`;
+            const pill = (on: boolean) => `rounded-md px-2.5 py-1 transition-colors ${on ? "bg-ink font-medium text-canvas" : "bg-surface-2 text-ink-2 hover:text-ink"}`;
             return (
               <div key={d.key} className="flex flex-wrap items-center gap-1.5">
-                <span className="w-10 shrink-0 text-[var(--b-muted)]">{d.label}</span>
+                <span className="w-10 shrink-0 text-ink-3">{d.label}</span>
                 <button onClick={() => setFilter((f) => ({ ...f, [d.key]: "" }))} className={pill(!filter[d.key])}>전체</button>
                 {vals.map((v) => (
                   <button key={v} onClick={() => setFilter((f) => ({ ...f, [d.key]: f[d.key] === v ? "" : v }))} className={pill(filter[d.key] === v)}>
@@ -110,31 +112,31 @@ export function Blog() {
           })}
           <div className="flex flex-wrap items-center gap-4 pt-1 text-ink-2">
             <label className="flex items-center gap-2"><input type="checkbox" checked={showRejected} onChange={(e) => setShowRejected(e.target.checked)} /> 거절한 주제도 보기</label>
-            {Object.values(filter).some(Boolean) && <button onClick={() => setFilter({})} className="underline underline-offset-2 hover:text-ink">필터 초기화</button>}
-            <span className="ml-auto text-[var(--b-muted)]">{visible.length}개</span>
+            {Object.values(filter).some(Boolean) && <button onClick={() => setFilter({})} className="btn-text">필터 초기화</button>}
+            <span className="ml-auto tabular-nums text-ink-3">{visible.length}개</span>
           </div>
         </div>
       )}
-      {topics === null ? <p className="mt-8 text-ink-2">불러오는 중…</p> : visible.length === 0 ? (
+      {topics === null ? <div className="mt-8 grid gap-6 md:grid-cols-2">{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton h-40 rounded-lg" />)}</div> : visible.length === 0 ? (
         <p className="mt-8 text-ink-2">{pool.length ? "조건에 맞는 주제가 없습니다." : "아직 주제가 없습니다. 위 버튼으로 제안받으세요."}</p>
       ) : (
-        <ul className="mt-8 grid gap-x-8 gap-y-12 md:grid-cols-2">
+        <ul className="mt-2 grid gap-x-12 md:grid-cols-2">
           {visible.map((t) => (
-            <li key={t.id} className="flex flex-col border-t border-[var(--b-line)] pt-6">
-              <Link href={`/blog/${t.id}`} className="text-[22px] font-semibold leading-[1.4] tracking-tight text-[var(--b-title)] hover:opacity-80 md:text-[26px]">{t.spec.title}</Link>
-              <p className="mt-3 line-clamp-3 text-[15px] leading-[1.7] text-[var(--b-muted)]">{t.spec.rationale}</p>
+            <li key={t.id} className="flex flex-col border-b border-line py-6">
+              <Link href={`/blog/${t.id}`} className="text-[17px] font-semibold leading-snug tracking-[-0.01em] text-ink hover:text-accent dark:hover:text-link">{t.spec.title}</Link>
+              <p className="mt-2 line-clamp-2 text-[13px] leading-relaxed text-ink-2">{t.spec.rationale}</p>
               {t.error && <p className={`mt-2 text-[13px] ${ERR}`}>{t.error}</p>}
-              {t.channels.length > 0 && <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-[var(--b-muted)]">{Object.keys(CHANNEL).filter((c) => t.channels.includes(c)).map((c) => <span key={c} className="inline-flex items-center gap-1.5"><ChannelIcon channel={c} size={13} />{CHANNEL[c]}</span>)}</p>}
-              <div className="mt-auto flex flex-wrap items-center gap-2 pt-5 text-[13px] text-[var(--b-muted)]">
-                <span className="rounded-md bg-accent-soft px-2 py-0.5 font-medium text-accent">{STATUS[t.status] ?? t.status}</span>
-                {t.latest_status === "failed" && <span className={`rounded-md px-2 py-0.5 font-medium ring-1 ring-red-600/40 dark:ring-red-400/40 ${ERR}`}>최근 초안 실패</span>}
-                <span>{new Date(t.created_at).toLocaleDateString("ko-KR")}</span>
-                {[MARKET[t.spec.market], STAGE[t.spec.stage], TYPE[t.spec.type], t.spec.gap && valueLabel("topic", t.spec.gap.topic), t.spec.brief && "직접 올린 자료"].filter((x): x is string => !!x).map((x) => <span key={x} className="rounded-md bg-[var(--b-chip)] px-2 py-0.5 font-medium text-[var(--b-chip-ink)]">{x}</span>)}
+              {t.channels.length > 0 && <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-ink-3">{Object.keys(CHANNEL).filter((c) => t.channels.includes(c)).map((c) => <span key={c} className="inline-flex items-center gap-1.5"><ChannelIcon channel={c} size={13} />{CHANNEL[c]}</span>)}</p>}
+              <div className="mt-auto flex flex-wrap items-center gap-1.5 pt-4 text-[12px] text-ink-3">
+                <span className="chip chip-accent">{STATUS[t.status] ?? t.status}</span>
+                {t.latest_status === "failed" && <span className={`chip ${ERR}`}>최근 초안 실패</span>}
+                <span className="mr-1 tabular-nums">{new Date(t.created_at).toLocaleDateString("ko-KR")}</span>
+                {[MARKET[t.spec.market], STAGE[t.spec.stage], TYPE[t.spec.type], t.spec.gap && valueLabel("topic", t.spec.gap.topic), t.spec.brief && "직접 올린 자료"].filter((x): x is string => !!x).map((x) => <span key={x} className="chip">{x}</span>)}
               </div>
               {t.status === "proposed" && (
                 <div className="mt-4 flex gap-2">
-                  <button onClick={() => act(t.id, "approve")} className="rounded-md bg-[var(--b-cta)] px-3 py-1.5 text-[13px] font-medium text-[var(--b-cta-ink)] hover:opacity-90">승인하고 초안 쓰기</button>
-                  <button onClick={() => act(t.id, "reject")} className="rounded-lg px-3 py-1.5 text-[13px] text-ink-2 ring-1 ring-line hover:text-ink">거절</button>
+                  <button onClick={() => act(t.id, "approve")} className="btn btn-primary btn-sm">승인하고 초안 쓰기</button>
+                  <button onClick={() => act(t.id, "reject")} className="btn btn-line btn-sm">거절</button>
                 </div>
               )}
             </li>

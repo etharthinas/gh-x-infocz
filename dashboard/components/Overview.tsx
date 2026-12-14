@@ -3,10 +3,10 @@ import { PageHeader } from "./PageHeader";
 import { ArrowDown, ArrowUp } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { valueLabel } from "@/lib/axes";
-import { ENGINE_COLOR, num, pct, scopeQuery } from "@/lib/scope";
+import { num, pct, scopeQuery } from "@/lib/scope";
 import { LineChart, type Series } from "./LineChart";
 import { ScopeBar, useScope } from "./ScopeBar";
+import { Section, Seg, Stat, StatRow } from "./ui";
 
 type Kpi = { responses: number; visibility: number | null; own: number | null; rank: number | null; sov: number | null };
 type Data = {
@@ -20,42 +20,15 @@ type Data = {
 
 const BRAND_COLORS = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)", "var(--s5)", "var(--s6)", "var(--s7)"];
 
-function Card({ title, hint, right, children, className = "" }: { title: string; hint?: string; right?: React.ReactNode; children: React.ReactNode; className?: string }) {
-  return (
-    <section className={`rounded-xl border border-line bg-surface p-5 ${className}`}>
-      <header className="mb-4 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-[15px] font-semibold tracking-tight">{title}</h2>
-          {hint && <p className="mt-0.5 text-xs text-ink-3">{hint}</p>}
-        </div>
-        {right}
-      </header>
-      {children}
-    </section>
-  );
-}
-
-function Seg<T extends string>({ value, options, onChange }: { value: T; options: [T, string][]; onChange: (v: T) => void }) {
-  return (
-    <div className="flex rounded-lg border border-line p-0.5 text-xs">
-      {options.map(([v, l]) => (
-        <button key={v} onClick={() => onChange(v)} className={`rounded-md px-2.5 py-1 ${value === v ? "bg-surface-2 font-medium text-ink" : "text-ink-3 hover:text-ink"}`}>
-          {l}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 // 비율은 %p 차이, 순위는 낮을수록 좋다
 function Delta({ now, prev, kind }: { now: number | null; prev: number | null | undefined; kind: "rate" | "rank" }) {
-  if (now == null || prev == null) return <span className="text-xs text-ink-3">이전 기간 없음</span>;
+  if (now == null || prev == null) return null;
   const d = now - prev;
-  if (Math.abs(d) < (kind === "rate" ? 0.0005 : 0.05)) return <span className="text-xs text-ink-3">변화 없음</span>;
+  if (Math.abs(d) < (kind === "rate" ? 0.0005 : 0.05)) return <span>이전 기간과 같음</span>;
   const good = kind === "rate" ? d > 0 : d < 0;
   const Icon = d > 0 ? ArrowUp : ArrowDown;
   return (
-    <span className={`inline-flex items-center gap-0.5 text-xs font-medium tabular-nums ${good ? "text-[var(--s6)]" : "text-[var(--s8)]"}`}>
+    <span className={`inline-flex items-center gap-0.5 font-medium tabular-nums ${good ? "text-[var(--s6)]" : "text-[var(--s8)]"}`}>
       <Icon size={12} weight="bold" />
       {kind === "rate" ? `${Math.abs(d * 100).toFixed(1)}%p` : Math.abs(d).toFixed(1)}
       <span className="ml-1 font-normal text-ink-3">이전 기간 대비</span>
@@ -66,7 +39,7 @@ function Delta({ now, prev, kind }: { now: number | null; prev: number | null | 
 export function Overview() {
   const { scope, set } = useScope();
   const [data, setData] = useState<{ key: string; d: Data } | null>(null);
-  const [mode, setMode] = useState<"engine" | "brand">("engine");
+  const [mode, setMode] = useState<"self" | "brand">("self");
   const qs = scopeQuery(scope);
 
   useEffect(() => {
@@ -85,13 +58,13 @@ export function Overview() {
 
   let dates: string[] = [], series: Series[] = [];
   if (d) {
-    if (mode === "engine") {
+    if (mode === "self") {
+      // 매일 측정은 Claude 하나뿐이라 엔진으로 나누지 않는다: 인포시즈 한 줄
       dates = [...new Set(d.series.map((r) => r.d))].sort();
-      const engines = [...new Set(d.series.map((r) => r.engine))];
-      series = engines.map((e) => ({
-        key: e, label: valueLabel("engine", e), color: ENGINE_COLOR[e] ?? "var(--s-other)",
-        points: new Map(d.series.filter((r) => r.engine === e).map((r) => [r.d, { v: r.v, n: r.n }])),
-      }));
+      series = [{
+        key: "self", label: "인포시즈", color: "var(--accent)",
+        points: new Map(d.series.map((r) => [r.d, { v: r.v, n: r.n }])),
+      }];
     } else {
       dates = [...new Set(d.brands.map((r) => r.d))].sort();
       // 인포시즈를 항상 첫 줄(파랑)에
@@ -104,103 +77,106 @@ export function Overview() {
     }
   }
 
+  // "답변 77개 중 1개"처럼 비율을 셀 수 있는 말로 바꾼다
+  const oneIn = (v: number | null | undefined, unit: string, of: string) =>
+    v ? `${unit} ${Math.round(1 / v).toLocaleString("ko-KR")}${of} 중 1${of}` : null;
   const kpis = [
-    { label: "가시성", hint: "인포시즈가 나온 답변 비율", value: pct(k?.visibility), delta: <Delta now={k?.visibility ?? null} prev={d?.prev?.visibility} kind="rate" /> },
-    { label: "평균 순위", hint: "답변에서 인포시즈가 몇 번째로 나왔나", value: k?.rank != null ? `${k.rank.toFixed(1)}위` : "-", delta: <Delta now={k?.rank ?? null} prev={d?.prev?.rank} kind="rank" /> },
-    { label: "점유율", hint: "인포시즈·경쟁사 언급 중 인포시즈 몫", value: pct(k?.sov), delta: <Delta now={k?.sov ?? null} prev={d?.prev?.sov} kind="rate" /> },
-    { label: "자사 링크율", hint: "출처에 인포시즈 사이트가 걸린 답변 비율", value: pct(k?.own), delta: <Delta now={k?.own ?? null} prev={d?.prev?.own} kind="rate" /> },
+    { label: "언급률", value: d ? pct(k?.visibility) : null, means: oneIn(k?.visibility, "AI 답변", "개") && `${oneIn(k?.visibility, "AI 답변", "개")}에 인포시즈 등장`, delta: <Delta now={k?.visibility ?? null} prev={d?.prev?.visibility} kind="rate" /> },
+    { label: "언급될 때 순위", value: d ? (k?.rank != null ? `${k.rank.toFixed(1)}번째` : "-") : null, means: k?.rank != null ? "답변에 나온 업체 중 인포시즈 차례" : null, delta: <Delta now={k?.rank ?? null} prev={d?.prev?.rank} kind="rank" /> },
+    { label: "업체 언급 점유율", value: d ? pct(k?.sov) : null, means: oneIn(k?.sov, "업체 이름", "번") && `${oneIn(k?.sov, "업체 이름", "번")}이 인포시즈`, delta: <Delta now={k?.sov ?? null} prev={d?.prev?.sov} kind="rate" /> },
+    { label: "자사 페이지 인용률", value: d ? pct(k?.own) : null, means: oneIn(k?.own, "AI 답변", "개") && `${oneIn(k?.own, "AI 답변", "개")}이 인포시즈 페이지 인용`, delta: <Delta now={k?.own ?? null} prev={d?.prev?.own} kind="rate" /> },
   ];
   const maxVis = Math.max(1e-9, ...(d?.competitors.map((c) => c.visibility) ?? [0]));
   const maxShare = Math.max(1e-9, ...(d?.domains.map((x) => x.share) ?? [0]));
 
   return (
-    <div className="space-y-5">
-      <PageHeader
-        eyebrow="작업 흐름"
-        title="현황"
-        actions={<Link href="/insights" className="rounded-lg px-3 py-1.5 text-[13px] font-medium ring-1 ring-line hover:bg-surface">기회 찾기</Link>}
-      />
+    <div>
+      <PageHeader title="현황" actions={<Link href="/insights" className="btn btn-line">기회 찾기</Link>} />
       <ScopeBar scope={scope} set={set} />
 
-      <div className={`grid grid-cols-2 gap-3 transition-opacity lg:grid-cols-4 ${loading && d ? "opacity-60" : ""}`}>
-        {kpis.map((x) => (
-          <div key={x.label} className="rounded-xl border border-line bg-surface p-4">
-            <p className="text-[13px] font-medium text-ink-2">{x.label}</p>
-            {d ? <p className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums">{x.value}</p> : <div className="skeleton mt-2 h-7 w-24 rounded" />}
-            <div className="mt-2 min-h-4">{d && x.delta}</div>
-          </div>
-        ))}
+      <div className={`mt-6 transition-opacity ${loading && d ? "opacity-60" : ""}`}>
+        <StatRow>
+          {kpis.map((x) => (
+            <Stat key={x.label} label={x.label} value={x.value}>
+              {x.means && <span>{x.means}</span>}
+              {d && x.delta}
+            </Stat>
+          ))}
+        </StatRow>
       </div>
 
-      <Card
-        title="Claude 가시성 추이"
-        right={
-          <div className="flex gap-2">
-            <Seg value={mode} options={[["engine", "엔진별"], ["brand", "경쟁사 비교"]]} onChange={setMode} />
-            <Seg value={scope.g} options={[["week", "주"], ["day", "일"]]} onChange={(g) => set({ g })} />
-          </div>
-        }
+      <Section
+        className="mt-10"
+        title="Claude 매일 측정 언급률"
+        aside={<>
+          <Seg label="보기" value={mode} options={[["self", "인포시즈"], ["brand", "경쟁사와 비교"]]} onChange={setMode} />
+          <Seg label="단위" value={scope.g} options={[["week", "주"], ["day", "일"]]} onChange={(g) => set({ g })} />
+        </>}
       >
         <div className={`transition-opacity ${loading && d ? "opacity-50" : ""}`}>
           {d ? <LineChart dates={dates} series={series} fmt={(v) => pct(v, v < 0.1 ? 1 : 0)} dateLabel={dateLabel} /> : <div className="skeleton h-[280px] rounded-lg" />}
         </div>
-      </Card>
+      </Section>
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-        <Card title="경쟁 구도">
-          <table className="w-full text-[13px]">
-            <thead>
-              <tr className="border-b border-line text-left text-xs text-ink-3">
-                <th className="w-8 pb-2 font-normal">#</th>
-                <th className="pb-2 font-normal">브랜드</th>
-                <th className="pb-2 font-normal">가시성</th>
-                <th className="pb-2 text-right font-normal">점유율</th>
-                <th className="pb-2 text-right font-normal">평균 순위</th>
-                <th className="hidden pb-2 text-right font-normal sm:table-cell">긍정</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {(d?.competitors ?? []).map((c) => (
-                <tr key={c.name} className={c.role === "self" ? "bg-accent-soft/60" : ""}>
-                  <td className="py-2 text-ink-3 tabular-nums">{c.pos}</td>
-                  <td className="py-2 pr-3">
-                    <span className={c.role === "self" ? "font-semibold text-accent" : "text-ink"}>{c.name}</span>
-                  </td>
-                  <td className="py-2 pr-3">
-                    <div className="flex items-center gap-2">
-                      <div className="h-1.5 w-24 overflow-hidden rounded-full bg-surface-2">
-                        <div className="h-full rounded-full" style={{ width: `${(c.visibility / maxVis) * 100}%`, background: c.role === "self" ? "var(--accent)" : "var(--ink-3)" }} />
-                      </div>
-                      <span className="tabular-nums">{pct(c.visibility)}</span>
-                    </div>
-                  </td>
-                  <td className="py-2 text-right tabular-nums">{pct(c.sov)}</td>
-                  <td className="py-2 text-right tabular-nums">{c.rank != null ? c.rank.toFixed(1) : "-"}</td>
-                  <td className="hidden py-2 text-right tabular-nums sm:table-cell">{pct(c.positive, 0)}</td>
+      <div className="mt-12 grid gap-x-12 gap-y-12 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <Section title="경쟁 구도">
+          <div className="overflow-x-auto">
+            <table className="tbl min-w-[560px]">
+              <thead>
+                <tr>
+                  <th className="w-10">#</th>
+                  <th>업체</th>
+                  <th className="w-[200px]">언급률</th>
+                  <th className="num w-[88px]">점유율</th>
+                  <th className="num w-[96px]">언급될 때 순위</th>
+                  <th className="num w-[72px]">긍정 비율</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {(d?.competitors ?? []).map((c) => {
+                  const self = c.role === "self";
+                  return (
+                    <tr key={c.name} className={self ? "bg-accent-soft/70" : ""}>
+                      <td className="tabular-nums text-ink-3">{c.pos}</td>
+                      <td className={`max-w-[240px] truncate whitespace-nowrap ${self ? "font-semibold text-accent dark:text-link" : "text-ink"}`} title={c.name}>{c.name}</td>
+                      <td>
+                        <div className="flex items-center gap-3">
+                          <div className="h-1.5 min-w-16 flex-1 overflow-hidden rounded-full bg-surface-2">
+                            <div className="h-full rounded-full" style={{ width: `${(c.visibility / maxVis) * 100}%`, background: self ? "var(--accent)" : "var(--ink-3)" }} />
+                          </div>
+                          <span className="w-11 text-right tabular-nums">{pct(c.visibility)}</span>
+                        </div>
+                      </td>
+                      <td className="num">{pct(c.sov)}</td>
+                      <td className="num">{c.rank != null ? `${c.rank.toFixed(1)}번째` : "-"}</td>
+                      <td className="num">{pct(c.positive, 0)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
           {!d && <div className="skeleton h-64 rounded-lg" />}
-        </Card>
+        </Section>
 
-        <Card title="많이 인용된 출처">
-          <ul className="space-y-2.5">
+        <Section title="많이 인용된 출처">
+          <ul className="space-y-3">
             {(d?.domains ?? []).map((x) => (
-              <li key={x.domain} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-[13px]">
+              <li key={x.domain} className="grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-3 gap-y-1.5 text-[13px]">
                 <span className="flex min-w-0 items-center gap-1.5">
                   <span className="truncate text-ink">{x.domain}</span>
-                  {x.own && <span className="rounded-full bg-accent-soft px-1.5 py-px text-[11px] text-accent">자사</span>}
+                  {x.own && <span className="chip chip-accent">자사</span>}
                 </span>
-                <span className="text-xs text-ink-3 tabular-nums">{num(x.k)} · {pct(x.share)}</span>
-                <div className="col-span-2 h-1.5 overflow-hidden rounded-full bg-surface-2">
+                <span className="text-xs tabular-nums text-ink-3">{num(x.k)}건</span>
+                <span className="w-12 text-right tabular-nums text-ink-2">{pct(x.share)}</span>
+                <div className="col-span-3 h-1.5 overflow-hidden rounded-full bg-surface-2">
                   <div className="h-full rounded-full" style={{ width: `${(x.share / maxShare) * 100}%`, background: x.own ? "var(--accent)" : "var(--ink-3)" }} />
                 </div>
               </li>
             ))}
           </ul>
           {!d && <div className="skeleton h-64 rounded-lg" />}
-        </Card>
+        </Section>
       </div>
     </div>
   );

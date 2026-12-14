@@ -100,7 +100,7 @@ export type Metric = { key: string; label: string; group: string; unit: "%" | "�
 export const METRICS: Metric[] = [
   { key: "mention", label: "언급률", group: "인포시즈 성과", unit: "%",
     hint: "AI 답변 가운데 인포시즈 이름이 나온 답변의 비율", example: "10%면 답변 10개 중 1개에 인포시즈가 나왔다는 뜻" },
-  { key: "own", label: "자사 링크율", group: "인포시즈 성과", unit: "%",
+  { key: "own", label: "자사 페이지 인용률", group: "인포시즈 성과", unit: "%",
     hint: "답변 출처 목록에 인포시즈 사이트(홈페이지·블로그·LinkedIn)가 걸린 답변의 비율", example: "이름 언급과 별개로, AI가 우리 페이지를 근거로 썼는지" },
   { key: "responses", label: "답변 수", group: "데이터 규모", unit: "건",
     hint: "수집한 AI 답변 개수", example: "질문 1개를 엔진별로 10번씩 물어 모았다" },

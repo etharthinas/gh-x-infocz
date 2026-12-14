@@ -6,6 +6,7 @@ import { PANEL } from "@/lib/panel";
 import { pct } from "@/lib/scope";
 import { LineChart, type Series } from "./LineChart";
 import { PageHeader } from "./PageHeader";
+import { Section, Stat, StatRow } from "./ui";
 
 export type DailyData = {
   days: { d: string; n: number; q: number; v: number; own: number; rank: number | null }[];
@@ -47,28 +48,6 @@ function Delta({ now, before, label }: { now: number; before: number | undefined
       </span>
       {label}
     </span>
-  );
-}
-
-function Stat({ label, value, children }: { label: string; value: string; children?: React.ReactNode }) {
-  return (
-    <div className="min-w-0 py-1 md:px-7 md:first:pl-0">
-      <p className="text-[13px] text-ink-2">{label}</p>
-      <p className="mt-1.5 text-[30px] font-semibold leading-none tracking-[-0.02em] tabular-nums text-ink">{value}</p>
-      <div className="mt-2.5 flex min-h-5 flex-wrap gap-x-3 gap-y-1">{children}</div>
-    </div>
-  );
-}
-
-function Section({ title, aside, children }: { title: string; aside?: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <section className="min-w-0">
-      <header className="mb-4 flex items-baseline justify-between gap-4">
-        <h2 className="text-[17px] font-semibold tracking-[-0.01em]">{title}</h2>
-        {aside && <div className="text-[13px] text-ink-3">{aside}</div>}
-      </header>
-      {children}
-    </section>
   );
 }
 
@@ -175,7 +154,6 @@ export function Daily({ data }: { data: DailyData }) {
   return (
     <div className="space-y-12">
       <PageHeader
-        eyebrow="작업 흐름"
         title="변화 추적"
         actions={
           <span className="text-[13px] tabular-nums text-ink-2">
@@ -185,7 +163,7 @@ export function Daily({ data }: { data: DailyData }) {
       />
 
       {(noCites.length > 0 || noSearch.length > 0 || missing.length > 0) && (
-        <div className="-mt-6 flex items-start gap-3 rounded-2xl border border-line bg-surface px-5 py-4 text-[14px] leading-relaxed">
+        <div className="-mt-6 flex items-start gap-3 rounded-lg bg-surface-2 px-4 py-3 text-[13px] leading-relaxed">
           <WarningCircle size={18} weight="fill" className="mt-0.5 shrink-0 text-ink-3" />
           <div className="space-y-0.5">
             {noCites.length > 0 && (
@@ -204,7 +182,7 @@ export function Daily({ data }: { data: DailyData }) {
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-y-6 md:grid-cols-4 md:divide-x md:divide-line">
+      <StatRow>
         <Stat label="언급률" value={pct(last.v)}>
           <Delta now={last.v} before={prev?.v} label="전날" />
           {base && <Delta now={last.v} before={base.v} label="10월" />}
@@ -212,9 +190,9 @@ export function Daily({ data }: { data: DailyData }) {
         <Stat label="전체 질문 환산" value={pct(weighted[last.d])}>
           {baseW != null && <Delta now={weighted[last.d] ?? 0} before={baseW} label="10월" />}
         </Stat>
-        <Stat label="평균 순위" value={last.rank == null ? "-" : `${last.rank.toFixed(1)}위`} />
+        <Stat label="언급될 때 순위" value={last.rank == null ? "-" : `${last.rank.toFixed(1)}번째`} />
         <Stat label="자사 페이지 인용률" value={noCites.includes(last.d) ? "-" : pct(last.own)} />
-      </div>
+      </StatRow>
 
       <div className="grid gap-12 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <Section title="날짜별 언급률" aside={base && <span className="tabular-nums">회색 띠 10월 {pct(base.v)} ±{(band * 100).toFixed(1)}%p</span>}>
@@ -254,7 +232,7 @@ export function Daily({ data }: { data: DailyData }) {
         aside={
           <button
             onClick={() => setAllOpen((o) => !o)}
-            className="inline-flex items-center gap-1 rounded-full bg-surface-2 px-3.5 py-1.5 text-[13px] font-medium text-ink-2 transition-colors hover:text-ink"
+            className="btn-text inline-flex items-center gap-1"
           >
             {allOpen ? "접기" : "모두 보기"}
             <CaretDown size={12} weight="bold" className={`transition-transform duration-300 ease-[cubic-bezier(.32,.72,0,1)] ${allOpen ? "rotate-180" : ""}`} />
@@ -262,24 +240,24 @@ export function Daily({ data }: { data: DailyData }) {
         }
       >
         <div className="overflow-x-auto">
-          <table className="w-full text-[14px]">
+          <table className="tbl text-[14px]">
             <thead>
-              <tr className="border-b border-line text-left text-[12px] text-ink-3">
-                <th className="py-2 pr-4 font-normal">질문</th>
-                <th className="hidden py-2 pr-4 font-normal md:table-cell">시장</th>
-                <th className="hidden py-2 pr-4 font-normal md:table-cell">단계</th>
-                <th className="py-2 pr-4 font-normal tabular-nums">{dateLabel(shown[0])}–{dateLabel(shown[shown.length - 1])}</th>
-                <th className="hidden py-2 text-right font-normal sm:table-cell">10월</th>
+              <tr>
+                <th>질문</th>
+                <th className="hidden md:table-cell">시장</th>
+                <th className="hidden md:table-cell">단계</th>
+                <th className="tabular-nums">{dateLabel(shown[0])}–{dateLabel(shown[shown.length - 1])}</th>
+                <th className="num hidden sm:table-cell">10월</th>
               </tr>
             </thead>
             <tbody>
               {(allOpen ? queries : queries.slice(0, 10)).map((q) => (
-                <tr key={q.id} className="border-b border-line last:border-0">
-                  <td className="max-w-[520px] py-3 pr-4 leading-snug">{q.text}</td>
-                  <td className="hidden whitespace-nowrap py-3 pr-4 text-[13px] text-ink-2 md:table-cell">{valueLabel("market", q.market)}</td>
-                  <td className="hidden whitespace-nowrap py-3 pr-4 text-[13px] text-ink-2 md:table-cell">{valueLabel("stage", q.stage)}</td>
-                  <td className="py-3 pr-4"><Dots q={q} shown={shown} /></td>
-                  <td className="hidden py-3 text-right tabular-nums text-ink-2 sm:table-cell">{pct(q.base, 0)}</td>
+                <tr key={q.id}>
+                  <td className="max-w-[520px] leading-snug">{q.text}</td>
+                  <td className="hidden whitespace-nowrap text-[13px] text-ink-2 md:table-cell">{valueLabel("market", q.market)}</td>
+                  <td className="hidden whitespace-nowrap text-[13px] text-ink-2 md:table-cell">{valueLabel("stage", q.stage)}</td>
+                  <td><Dots q={q} shown={shown} /></td>
+                  <td className="num hidden text-ink-2 sm:table-cell">{pct(q.base, 0)}</td>
                 </tr>
               ))}
             </tbody>

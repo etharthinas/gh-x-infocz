@@ -42,8 +42,9 @@ export function ScopeBar({ scope, set }: { scope: Scope; set: (p: Partial<Scope>
               <button
                 key={e}
                 onClick={() => toggle(e)}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[13px] transition active:scale-[0.97] ${
-                  on ? "border-ink/70 bg-surface text-ink" : engines.length ? "border-line text-ink-3 hover:text-ink" : "border-line bg-surface text-ink-2 hover:border-ink-3"
+                aria-pressed={on}
+                className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-[13px] transition-colors ${
+                  on ? "bg-ink text-canvas" : engines.length ? "bg-surface-2 text-ink-3 hover:text-ink" : "bg-surface-2 text-ink-2 hover:text-ink"
                 }`}
               >
                 <span className="size-2 rounded-full" style={{ background: ENGINE_COLOR[e], opacity: on || !engines.length ? 1 : 0.35 }} />
@@ -53,18 +54,19 @@ export function ScopeBar({ scope, set }: { scope: Scope; set: (p: Partial<Scope>
           })}
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <div className="flex rounded-lg border border-line bg-surface p-0.5 text-[13px]">
+          <div className="seg">
             {PRESETS.map((p) => (
               <button
                 key={p.label}
+                type="button"
+                aria-pressed={preset === p}
                 onClick={() => set("days" in p ? { from: day(p.days! - 1), to: day(0) } : { from: "", to: "" })}
-                className={`rounded-md px-2.5 py-1 ${preset === p ? "bg-surface-2 font-medium text-ink" : "text-ink-3 hover:text-ink"}`}
               >
                 {p.label}
               </button>
             ))}
           </div>
-          <label className="flex items-center gap-1 rounded-lg border border-line bg-surface px-2 py-1 text-[13px] text-ink-2">
+          <label className="field flex items-center gap-1 text-ink-2">
             <input type="date" aria-label="시작일" value={scope.from} onChange={(e) => set({ from: e.target.value })} className="bg-transparent tabular-nums" />
             <span className="text-ink-3">~</span>
             <input type="date" aria-label="종료일" value={scope.to} onChange={(e) => set({ to: e.target.value })} className="bg-transparent tabular-nums" />
