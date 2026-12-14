@@ -5,7 +5,7 @@ import { valueLabel } from "@/lib/axes";
 import { PANEL } from "@/lib/panel";
 import { pct } from "@/lib/scope";
 import { LineChart, type Series } from "./LineChart";
-import { PageHeader } from "./PageHeader";
+import { HeaderActions } from "./SectionHeader";
 import { Section, Stat, StatRow } from "./ui";
 
 export type DailyData = {
@@ -153,17 +153,12 @@ export function Daily({ data }: { data: DailyData }) {
 
   return (
     <div className="space-y-12">
-      <PageHeader
-        title="변화 추적"
-        actions={
-          <span className="text-[13px] tabular-nums text-ink-2">
+      <HeaderActions><span className="text-[13px] tabular-nums text-ink-2">
             {partial ? `${dateLabel(partial.d)} 수집 중 ${partial.q}/${PANEL}` : `${dateLabel(last.d)} 측정`}
-          </span>
-        }
-      />
+          </span></HeaderActions>
 
       {(noCites.length > 0 || noSearch.length > 0 || missing.length > 0) && (
-        <div className="-mt-6 flex items-start gap-3 rounded-lg bg-surface-2 px-4 py-3 text-[13px] leading-relaxed">
+        <div className="flex items-start gap-2.5 text-[13px] leading-relaxed">
           <WarningCircle size={18} weight="fill" className="mt-0.5 shrink-0 text-ink-3" />
           <div className="space-y-0.5">
             {noCites.length > 0 && (

@@ -1,5 +1,4 @@
 "use client";
-import { PageHeader } from "./PageHeader";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { VISIBLE_AXES, AXIS, METRIC, METRICS, OTHER, valueLabel, type Filters } from "@/lib/axes";
@@ -109,8 +108,7 @@ export function Explorer() {
   })();
 
   return (
-    <main className="mx-auto max-w-[1400px] px-4 pb-24 pt-8 md:px-8">
-      <PageHeader title="탐색" />
+    <main className="mx-auto max-w-[1400px] px-4 pb-24 pt-0 md:px-8">
       <StatRow>
         <Stat label="수집한 AI 답변" value={k ? `${k.responses.toLocaleString("ko-KR")}건` : null}>{Object.keys(view.f).length ? "필터 적용됨" : "10월 5개 엔진 측정"}</Stat>
         <Stat label="언급률" value={k ? fmt("mention", k.mention) : null}>{k?.mention ? `AI 답변 ${Math.round(1 / k.mention).toLocaleString("ko-KR")}개 중 1개에 인포시즈 등장` : null}</Stat>
@@ -118,7 +116,7 @@ export function Explorer() {
         <Stat label="최근 수집" value={k ? (k.last ? new Date(k.last).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "-") : null}>매시 7분에 갱신</Stat>
       </StatRow>
 
-      <section className="mt-8 rounded-xl border border-line p-4 md:p-6">
+      <section className="mt-8 border-b border-line pb-6">
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)]">
           <Step n={1} title="지표">
             <div className="flex flex-wrap gap-x-4 gap-y-2">
@@ -181,7 +179,7 @@ export function Explorer() {
           )}
         </div>
         {error ? (
-          <p className="rounded-lg border border-line px-4 py-10 text-center text-sm text-ink-2">데이터를 불러오지 못했어요. ({error})</p>
+          <p className="py-10 text-sm text-ink-2">데이터를 불러오지 못했어요. ({error})</p>
         ) : !data ? (
           <div className="space-y-2">
             {Array.from({ length: 8 }, (_, i) => <div key={i} className="skeleton h-7 rounded" style={{ width: `${90 - i * 8}%` }} />)}

@@ -90,12 +90,11 @@ export function BlogTopic({ id }: { id: string }) {
   const stuck = draft?.status === "writing" && now - new Date(draft.updated_at).getTime() > 6 * 60_000;
   const derived = (c: Channel) => data.drafts.some((d) => d.channel === c);
 
-  const panel = "rounded-xl border border-line p-4 font-sans text-[13px] leading-relaxed text-ink";
+  const panel = "border-t border-line pt-5 font-sans text-[13px] leading-relaxed text-ink";
   const ready = draft && (draft.status === "ready" || draft.status === "approved");
 
   return (
     <div>
-      <Link href="/blog" className="btn-text">← 글 작업</Link>
       {err && <p role="alert" className="mt-4 text-[14px] text-red-600 dark:text-red-400">{err}</p>}
       <div className="mt-6 grid grid-cols-1 gap-10 xl:grid-cols-[minmax(0,720px)_280px] xl:justify-center">
         {/* 글 영역: blog.infocz.ai 글 화면처럼 보이게 한다 */}

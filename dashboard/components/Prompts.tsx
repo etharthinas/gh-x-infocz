@@ -1,5 +1,4 @@
 "use client";
-import { PageHeader } from "./PageHeader";
 import { CaretDown, CaretUp, MagnifyingGlass } from "@phosphor-icons/react";
 import { useEffect, useMemo, useState } from "react";
 import { valueLabel } from "@/lib/axes";
@@ -60,7 +59,6 @@ export function Prompts() {
 
   return (
     <div>
-      <PageHeader title="질문별 결과" />
       <ScopeBar scope={scope} set={set} />
 
       <section className="mt-8">

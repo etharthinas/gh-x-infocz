@@ -7,3 +7,13 @@ export function InfoczLogo({ className = "" }: { className?: string }) {
     </svg>
   );
 }
+
+// 인포시즈 마크 (파비콘의 고리와 점)
+export function InfoczMark({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 32 32" aria-hidden className={className}>
+      <circle cx="16" cy="16" r="11.5" fill="none" stroke="currentColor" strokeWidth="5" />
+      <circle cx="16" cy="16" r="4.5" fill="currentColor" />
+    </svg>
+  );
+}

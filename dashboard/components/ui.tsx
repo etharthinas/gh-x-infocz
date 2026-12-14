@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 // 큰 숫자 한 줄. 칸 사이는 머리선, 바깥 상자는 없다
 export function StatRow({ children, cols = 4 }: { children: ReactNode; cols?: 3 | 4 }) {
   return (
-    <div className={`grid grid-cols-2 gap-y-6 border-y border-line py-5 md:divide-x md:divide-line ${cols === 3 ? "md:grid-cols-3" : "md:grid-cols-4"}`}>
+    <div className={`grid grid-cols-2 gap-y-6 border-b border-line pb-5 pt-1 md:divide-x md:divide-line ${cols === 3 ? "md:grid-cols-3" : "md:grid-cols-4"}`}>
       {children}
     </div>
   );

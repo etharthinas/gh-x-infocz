@@ -100,6 +100,16 @@
   .h-section { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); }
 }
 
+/* 사이드바 접기(⌘S): 너비만 움직이고, 아이콘은 제자리에 남는다 */
+.sb-label { transition: opacity .2s; white-space: nowrap; }
+@media (min-width: 768px) {
+  .sb { transition: width .36s cubic-bezier(.32,.72,0,1); }
+  :root[data-sidebar="collapsed"] .sb { width: 64px; }
+  :root[data-sidebar="collapsed"] .sb-label { opacity: 0; pointer-events: none; }
+  :root[data-sidebar="collapsed"] .sb-word { display: none; }
+  :root[data-sidebar="collapsed"] .sb-mark { display: grid; }
+}
+
 body {
   background: var(--canvas);
   color: var(--ink);

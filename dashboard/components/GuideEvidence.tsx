@@ -86,7 +86,7 @@ function Evidence({ q }: { q: string }) {
               {AXIS[view.x].label}별 {METRIC[view.m].label}
               {view.s ? <span className="text-ink-2">, {AXIS[view.s].label}로 비교</span> : null}
             </p>
-            <a href={`/explore?${q}`} className="shrink-0 text-xs text-accent hover:underline">탐색에서 열기</a>
+            <a href={`/explore?${q}`} className="shrink-0 text-xs text-accent hover:underline">항목별 분석에서 열기</a>
           </div>
           {err ? (
             <p className="text-ink-2">데이터를 불러오지 못했습니다.</p>

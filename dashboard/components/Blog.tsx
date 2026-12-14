@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { PageHeader } from "./PageHeader";
+import { HeaderActions } from "./SectionHeader";
 import { ChannelIcon } from "@/components/ChannelIcon";
 import { useCallback, useEffect, useState } from "react";
 import { valueLabel } from "@/lib/axes";
@@ -77,16 +77,9 @@ export function Blog() {
   const visible = pool.filter((t) => match(t));
   return (
     <div>
-      <PageHeader
-        title="글 작업"
-        actions={<>
-          <Link href="/blog/guide" className="btn-text">작성 가이드</Link>
-          <Link href="/blog/facts" className="btn-text">팩트 시트</Link>
-          <button onClick={generate} disabled={busy} className="btn btn-primary">
+      <HeaderActions><button onClick={generate} disabled={busy} className="btn btn-primary">
             {busy ? "주제 찾는 중… (1~2분)" : "주제 5개 제안받기"}
-          </button>
-        </>}
-      />
+          </button></HeaderActions>
       <BlogUpload onDone={load} />
       {err && <p role="alert" className={`mt-4 text-[14px] ${ERR}`}>{err}</p>}
       {pool.length > 0 && (

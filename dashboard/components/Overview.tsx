@@ -1,12 +1,9 @@
 "use client";
-import { PageHeader } from "./PageHeader";
 import { ArrowDown, ArrowUp } from "@phosphor-icons/react";
-import Link from "next/link";
 import { useEffect, useState } from "react";
 import { num, pct, scopeQuery } from "@/lib/scope";
-import { LineChart, type Series } from "./LineChart";
 import { ScopeBar, useScope } from "./ScopeBar";
-import { Section, Seg, Stat, StatRow } from "./ui";
+import { Section, Stat, StatRow } from "./ui";
 
 type Kpi = { responses: number; visibility: number | null; own: number | null; rank: number | null; sov: number | null };
 type Data = {
@@ -18,7 +15,6 @@ type Data = {
   range: { first: string; last: string };
 };
 
-const BRAND_COLORS = ["var(--s1)", "var(--s2)", "var(--s3)", "var(--s4)", "var(--s5)", "var(--s6)", "var(--s7)"];
 
 // 비율은 %p 차이, 순위는 낮을수록 좋다
 function Delta({ now, prev, kind }: { now: number | null; prev: number | null | undefined; kind: "rate" | "rank" }) {
@@ -39,7 +35,6 @@ function Delta({ now, prev, kind }: { now: number | null; prev: number | null | 
 export function Overview() {
   const { scope, set } = useScope();
   const [data, setData] = useState<{ key: string; d: Data } | null>(null);
-  const [mode, setMode] = useState<"self" | "brand">("self");
   const qs = scopeQuery(scope);
 
   useEffect(() => {
@@ -51,32 +46,6 @@ export function Overview() {
   const d = data?.d;
   const loading = data?.key !== qs;
   const k = d?.kpi;
-  const dateLabel = (s: string) => {
-    const [, m, dd] = s.split("-");
-    return d?.g === "day" ? `${+m}/${+dd}` : `${+m}/${+dd}주`;
-  };
-
-  let dates: string[] = [], series: Series[] = [];
-  if (d) {
-    if (mode === "self") {
-      // 매일 측정은 Claude 하나뿐이라 엔진으로 나누지 않는다: 인포시즈 한 줄
-      dates = [...new Set(d.series.map((r) => r.d))].sort();
-      series = [{
-        key: "self", label: "인포시즈", color: "var(--accent)",
-        points: new Map(d.series.map((r) => [r.d, { v: r.v, n: r.n }])),
-      }];
-    } else {
-      dates = [...new Set(d.brands.map((r) => r.d))].sort();
-      // 인포시즈를 항상 첫 줄(파랑)에
-      const names = [...d.competitors].sort((a, b) => Number(b.role === "self") - Number(a.role === "self") || a.pos - b.pos)
-        .map((c) => c.name).filter((n) => d.brands.some((b) => b.name === n));
-      series = names.slice(0, 7).map((n, i) => ({
-        key: n, label: n, color: BRAND_COLORS[i],
-        points: new Map(d.brands.filter((r) => r.name === n).map((r) => [r.d, { v: r.v, n: r.n }])),
-      }));
-    }
-  }
-
   // "답변 77개 중 1개"처럼 비율을 셀 수 있는 말로 바꾼다
   const oneIn = (v: number | null | undefined, unit: string, of: string) =>
     v ? `${unit} ${Math.round(1 / v).toLocaleString("ko-KR")}${of} 중 1${of}` : null;
@@ -91,7 +60,6 @@ export function Overview() {
 
   return (
     <div>
-      <PageHeader title="현황" actions={<Link href="/insights" className="btn btn-line">기회 찾기</Link>} />
       <ScopeBar scope={scope} set={set} />
 
       <div className={`mt-6 transition-opacity ${loading && d ? "opacity-60" : ""}`}>
@@ -104,19 +72,6 @@ export function Overview() {
           ))}
         </StatRow>
       </div>
-
-      <Section
-        className="mt-10"
-        title="Claude 매일 측정 언급률"
-        aside={<>
-          <Seg label="보기" value={mode} options={[["self", "인포시즈"], ["brand", "경쟁사와 비교"]]} onChange={setMode} />
-          <Seg label="단위" value={scope.g} options={[["week", "주"], ["day", "일"]]} onChange={(g) => set({ g })} />
-        </>}
-      >
-        <div className={`transition-opacity ${loading && d ? "opacity-50" : ""}`}>
-          {d ? <LineChart dates={dates} series={series} fmt={(v) => pct(v, v < 0.1 ? 1 : 0)} dateLabel={dateLabel} /> : <div className="skeleton h-[280px] rounded-lg" />}
-        </div>
-      </Section>
 
       <div className="mt-12 grid gap-x-12 gap-y-12 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <Section title="경쟁 구도">

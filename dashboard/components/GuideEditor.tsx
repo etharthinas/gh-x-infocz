@@ -40,7 +40,7 @@ export function GuideEditor({ kind = "guide", body, note, at, children }: { kind
     <div>
       <div className="mb-6 flex items-center justify-between gap-3 text-[13px] text-ink-2">
         <span>{at ? `마지막 수정 ${new Date(at).toLocaleString("ko-KR")}${note ? `, ${note}` : ""}` : `기본 ${kind === "facts" ? "팩트 시트" : "가이드"} (아직 수정 이력 없음)`}</span>
-        <button onClick={() => { setText(body); setEditing(true); }} className={btn}>수정</button>
+        <button onClick={() => { setText(body); setEditing(true); }} className="btn-text">수정</button>
       </div>
       {children}
     </div>

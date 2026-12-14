@@ -19,8 +19,10 @@ async function Guide() {
 
 export default function Page() {
   return (
-    <main className="mx-auto max-w-[752px] px-4 pb-32 pt-10 md:pt-14">
-      <Suspense fallback={<p className="text-ink-2">불러오는 중…</p>}><Guide /></Suspense>
+    <main className="mx-auto max-w-[1400px] px-4 pb-32 pt-0 md:px-8">
+      <div className="max-w-[752px]">
+        <Suspense fallback={<div className="skeleton h-[480px] rounded-lg" />}><Guide /></Suspense>
+      </div>
     </main>
   );
 }

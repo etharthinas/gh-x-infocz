@@ -23,3 +23,9 @@ Numbers and decisions for the Infocz GEO project. Claude keeps this file.
 - Jay didn't understand 가시성 / 점유율 / 순위. Renamed everywhere: 가시성 → 언급률, 평균 순위 → 언급될 때 순위 (shown as "1.7번째"), 점유율 → 업체 언급 점유율, 자사 링크율 → 자사 페이지 인용률. Each KPI also says what the number means in counts ("AI 답변 75개 중 1개에 인포시즈 등장").
 - The 현황 trend chart had an 엔진별 toggle, but the daily panel is Claude-only, so it drew one line. The toggle is now 인포시즈 / 경쟁사와 비교. Engine filters and per-engine columns stay where the data is the five-engine October baseline (KPIs, 질문별 결과, 탐색).
 - Logo: the INFOCZ wordmark from infocz.ai's header SVG, with "GEO" beside it. Favicon: the ring-and-dot mark. Tab title "<page> | INFOCZ GEO".
+- 2026-12-14 (Jay: "탭 7개 다 의미 있어? 없으면 합쳐"): the sidebar has 4 items, each with underline tabs.
+  - 현황: 매일 측정 (was 변화 추적, now `/`) and 10월 측정 (the old 현황, now `/baseline`). Its trend chart was the daily panel again, so it was removed. `/daily` redirects to `/`.
+  - 기회 찾기: unchanged.
+  - 글 작업: 주제, 작성 가이드, 팩트 시트 (the guide was its own menu item; the fact sheet was only reachable by a link).
+  - 분석: 질문별 (was 질문별 결과) and 항목별 (was 탐색). Both slice the October baseline.
+- The sidebar folds to an icon rail with ⌘S / Ctrl+S (not while typing) or its button, as in the GH admin. The state is kept in localStorage and applied before first paint.

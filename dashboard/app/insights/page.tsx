@@ -4,7 +4,6 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import Link from "next/link";
 import { Opportunities } from "@/components/Opportunities";
-import { PageHeader } from "@/components/PageHeader";
 import { Section, Stat, StatRow } from "@/components/ui";
 import { valueLabel } from "@/lib/axes";
 import { GAPS_SQL, type Gap } from "@/lib/blog/gaps";
@@ -57,7 +56,7 @@ async function load(): Promise<Data> {
 function See({ view }: { view: Partial<View> }) {
   return (
     <Link href={`/explore?${viewToQuery({ s: "", f: {}, ...view })}`} className="inline-flex items-center gap-1 text-[13px] text-link hover:underline">
-      탐색 <ArrowUpRight size={12} />
+      항목별 분석 <ArrowUpRight size={12} />
     </Link>
   );
 }
@@ -74,7 +73,7 @@ const pool = (rows: Rate[]) => {
 
 // 빌드 때 미리 그리지 않는다 (매일 측정 화면과 같은 이유). 결과는 load()의 캐시가 30분 잡는다.
 export default function Page() {
-  return <Suspense fallback={<main className="mx-auto max-w-[1400px] px-4 pt-8 md:px-8"><div className="skeleton h-[480px] rounded-lg" /></main>}><Insights /></Suspense>;
+  return <Suspense fallback={<main className="mx-auto max-w-[1400px] px-4 pt-0 md:px-8"><div className="skeleton h-[480px] rounded-lg" /></main>}><Insights /></Suspense>;
 }
 
 async function Insights() {
@@ -95,8 +94,7 @@ async function Insights() {
   ];
 
   return (
-    <main className="mx-auto max-w-[1400px] px-4 pb-24 pt-8 md:px-8">
-      <PageHeader title="기회 찾기" />
+    <main className="mx-auto max-w-[1400px] px-4 pb-24 pt-0 md:px-8">
 
       <StatRow>
         {stats.map((x) => <Stat key={x.title} label={x.title} value={x.value}>{x.sub && <span className="tabular-nums">{x.sub}</span>}</Stat>)}

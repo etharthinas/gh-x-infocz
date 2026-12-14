@@ -39,7 +39,7 @@ async function Replay({ params, searchParams }: Props) {
 
 export default function Page({ params, searchParams }: Props) {
   return (
-    <main className="mx-auto max-w-[1120px] px-4 pb-32 pt-8 md:px-6">
+    <main className="mx-auto max-w-[1400px] px-4 pb-32 pt-0 md:px-8">
       <Suspense fallback={<p className="text-ink-2">기록을 불러오는 중…</p>}><Replay params={params} searchParams={searchParams} /></Suspense>
     </main>
   );
