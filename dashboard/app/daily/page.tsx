@@ -56,16 +56,14 @@ async function load(): Promise<DailyData> {
     run<{ domain: string; k: number; own: boolean; d: string }>(`
       select c.domain, count(*)::int as k, bool_or(c.is_infocz) as own, substr(max(f.batch), 7) as d
       from dash.citation_detail c join dash.response_fact f using (response_id)
-      -- 인용을 모은 마지막 날 (답변 수의 절반 이상. 2026-12-10~14는 추정 인용으로 채워져 있다)
+      -- 인용을 제대로 모은 마지막 날 (답변 수의 절반 이상. 2026-12-10~ 인용을 못 읽은 날은 건너뛴다)
       where f.batch = (select f2.batch from dash.response_fact f2 join dash.citation_detail c2 using (response_id) where f2.${P}
                        group by 1 having count(*) >= 75 order by 1 desc limit 1)
       group by 1 order by 2 desc limit 12`),
     // 수집 점검: 날짜별 인용 수, 검색한 답변 수
-    // i: 검색 결과로 추정해 채운 인용 수 (2026-12-10~ 인용을 못 읽은 날, scripts/infer_claude_citations.py)
-    run<{ d: string; k: number; s: number; i: number }>(`with c as (select response_id, count(*) as n, count(*) filter (where inferred) as i
-                 from dash.citation_detail
+    run<{ d: string; k: number; s: number }>(`with c as (select response_id, count(*) as n from dash.citation_detail
                  where response_id in (select response_id from dash.response_fact where ${P}) group by 1)
-      select substr(f.batch, 7) as d, coalesce(sum(c.n), 0)::int as k, count(s.response_id)::int as s, coalesce(sum(c.i), 0)::int as i
+      select substr(f.batch, 7) as d, coalesce(sum(c.n), 0)::int as k, count(s.response_id)::int as s
       from dash.response_fact f left join c using (response_id) left join dash.response_search s using (response_id)
       where f.${P} group by 1 order by 1`),
   ]);
@@ -77,8 +75,7 @@ async function load(): Promise<DailyData> {
   const baseW = den ? num / den : undefined;
   const citesByDay = Object.fromEntries(cites.map((c) => [c.d, c.k]));
   const searchByDay = Object.fromEntries(cites.map((c) => [c.d, c.s]));
-  const inferredByDay = Object.fromEntries(cites.map((c) => [c.d, c.i]));
-  return JSON.parse(JSON.stringify({ days, base, queries, brands, domains, weighted, baseW, citesByDay, searchByDay, inferredByDay }));
+  return JSON.parse(JSON.stringify({ days, base, queries, brands, domains, weighted, baseW, citesByDay, searchByDay }));
 }
 
 // 빌드 때 미리 그리지 않는다 (무거운 쿼리가 빌드 워커끼리 커넥션 풀을 다투다 시간 초과). 요청 때 그리고 결과는 위 캐시가 30분 잡는다.
