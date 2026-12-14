@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { Daily, type DailyData } from "@/components/Daily";
 import { sql } from "@/lib/db";
+import { PANEL_WEIGHT } from "@/lib/panel";
 
 export const metadata = { title: "변화 추적 | 인포시즈 GEO" };
 
@@ -47,11 +48,35 @@ async function load(): Promise<DailyData> {
       select r.d, m.name, m.role, count(distinct m.response_id)::float8 / t.n as v
       from r join dash.brand_mention m using (response_id) join t using (d)
       where m.name in (select name from top) group by 1, 2, 3, t.n order by 1`),
-    run<{ domain: string; k: number; own: boolean }>(`
-      select domain, count(*)::int as k, bool_or(is_infocz) as own from dash.citation_fact
-      where batch = (select max(batch) from dash.response_fact where ${P}) group by 1 order by 2 desc limit 12`),
+    run<{ domain: string; k: number; own: boolean; d: string }>(`
+      select c.domain, count(*)::int as k, bool_or(c.is_infocz) as own, substr(max(f.batch), 7) as d
+      from dash.citation_detail c join dash.response_fact f using (response_id)
+      where f.batch = (select max(f2.batch) from dash.response_fact f2 join dash.citation_detail c2 using (response_id) where f2.${P})
+      group by 1 order by 2 desc limit 12`),
   ]);
-  return JSON.parse(JSON.stringify({ days, base, queries, brands, domains }));
+  // 전체 환산(가중) 언급률용 질문 × 날짜 언급률, 수집 점검용 날짜별 인용 수
+  const [rates, cites] = await Promise.all([
+    run<{ d: string; id: number; v: number }>(`select substr(batch, 7) as d, query_id::int as id, avg(mentioned::int)::float8 as v
+      from dash.response_fact where ${P} group by 1, 2`),
+    run<{ d: string; k: number }>(`select substr(f.batch, 7) as d, count(c.response_id)::int as k
+      from dash.response_fact f left join dash.citation_detail c using (response_id) where f.${P} group by 1 order by 1`),
+  ]);
+  const weighted: Record<string, number> = {};
+  for (const d of new Set(rates.map((r) => r.d))) {
+    let num = 0, den = 0;
+    for (const r of rates) if (r.d === d && PANEL_WEIGHT[r.id]) { num += PANEL_WEIGHT[r.id] * r.v; den += PANEL_WEIGHT[r.id]; }
+    weighted[d] = den ? num / den : 0;
+  }
+  let baseW: number | undefined;
+  {
+    const b = await run<{ id: number; v: number }>(`select query_id::int as id, avg(mentioned::int)::float8 as v
+      from dash.response_fact where batch = 'baseline-2026-10' and engine = 'claude' and ${IDS} group by 1`);
+    let num = 0, den = 0;
+    for (const r of b) if (PANEL_WEIGHT[r.id]) { num += PANEL_WEIGHT[r.id] * r.v; den += PANEL_WEIGHT[r.id]; }
+    baseW = den ? num / den : undefined;
+  }
+  const citesByDay = Object.fromEntries(cites.map((c) => [c.d, c.k]));
+  return JSON.parse(JSON.stringify({ days, base, queries, brands, domains, weighted, baseW, citesByDay }));
 }
 
 // 빌드 때 미리 그리지 않는다 (무거운 쿼리가 빌드 워커끼리 커넥션 풀을 다투다 시간 초과). 요청 때 그리고 결과는 위 캐시가 30분 잡는다.
@@ -62,8 +87,8 @@ async function Content() {
 
 export default function Page() {
   return (
-    <main className="mx-auto max-w-[1400px] px-4 pb-24 pt-8 md:px-8">
-      <Suspense fallback={<div className="skeleton h-[480px] rounded-xl" />}><Content /></Suspense>
+    <main className="mx-auto max-w-[1200px] px-4 pb-24 pt-8 md:px-10">
+      <Suspense fallback={<div className="skeleton h-[480px] rounded-2xl" />}><Content /></Suspense>
     </main>
   );
 }
