@@ -35,8 +35,6 @@ create table if not exists pages (
 alter table citations add column if not exists page_id bigint references pages (id) on delete set null;
 alter table citations add column if not exists query_overlap real;   -- 질문 바이그램 중 (제목+본문 앞부분)에 있는 비율
 create index if not exists citations_page_id_idx on citations (page_id);
--- 2026-12-10~ claude.ai가 인용을 대화 JSON에 남기지 않아 못 모은 인용을 검색 결과에서 추정해 채운 행 (scripts/infer_claude_citations.py)
-alter table citations add column if not exists inferred boolean not null default false;
 
 -- is_infocz 판별식 이전: 자사 LinkedIn 포함 (schema.sql과 같은 식). 이미 바뀐 DB에서는 테이블을 다시 쓰지 않는다
 do $$ begin

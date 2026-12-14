@@ -5,10 +5,9 @@
 특징: 검색 순서·결과 안 순위·중복 노출·WebFetch로 열었는지·제목 단어가 답변에 나오는지·도메인 이름 언급·
 URL 깊이·PDF·제목 숫자 일치·도메인별 인용 성향(학습 날짜 기준).
 
-넣는 행은 citations.inferred = true로 표시한다. 진짜 인용이 하나라도 있는 답변은 건드리지 않는다.
+인용이 하나라도 있는 답변은 건드리지 않는다.
     python scripts/infer_claude_citations.py                 # 날짜별로 하나씩 빼고 검증 + 채울 양 미리보기
     python scripts/infer_claude_citations.py --write         # 저장 (dash.refresh()까지)
-    python scripts/infer_claude_citations.py --undo          # 추정 인용 전부 지우기
 """
 from __future__ import annotations
 
@@ -134,19 +133,12 @@ def validate(L: pd.DataFrame) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--write", action="store_true")
-    ap.add_argument("--undo", action="store_true")
     a = ap.parse_args()
     with Store() as store:
         conn = store.conn
-        if a.undo:
-            n = conn.execute("delete from citations where inferred").rowcount
-            conn.commit()
-            conn.execute("set statement_timeout = 0; select dash.refresh()")
-            print(f"추정 인용 {n}개 지움")
-            return
         rows = conn.execute(
             """select r.id, r.batch, r.response_text, r.raw->'extra'->'conversation',
-                      coalesce((select array_agg(c.url) from citations c where c.response_id = r.id and not c.inferred), '{}')
+                      coalesce((select array_agg(c.url) from citations c where c.response_id = r.id), '{}')
                from responses r where r.engine = 'claude' and r.batch like 'panel-%%'
                  and r.raw->'extra'->'conversation' is not null order by r.id""").fetchall()
         U = pd.DataFrame([f for rid, b, t, conv, cits in rows for f in features(rid, b, t, conv, cits)])
@@ -179,8 +171,8 @@ def main() -> None:
                 for pos, r in enumerate(g.itertuples(), start=1):
                     ent = matcher.entity_for_url(r.url)
                     conn.execute(
-                        "insert into citations (response_id, url, title, position, fanout_query_id, entity_id, inferred) "
-                        "values (%s, %s, %s, %s, %s, %s, true) on conflict (response_id, url) do nothing",
+                        "insert into citations (response_id, url, title, position, fanout_query_id, entity_id) "
+                        "values (%s, %s, %s, %s, %s, %s) on conflict (response_id, url) do nothing",
                         (rid, r.url, strip_nul(r.title), pos, qids.get(r.query), ent.id if ent else None))
         conn.execute("set statement_timeout = 0")
         conn.execute("select dash.refresh()")
