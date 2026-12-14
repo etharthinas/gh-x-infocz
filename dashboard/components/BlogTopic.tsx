@@ -155,6 +155,7 @@ export function BlogTopic({ id }: { id: string }) {
                 <div><b className="text-ink">근거 질의</b><ul className="mt-1 list-disc pl-4">{s.queries.map((q) => <li key={q}>{q}</li>)}</ul></div>
                 <div><b className="text-ink">개요</b><ol className="mt-1 list-decimal pl-4">{s.outline.map((q) => <li key={q}>{q}</li>)}</ol></div>
                 <div><b className="text-ink">필요한 팩트</b><ul className="mt-1 list-disc pl-4">{s.facts_needed.map((q) => <li key={q}>{q}</li>)}</ul></div>
+                {s.brief && <div><b className="text-ink">올린 자료 요약</b><p className="mt-1 whitespace-pre-wrap">{s.brief}</p></div>}
               </div>
             </details>
           </div>

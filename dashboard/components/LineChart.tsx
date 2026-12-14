@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 export type Series = { key: string; label: string; color: string; points: Map<string, { v: number; n: number }> };
 
@@ -12,19 +12,22 @@ function niceMax(v: number) {
   return steps.find((s) => s >= v * 1.1) ?? 1;
 }
 
-export function LineChart({ dates, series, fmt, dateLabel }: { dates: string[]; series: Series[]; fmt: (v: number) => string; dateLabel: (d: string) => string }) {
+export type Band = { lo: number; hi: number; mid?: number };
+
+export function LineChart({ dates, series, fmt, dateLabel, band }: { dates: string[]; series: Series[]; fmt: (v: number) => string; dateLabel: (d: string) => string; band?: Band }) {
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(800);
   const [hover, setHover] = useState<number | null>(null);
 
-  useEffect(() => {
+  // 그리기 전에 실제 폭을 재서 첫 화면부터 카드 안에 맞춘다
+  useLayoutEffect(() => {
     if (!box.current) return;
     const ro = new ResizeObserver(([e]) => setW(Math.max(320, e.contentRect.width)));
     ro.observe(box.current);
     return () => ro.disconnect();
   }, []);
 
-  const max = niceMax(Math.max(0, ...series.flatMap((s) => [...s.points.values()].filter((p) => p.n >= MIN_N).map((p) => p.v))));
+  const max = niceMax(Math.max(0, ...series.flatMap((s) => [...s.points.values()].filter((p) => p.n >= MIN_N).map((p) => p.v)), band?.hi ?? 0));
   const iw = w - PAD.l - PAD.r, ih = H - PAD.t - PAD.b;
   const x = (i: number) => PAD.l + (dates.length < 2 ? iw / 2 : (i / (dates.length - 1)) * iw);
   const y = (v: number) => PAD.t + ih - (v / max) * ih;
@@ -50,21 +53,21 @@ export function LineChart({ dates, series, fmt, dateLabel }: { dates: string[]; 
     setHover(Math.min(dates.length - 1, Math.max(0, i)));
   };
 
-  if (!dates.length) return <p className="py-20 text-center text-sm text-ink-3">이 범위에는 데이터가 없습니다.</p>;
+  if (!dates.length) return <p className="py-20 text-center text-sm text-ink-3">이 범위에는 데이터가 없어요.</p>;
 
   const hd = hover != null ? dates[hover] : null;
   const rows = hd ? series.map((s) => ({ s, p: s.points.get(hd) })).filter((r) => r.p).sort((a, b) => b.p!.v - a.p!.v) : [];
 
   return (
     <div ref={box} className="relative">
-      <ul className="mb-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-ink-2">
+      {series.length > 1 && <ul className="mb-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-ink-2">
         {series.map((s) => (
           <li key={s.key} className="flex items-center gap-1.5">
             <span className="h-0.5 w-3 rounded-full" style={{ background: s.color }} />
             {s.label}
           </li>
         ))}
-      </ul>
+      </ul>}
       <svg width={w} height={H} className="block overflow-visible" onMouseMove={onMove} onMouseLeave={() => setHover(null)}>
         {ticks.map((t) => (
           <g key={t}>
@@ -72,6 +75,12 @@ export function LineChart({ dates, series, fmt, dateLabel }: { dates: string[]; 
             <text x={PAD.l - 8} y={y(t)} dy="0.32em" textAnchor="end" className="fill-[var(--ink-3)] text-[11px] tabular-nums">{fmt(t)}</text>
           </g>
         ))}
+        {band && (
+          <g>
+            <rect x={PAD.l} width={iw} y={y(band.hi)} height={Math.max(0, y(band.lo) - y(band.hi))} fill="var(--ink-3)" opacity={0.09} rx={4} />
+            {band.mid != null && <line x1={PAD.l} x2={w - PAD.r} y1={y(band.mid)} y2={y(band.mid)} stroke="var(--ink-3)" strokeDasharray="4 4" opacity={0.6} />}
+          </g>
+        )}
         {dates.map((d, i) => (i % every === 0 ? (
           <text key={d} x={x(i)} y={H - 8} textAnchor="middle" className="fill-[var(--ink-3)] text-[11px] tabular-nums">{dateLabel(d)}</text>
         ) : null))}

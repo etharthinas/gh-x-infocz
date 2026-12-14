@@ -4,7 +4,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { extractSources, finalText } from "./sources";
 import type { TraceBlock } from "./guide-items";
-import { TopicSpecSchema, type TopicSpec } from "./types";
+import { TopicSpecSchema, UploadTopicSchema, type TopicSpec } from "./types";
 import { bsql } from "./db";
 import { addUsage, costUsd, ZERO, type Usage } from "./usage";
 
@@ -99,4 +99,23 @@ export async function traceBlocks(p: { system: string; user: string }, tag?: Usa
   await record(tag, SONNET, addUsage(ZERO, res.usage));
   if (!res.parsed_output) throw new Error(`no parsed output (stop_reason: ${res.stop_reason})`);
   return res.parsed_output.blocks;
+}
+
+export type UploadImage = { media_type: "image/jpeg" | "image/png" | "image/webp"; data: string };
+
+// 직접 올린 이미지·메모 → 주제 하나 (brief 포함)
+export async function topicFromUpload(system: string, user: string, images: UploadImage[], tag?: UsageTag): Promise<TopicSpec> {
+  const res = await client.messages.parse({
+    model: OPUS,
+    max_tokens: 16000,
+    output_config: { effort: "medium", format: zodOutputFormat(UploadTopicSchema) },
+    system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
+    messages: [{ role: "user", content: [
+      ...images.map((im) => ({ type: "image" as const, source: { type: "base64" as const, media_type: im.media_type, data: im.data } })),
+      { type: "text" as const, text: user },
+    ] }],
+  }, { signal: AbortSignal.timeout(270_000) });
+  await record(tag, OPUS, addUsage(ZERO, res.usage));
+  if (!res.parsed_output) throw new Error(`no parsed output (stop_reason: ${res.stop_reason})`);
+  return res.parsed_output;
 }

@@ -1,5 +1,7 @@
 "use client";
-import { ArrowDown, ArrowUp, Info } from "@phosphor-icons/react";
+import { PageHeader } from "./PageHeader";
+import { ArrowDown, ArrowUp } from "@phosphor-icons/react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { valueLabel } from "@/lib/axes";
 import { ENGINE_COLOR, num, pct, scopeQuery } from "@/lib/scope";
@@ -113,13 +115,11 @@ export function Overview() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">개요</h1>
-        <p className="mt-1 text-sm text-ink-3">
-          AI 답변 속 인포시즈 노출 · 답변 {k ? num(k.responses) : "-"}건
-          {d?.range ? ` · 수집 ${d.range.first} ~ ${d.range.last}` : ""}
-        </p>
-      </div>
+      <PageHeader
+        eyebrow="작업 흐름"
+        title="현황"
+        actions={<Link href="/insights" className="rounded-lg px-3 py-1.5 text-[13px] font-medium ring-1 ring-line hover:bg-surface">기회 찾기</Link>}
+      />
       <ScopeBar scope={scope} set={set} />
 
       <div className={`grid grid-cols-2 gap-3 transition-opacity lg:grid-cols-4 ${loading && d ? "opacity-60" : ""}`}>
@@ -128,14 +128,12 @@ export function Overview() {
             <p className="text-[13px] font-medium text-ink-2">{x.label}</p>
             {d ? <p className="mt-2 text-[28px] font-semibold leading-none tracking-tight tabular-nums">{x.value}</p> : <div className="skeleton mt-2 h-7 w-24 rounded" />}
             <div className="mt-2 min-h-4">{d && x.delta}</div>
-            <p className="mt-2 text-xs text-ink-3">{x.hint}</p>
           </div>
         ))}
       </div>
 
       <Card
         title="가시성 추이"
-        hint={mode === "engine" ? "엔진별, 인포시즈가 나온 답변 비율" : "브랜드별, 그 브랜드가 나온 답변 비율"}
         right={
           <div className="flex gap-2">
             <Seg value={mode} options={[["engine", "엔진별"], ["brand", "경쟁사 비교"]]} onChange={setMode} />
@@ -146,14 +144,10 @@ export function Overview() {
         <div className={`transition-opacity ${loading && d ? "opacity-50" : ""}`}>
           {d ? <LineChart dates={dates} series={series} fmt={(v) => pct(v, v < 0.1 ? 1 : 0)} dateLabel={dateLabel} /> : <div className="skeleton h-[280px] rounded-lg" />}
         </div>
-        <p className="mt-3 flex items-start gap-1.5 text-xs leading-relaxed text-ink-3">
-          <Info size={14} className="mt-px shrink-0" />
-          지금 데이터는 질문마다 수집한 날이 달라서, 선의 오르내림에는 그날 어떤 질문을 돌렸는지의 차이도 섞여 있습니다. 같은 질문 묶음을 매일 돌리는 추적 수집이 쌓이면 실제 추이가 됩니다. 답변 10건 미만인 구간은 그리지 않습니다.
-        </p>
       </Card>
 
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-        <Card title="경쟁 구도" hint="답변에 함께 나온 인포시즈와 경쟁사">
+        <Card title="경쟁 구도">
           <table className="w-full text-[13px]">
             <thead>
               <tr className="border-b border-line text-left text-xs text-ink-3">
@@ -190,7 +184,7 @@ export function Overview() {
           {!d && <div className="skeleton h-64 rounded-lg" />}
         </Card>
 
-        <Card title="많이 인용된 출처" hint="답변 출처 링크의 도메인">
+        <Card title="많이 인용된 출처">
           <ul className="space-y-2.5">
             {(d?.domains ?? []).map((x) => (
               <li key={x.domain} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 text-[13px]">

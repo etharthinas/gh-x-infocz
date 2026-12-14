@@ -2,11 +2,13 @@
 import Link from "next/link";
 import { ChannelIcon } from "@/components/ChannelIcon";
 import { useCallback, useEffect, useState } from "react";
+import { valueLabel } from "@/lib/axes";
 import type { TopicSpec } from "@/lib/blog/types";
+import { BlogUpload } from "./BlogUpload";
 
 type Topic = { id: string; status: string; spec: TopicSpec; error: string | null; created_at: string; draft_count: number; latest_status: string | null; channels: string[]; langs: string[] };
 
-const STATUS: Record<string, string> = {
+export const STATUS: Record<string, string> = {
   proposed: "제안됨", approved: "승인됨", rejected: "거절됨", writing: "작성 중", drafted: "초안 있음", failed: "실패",
 };
 export const TYPE: Record<string, string> = { explainer: "해설", comparison: "비교", case: "사례", guide: "가이드" };
@@ -83,6 +85,7 @@ export function Blog() {
           {busy ? "주제 찾는 중… (1~2분)" : "주제 5개 제안받기"}
         </button>
       </div>
+      <BlogUpload onDone={load} />
       {err && <p role="alert" className={`mt-4 text-[14px] ${ERR}`}>{err}</p>}
       {pool.length > 0 && (
         <div className="mt-8 space-y-2.5 border-y border-[var(--b-line)] py-4 text-[13px]">
@@ -126,7 +129,7 @@ export function Blog() {
                 <span className="rounded-md bg-accent-soft px-2 py-0.5 font-medium text-accent">{STATUS[t.status] ?? t.status}</span>
                 {t.latest_status === "failed" && <span className={`rounded-md px-2 py-0.5 font-medium ring-1 ring-red-600/40 dark:ring-red-400/40 ${ERR}`}>최근 초안 실패</span>}
                 <span>{new Date(t.created_at).toLocaleDateString("ko-KR")}</span>
-                {[MARKET[t.spec.market], STAGE[t.spec.stage], TYPE[t.spec.type]].map((x) => <span key={x} className="rounded-md bg-[var(--b-chip)] px-2 py-0.5 font-medium text-[var(--b-chip-ink)]">{x}</span>)}
+                {[MARKET[t.spec.market], STAGE[t.spec.stage], TYPE[t.spec.type], t.spec.gap && valueLabel("topic", t.spec.gap.topic), t.spec.brief && "직접 올린 자료"].filter((x): x is string => !!x).map((x) => <span key={x} className="rounded-md bg-[var(--b-chip)] px-2 py-0.5 font-medium text-[var(--b-chip-ink)]">{x}</span>)}
               </div>
               {t.status === "proposed" && (
                 <div className="mt-4 flex gap-2">

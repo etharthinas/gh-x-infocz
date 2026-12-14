@@ -1,4 +1,5 @@
 "use client";
+import { PageHeader } from "./PageHeader";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { VISIBLE_AXES, AXIS, METRIC, METRICS, OTHER, valueLabel, type Filters } from "@/lib/axes";
@@ -108,7 +109,7 @@ export function Explorer() {
 
   return (
     <main className="mx-auto max-w-[1400px] px-4 pb-24 pt-8 md:px-8">
-      <h1 className="mb-6 text-2xl font-semibold tracking-tight">탐색</h1>
+      <PageHeader eyebrow="분석 도구" title="탐색" />
       <section className="grid grid-cols-2 gap-y-6 border-b border-line pb-8 md:grid-cols-4">
         {[
           { label: "수집한 AI 답변", sub: Object.keys(view.f).length ? "필터 적용됨" : "5개 엔진 전체", value: k ? `${k.responses.toLocaleString("ko-KR")}건` : null },
@@ -130,7 +131,7 @@ export function Explorer() {
 
       <section className="mt-8 rounded-2xl border border-line bg-surface p-4 md:p-6">
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)]">
-          <Step n={1} title="무엇을 볼까요">
+          <Step n={1} title="지표">
             <div className="flex flex-wrap gap-x-4 gap-y-2">
               {METRIC_GROUPS.map((g) => (
                 <div key={g} className="flex items-center gap-1.5">
@@ -152,10 +153,10 @@ export function Explorer() {
             <p className="mt-3 text-[13px] leading-snug text-ink">{metric.hint}</p>
             <p className="mt-0.5 text-xs text-ink-3">{metric.example}</p>
           </Step>
-          <Step n={2} title="무엇별로 나눌까요 (막대)">
+          <Step n={2} title="나누기">
             <AxisSelect label="가로 항목" value={view.x} onChange={(x) => set({ x })} />
           </Step>
-          <Step n={3} title="색으로 함께 비교 (선택)">
+          <Step n={3} title="비교 (선택)">
             <div className="flex gap-2">
               <AxisSelect label="비교 항목" value={view.s} onChange={(s) => set({ s })} allowNone exclude={view.x} />
               {view.s && (
@@ -208,14 +209,9 @@ export function Explorer() {
               ))}
             </dl>
           )}
-          <p className="mt-2 max-w-[80ch] text-xs text-ink-3">
-            막대나 칸을 누르면 실제 AI 답변을 볼 수 있습니다.
-            {isRate ? " 흐린 막대는 답변이 30건 미만이라 수치가 흔들릴 수 있습니다." : ""}
-            {" "}n = 답변 수.
-          </p>
         </div>
         {error ? (
-          <p className="rounded-lg border border-line px-4 py-10 text-center text-sm text-ink-2">데이터를 불러오지 못했습니다. ({error})</p>
+          <p className="rounded-lg border border-line px-4 py-10 text-center text-sm text-ink-2">데이터를 불러오지 못했어요. ({error})</p>
         ) : !data ? (
           <div className="space-y-2">
             {Array.from({ length: 8 }, (_, i) => <div key={i} className="skeleton h-7 rounded" style={{ width: `${90 - i * 8}%` }} />)}

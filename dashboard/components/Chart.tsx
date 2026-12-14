@@ -58,7 +58,7 @@ export function Chart({ rows, view, onPick }: { rows: Row[]; view: View; onPick:
   }, [rows, x, s, mode]);
 
   if (!rows.length) {
-    return <p className="py-20 text-center text-sm text-ink-3">조건에 맞는 데이터가 없습니다. 필터를 줄여 보세요.</p>;
+    return <p className="py-20 text-center text-sm text-ink-3">조건에 맞는 데이터가 없어요.</p>;
   }
 
   const { sVals, color, byX, xVals, max } = model;
