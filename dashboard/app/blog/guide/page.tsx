@@ -5,7 +5,7 @@ import { GuideEvidence } from "@/components/GuideEvidence";
 import { getGuide } from "@/lib/blog/guide";
 import { renderGuide } from "@/lib/blog/md";
 
-export const metadata = { title: "작성 가이드 | 인포시즈 GEO" };
+export const metadata = { title: "작성 가이드" };
 
 async function Guide() {
   await connection(); // 빌드 때 DB를 읽지 않는다(편집 내용이 바로 보이게, 미리보기 배포에는 DB가 없음)
@@ -19,8 +19,10 @@ async function Guide() {
 
 export default function Page() {
   return (
-    <main className="mx-auto max-w-[752px] px-4 pb-32 pt-10 md:pt-14">
-      <Suspense fallback={<p className="text-ink-2">불러오는 중…</p>}><Guide /></Suspense>
+    <main className="mx-auto max-w-[1400px] px-4 pb-32 pt-0 md:px-8">
+      <div className="max-w-[752px]">
+        <Suspense fallback={<div className="skeleton h-[480px] rounded-lg" />}><Guide /></Suspense>
+      </div>
     </main>
   );
 }

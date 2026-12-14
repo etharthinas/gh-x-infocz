@@ -91,12 +91,12 @@ export function CaseDrawer({ title, filters, onClose }: { title: string; filters
         {detail ? (
           <div className="flex-1 overflow-y-auto px-5 py-5">
             <div className="flex flex-wrap gap-1.5">
-              <Tag>{valueLabel("engine", detail.engine)}{detail.model ? ` · ${detail.model}` : ""}</Tag>
+              <Tag>{valueLabel("engine", detail.engine)}{detail.model ? `, ${detail.model}` : ""}</Tag>
               <Tag>{valueLabel("market", detail.market)}</Tag>
               <Tag>{valueLabel("stage", detail.stage)}</Tag>
-              <Tag>{detail.run_no}회차 · {new Date(detail.executed_at).toLocaleDateString("ko-KR")}</Tag>
+              <Tag>{detail.run_no}회차, {new Date(detail.executed_at).toLocaleDateString("ko-KR")}</Tag>
               {detail.mentioned && <Tag tone="accent">인포시즈 언급{detail.infocz_rank ? ` ${detail.infocz_rank}번째` : ""}</Tag>}
-              {detail.self_stance && <Tag tone="accent">{valueLabel("self_stance", detail.self_stance)} · {valueLabel("self_sentiment", detail.self_sentiment ?? "")}</Tag>}
+              {detail.self_stance && <Tag tone="accent">{valueLabel("self_stance", detail.self_stance)}, {valueLabel("self_sentiment", detail.self_sentiment ?? "")}</Tag>}
               {detail.own_cited && <Tag tone="accent">자사 페이지 인용</Tag>}
             </div>
 
@@ -160,7 +160,7 @@ export function CaseDrawer({ title, filters, onClose }: { title: string; filters
                       <button onClick={() => open(r.response_id)} className="w-full rounded-lg px-3 py-3 text-left transition hover:bg-surface-2 active:scale-[0.99]">
                         <p className="line-clamp-2 text-[14px] leading-snug text-ink">{r.query_text}</p>
                         <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-ink-3">
-                          <span>{valueLabel("engine", r.engine)} · {valueLabel("stage", r.stage)} · {r.run_no}회차</span>
+                          <span>{valueLabel("engine", r.engine)}, {valueLabel("stage", r.stage)}, {r.run_no}회차</span>
                           {r.mentioned && <Tag tone="accent">언급{r.infocz_rank ? ` ${r.infocz_rank}번째` : ""}</Tag>}
                           {r.own_cited && <Tag tone="accent">자사 인용</Tag>}
                           {r.domains?.map((d) => <Tag key={d}>{d}</Tag>)}

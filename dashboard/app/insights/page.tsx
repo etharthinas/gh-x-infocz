@@ -4,14 +4,14 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import Link from "next/link";
 import { Opportunities } from "@/components/Opportunities";
-import { PageHeader } from "@/components/PageHeader";
+import { Section, Stat, StatRow } from "@/components/ui";
 import { valueLabel } from "@/lib/axes";
 import { GAPS_SQL, type Gap } from "@/lib/blog/gaps";
 import { sql } from "@/lib/db";
 import { num, pct } from "@/lib/scope";
 import { viewToQuery, type View } from "@/lib/view";
 
-export const metadata = { title: "기회 찾기 | 인포시즈 GEO" };
+export const metadata = { title: "기회 찾기" };
 
 // 5개 엔진 측정만 본다 (매일 측정 panel-*은 Claude 하나뿐이라 섞지 않는다)
 const B = "batch not like 'panel-%'";
@@ -56,21 +56,13 @@ async function load(): Promise<Data> {
 function See({ view }: { view: Partial<View> }) {
   return (
     <Link href={`/explore?${viewToQuery({ s: "", f: {}, ...view })}`} className="inline-flex items-center gap-1 text-[13px] text-link hover:underline">
-      탐색 <ArrowUpRight size={12} />
+      항목별 분석 <ArrowUpRight size={12} />
     </Link>
   );
 }
 
 function Panel({ title, view, children }: { title: string; view: Partial<View>; children: React.ReactNode }) {
-  return (
-    <section className="min-w-0 rounded-xl border border-line bg-surface p-5">
-      <header className="mb-4 flex items-center justify-between gap-2">
-        <h3 className="text-[15px] font-semibold">{title}</h3>
-        <See view={view} />
-      </header>
-      {children}
-    </section>
-  );
+  return <Section title={title} aside={<See view={view} />}>{children}</Section>;
 }
 
 // 합산 언급률 (응답 수 가중)
@@ -81,7 +73,7 @@ const pool = (rows: Rate[]) => {
 
 // 빌드 때 미리 그리지 않는다 (매일 측정 화면과 같은 이유). 결과는 load()의 캐시가 30분 잡는다.
 export default function Page() {
-  return <Suspense fallback={<main className="mx-auto max-w-[1100px] px-4 pt-8 md:px-8"><div className="skeleton h-[480px] rounded-xl" /></main>}><Insights /></Suspense>;
+  return <Suspense fallback={<main className="mx-auto max-w-[1400px] px-4 pt-0 md:px-8"><div className="skeleton h-[480px] rounded-lg" /></main>}><Insights /></Suspense>;
 }
 
 async function Insights() {
@@ -102,38 +94,31 @@ async function Insights() {
   ];
 
   return (
-    <main className="mx-auto max-w-[1100px] px-4 pb-24 pt-8 md:px-8">
-      <PageHeader eyebrow="작업 흐름" title="기회 찾기" />
+    <main className="mx-auto max-w-[1400px] px-4 pb-24 pt-0 md:px-8">
 
-      <dl className="grid grid-cols-2 gap-4 rounded-xl border border-line bg-surface p-5 md:grid-cols-4">
-        {stats.map((x) => (
-          <div key={x.title}>
-            <dt className="text-xs text-ink-2">{x.title}</dt>
-            <dd className="mt-1 text-[22px] font-semibold tabular-nums">{x.value}</dd>
-            {x.sub && <dd className="text-xs tabular-nums text-ink-3">{x.sub}</dd>}
-          </div>
-        ))}
-      </dl>
+      <StatRow>
+        {stats.map((x) => <Stat key={x.title} label={x.title} value={x.value}>{x.sub && <span className="tabular-nums">{x.sub}</span>}</Stat>)}
+      </StatRow>
 
       <Opportunities gaps={gaps} />
 
-      <h2 className="mt-10 text-[17px] font-semibold">근거</h2>
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      <h2 className="mt-14 border-t border-line pt-8 text-[13px] font-medium text-ink-3">근거</h2>
+      <div className="mt-6 grid gap-x-12 gap-y-12 lg:grid-cols-2">
         <Panel title="단계별 언급률" view={{ m: "mention", x: "stage", s: "market", v: "heat" }}>
-          <table className="w-full text-[13px] tabular-nums">
+          <table className="tbl">
             <thead>
-              <tr className="border-b border-line text-left text-xs text-ink-3">
-                <th className="py-2 font-normal">시장</th>
-                {STAGES.map((s) => <th key={s} className="py-2 text-right font-normal">{valueLabel("stage", s)}</th>)}
+              <tr>
+                <th>시장</th>
+                {STAGES.map((s) => <th key={s} className="num">{valueLabel("stage", s)}</th>)}
               </tr>
             </thead>
             <tbody>
               {MARKETS.map((m) => (
-                <tr key={m} className="border-b border-line last:border-0">
-                  <td className="py-2">{valueLabel("market", m)}</td>
+                <tr key={m}>
+                  <td>{valueLabel("market", m)}</td>
                   {STAGES.map((s) => {
                     const v = cell(m, s)?.v ?? 0;
-                    return <td key={s} className={`py-2 text-right ${v >= 0.03 ? "font-semibold" : v < 0.005 ? "text-ink-3" : ""}`}>{pct(v)}</td>;
+                    return <td key={s} className={`num ${v >= 0.03 ? "font-semibold" : v < 0.005 ? "text-ink-3" : ""}`}>{pct(v)}</td>;
                   })}
                 </tr>
               ))}
@@ -147,7 +132,7 @@ async function Insights() {
               <li key={t.topic} className="grid grid-cols-[96px_1fr_48px] items-center gap-3">
                 <span className="truncate">{valueLabel("topic", t.topic)}</span>
                 <span className="h-1.5 rounded-full bg-surface-2">
-                  <span className="block h-1.5 rounded-full bg-[var(--s1)]" style={{ width: `${(t.v / maxTopic) * 100}%` }} />
+                  <span className="block h-1.5 rounded-full bg-accent" style={{ width: `${(t.v / maxTopic) * 100}%` }} />
                 </span>
                 <span className="text-right tabular-nums text-ink-2">{pct(t.v)}</span>
               </li>
@@ -160,7 +145,7 @@ async function Insights() {
             {byEngine.map((e) => (
               <div key={e} className="grid grid-cols-[120px_1fr] gap-3">
                 <dt className="font-medium">{valueLabel("engine", e)}</dt>
-                <dd className="text-ink-2">{engines.filter((x) => x.engine === e).map((x) => `${x.domain} ${num(x.k)}`).join(" · ")}</dd>
+                <dd className="text-ink-2">{engines.filter((x) => x.engine === e).map((x) => `${x.domain} ${num(x.k)}`).join(", ")}</dd>
               </div>
             ))}
           </dl>

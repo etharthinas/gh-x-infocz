@@ -52,7 +52,7 @@ export function FilterBar({ filters, onChange }: { filters: Filters; onChange: (
         const neg = k.startsWith("!");
         const key = k.replace(/^!/, "");
         return (
-          <span key={k} className="inline-flex items-center gap-1 rounded-full border border-line bg-surface-2 py-1 pl-3 pr-1.5 text-xs">
+          <span key={k} className="inline-flex items-center gap-1 rounded-md bg-surface-2 py-1 pl-2.5 pr-1.5 text-xs">
             <span className="text-ink-3">{AXIS[key]?.label}{neg ? " 제외" : ""}</span>
             <span className="max-w-64 truncate text-ink">{v.map((x) => valueLabel(key, x)).join(", ")}</span>
             <button onClick={() => remove(k)} className="rounded-full p-0.5 text-ink-3 hover:bg-line hover:text-ink" aria-label="필터 지우기">
@@ -64,12 +64,12 @@ export function FilterBar({ filters, onChange }: { filters: Filters; onChange: (
       <div className="relative" ref={ref}>
         <button
           onClick={() => setOpen((o) => !o)}
-          className="inline-flex items-center gap-1 rounded-full border border-dashed border-line px-3 py-1 text-xs text-ink-2 hover:border-ink-3 hover:text-ink"
+          className="btn-text inline-flex items-center gap-1 px-1 py-1 text-xs"
         >
           <Plus size={12} /> 필터
         </button>
         {open && (
-          <div className="fade-in absolute left-0 top-9 z-30 flex h-80 w-[min(520px,calc(100vw-2rem))] overflow-hidden rounded-xl border border-line bg-surface shadow-[0_16px_40px_rgb(20_20_15/0.14)]">
+          <div className="fade-in absolute left-0 top-9 z-30 flex h-80 w-[min(520px,calc(100vw-2rem))] overflow-hidden rounded-xl border border-line bg-surface shadow-card">
             <div className="w-44 shrink-0 overflow-y-auto border-r border-line py-2">
               {GROUPS.map((g) => (
                 <div key={g} className="mb-2">
@@ -81,7 +81,7 @@ export function FilterBar({ filters, onChange }: { filters: Filters; onChange: (
                       className={`block w-full px-3 py-1.5 text-left text-[13px] ${axis === a.key ? "bg-accent-soft text-accent" : "text-ink-2 hover:bg-surface-2"}`}
                     >
                       {a.label}
-                      {filters[a.key] ? <span className="ml-1 text-accent">·{filters[a.key].length}</span> : null}
+                      {filters[a.key] ? <span className="ml-1 tabular-nums text-accent">{filters[a.key].length}</span> : null}
                     </button>
                   ))}
                 </div>

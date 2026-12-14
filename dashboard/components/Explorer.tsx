@@ -1,5 +1,4 @@
 "use client";
-import { PageHeader } from "./PageHeader";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { VISIBLE_AXES, AXIS, METRIC, METRICS, OTHER, valueLabel, type Filters } from "@/lib/axes";
@@ -7,6 +6,7 @@ import { PRESETS, queryToView, viewToQuery, type View } from "@/lib/view";
 import { CaseDrawer } from "./CaseDrawer";
 import { Chart, fmt, type Pick, type Row } from "./Chart";
 import { FilterBar } from "./FilterBar";
+import { Seg, Stat, StatRow } from "./ui";
 
 type Kpi = { responses: number; mention: number | null; own: number | null; citations: number | null; last: string | null };
 const GROUPS = [...new Set(VISIBLE_AXES.map((a) => a.group))];
@@ -31,7 +31,7 @@ function AxisSelect({ value, onChange, allowNone, exclude, label }: { value: str
       aria-label={label}
       value={value}
       onChange={(e) => onChange(e.target.value)}
-      className="w-full rounded-lg border border-line bg-surface py-2 pl-3 pr-8 text-[14px] font-medium text-ink hover:border-ink-3 focus:outline-2 focus:outline-accent"
+      className="field w-full pr-8 font-medium"
     >
       {allowNone && <option value="">비교 안 함</option>}
       {GROUPS.map((g) => (
@@ -83,7 +83,7 @@ export function Explorer() {
     };
     add(view.x, xv, shownX);
     if (view.s && sv) add(view.s, sv, shownS);
-    const title = [valueLabel(view.x, xv), view.s && sv ? valueLabel(view.s, sv) : null].filter(Boolean).join(" · ");
+    const title = [valueLabel(view.x, xv), view.s && sv ? valueLabel(view.s, sv) : null].filter(Boolean).join(", ");
     setDrawer({ title, filters: f });
   };
 
@@ -108,45 +108,23 @@ export function Explorer() {
   })();
 
   return (
-    <main className="mx-auto max-w-[1400px] px-4 pb-24 pt-8 md:px-8">
-      <PageHeader eyebrow="분석 도구" title="탐색" />
-      <section className="grid grid-cols-2 gap-y-6 border-b border-line pb-8 md:grid-cols-4">
-        {[
-          { label: "수집한 AI 답변", sub: Object.keys(view.f).length ? "필터 적용됨" : "5개 엔진 전체", value: k ? `${k.responses.toLocaleString("ko-KR")}건` : null },
-          { label: "언급률", sub: METRIC.mention.hint, value: k ? fmt("mention", k.mention) : null },
-          { label: "자사 링크율", sub: METRIC.own.hint, value: k ? fmt("own", k.own) : null },
-          { label: "최근 수집", sub: "매시 7분에 갱신", value: k ? (k.last ? new Date(k.last).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "-") : null },
-        ].map((kpi, i) => (
-          <div key={kpi.label} className={`px-1 md:px-6 ${i ? "md:border-l md:border-line" : "md:pl-0"}`}>
-            <p className="text-xs text-ink-3">{kpi.label}</p>
-            {kpi.value == null ? (
-              <div className="skeleton mt-2 h-8 w-28 rounded" />
-            ) : (
-              <p className="mt-1 text-[28px] font-semibold tracking-tight tabular-nums">{kpi.value}</p>
-            )}
-            <p className="mt-1 max-w-[32ch] text-xs leading-snug text-ink-3">{kpi.sub}</p>
-          </div>
-        ))}
-      </section>
+    <main className="mx-auto max-w-[1400px] px-4 pb-24 pt-0 md:px-8">
+      <StatRow>
+        <Stat label="수집한 AI 답변" value={k ? `${k.responses.toLocaleString("ko-KR")}건` : null}>{Object.keys(view.f).length ? "필터 적용됨" : "10월 5개 엔진 측정"}</Stat>
+        <Stat label="언급률" value={k ? fmt("mention", k.mention) : null}>{k?.mention ? `AI 답변 ${Math.round(1 / k.mention).toLocaleString("ko-KR")}개 중 1개에 인포시즈 등장` : null}</Stat>
+        <Stat label="자사 페이지 인용률" value={k ? fmt("own", k.own) : null}>{k?.own ? `AI 답변 ${Math.round(1 / k.own).toLocaleString("ko-KR")}개 중 1개가 인포시즈 페이지 인용` : null}</Stat>
+        <Stat label="최근 수집" value={k ? (k.last ? new Date(k.last).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "-") : null}>매시 7분에 갱신</Stat>
+      </StatRow>
 
-      <section className="mt-8 rounded-2xl border border-line bg-surface p-4 md:p-6">
+      <section className="mt-8 border-b border-line pb-6">
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1fr)]">
           <Step n={1} title="지표">
             <div className="flex flex-wrap gap-x-4 gap-y-2">
               {METRIC_GROUPS.map((g) => (
                 <div key={g} className="flex items-center gap-1.5">
                   <span className="text-[11px] text-ink-3">{g}</span>
-                  <div className="flex rounded-lg border border-line p-0.5">
-                    {METRICS.filter((m) => m.group === g).map((m) => (
-                      <button
-                        key={m.key}
-                        onClick={() => set({ m: m.key })}
-                        className={`rounded-md px-2.5 py-1.5 text-[13px] transition active:scale-[0.97] ${view.m === m.key ? "bg-accent font-medium text-white" : "text-ink-2 hover:bg-surface-2 hover:text-ink"}`}
-                      >
-                        {m.label}
-                      </button>
-                    ))}
-                  </div>
+                  <Seg label={g} value={METRICS.some((m) => m.group === g && m.key === view.m) ? view.m : ""} onChange={(m) => set({ m })}
+                    options={METRICS.filter((m) => m.group === g).map((m) => [m.key, m.label] as const)} />
                 </div>
               ))}
             </div>
@@ -160,17 +138,7 @@ export function Explorer() {
             <div className="flex gap-2">
               <AxisSelect label="비교 항목" value={view.s} onChange={(s) => set({ s })} allowNone exclude={view.x} />
               {view.s && (
-                <div className="flex shrink-0 rounded-lg border border-line p-0.5 text-xs">
-                  {(["bar", "heat"] as const).map((v) => (
-                    <button
-                      key={v}
-                      onClick={() => set({ v })}
-                      className={`rounded-md px-2.5 ${view.v === v ? "bg-surface-2 font-medium text-ink" : "text-ink-3 hover:text-ink"}`}
-                    >
-                      {v === "bar" ? "막대" : "표"}
-                    </button>
-                  ))}
-                </div>
+                <div className="shrink-0"><Seg label="모양" value={view.v} onChange={(v) => set({ v })} options={[["bar", "막대"], ["heat", "표"]]} /></div>
               )}
             </div>
           </Step>
@@ -186,7 +154,7 @@ export function Explorer() {
           <button
             key={p.label}
             onClick={() => router.replace(`${pathname}?${viewToQuery({ s: "", v: "bar", f: {}, ...p.view })}`, { scroll: false })}
-            className="rounded-full bg-surface-2 px-3 py-1 text-xs text-ink-2 transition hover:bg-line hover:text-ink active:scale-[0.97]"
+            className="chip px-2.5 py-1 text-[12px] transition hover:bg-line hover:text-ink"
           >
             {p.label}
           </button>
@@ -195,7 +163,7 @@ export function Explorer() {
 
       <section className="mt-10">
         <div className="mb-6">
-          <h2 className="text-xl font-semibold tracking-tight">
+          <h2 className="h-section">
             {AXIS[view.x].label}별 {metric.label}
             {view.s ? <span className="text-ink-2">, {AXIS[view.s].label}로 비교</span> : null}
           </h2>
@@ -211,7 +179,7 @@ export function Explorer() {
           )}
         </div>
         {error ? (
-          <p className="rounded-lg border border-line px-4 py-10 text-center text-sm text-ink-2">데이터를 불러오지 못했어요. ({error})</p>
+          <p className="py-10 text-sm text-ink-2">데이터를 불러오지 못했어요. ({error})</p>
         ) : !data ? (
           <div className="space-y-2">
             {Array.from({ length: 8 }, (_, i) => <div key={i} className="skeleton h-7 rounded" style={{ width: `${90 - i * 8}%` }} />)}

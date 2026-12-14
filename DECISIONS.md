@@ -17,3 +17,16 @@ Numbers and decisions for the Infocz GEO project. Claude keeps this file.
 - Panel batches (`panel-*`) are left out of the overview, explorer, prompts, cases and gap screens unless a batch is chosen. They are Claude-only and over-sample hit queries. Before this, the overview's Claude line read 12–17% in December.
 - 2026-12-14 (Jay): the 현황 trend chart shows only repeated measurements. The October baseline was a one-off crawl, so it no longer appears on a date axis. The chart now shows only the Claude daily panel, at its weighted full-set rate (12/9–12/14: 2.8–4.7%). The KPIs, 경쟁 구도 and 출처 still use the baseline.
 - 2026-12-14: 기회 찾기 took 6.7s on a first visit, 4.9s of it computing the gap segments. They are now the materialized view `dash.gap`, refreshed hourly with `dash.refresh()` (0.1s to read). First visits measured locally: 기회 찾기 1.8s, 변화 추적 1.7s (was 2.1s); cached visits 0.04s.
+
+## Dashboard look and wording (2026-12-14, PR feat/infocz-unified-ui)
+
+- Jay: every page should share one set of components in Infocz's style. Implemented as the 변화 추적 layout everywhere: white canvas, big-number row split by hairlines, sections without boxes, tables with hairlines only, ink-filled primary buttons, grey segmented toggles, 4/6/8px corners, Pretendard. The blog list and topic pages lost their separate blog.infocz.ai theme; only the article body (`.prose-blog`) keeps it, as a preview of the real post.
+- Jay didn't understand 가시성 / 점유율 / 순위. Renamed everywhere: 가시성 → 언급률, 평균 순위 → 언급될 때 순위 (shown as "1.7번째"), 점유율 → 업체 언급 점유율, 자사 링크율 → 자사 페이지 인용률. Each KPI also says what the number means in counts ("AI 답변 75개 중 1개에 인포시즈 등장").
+- The 현황 trend chart had an 엔진별 toggle, but the daily panel is Claude-only, so it drew one line. The toggle is now 인포시즈 / 경쟁사와 비교. Engine filters and per-engine columns stay where the data is the five-engine October baseline (KPIs, 질문별 결과, 탐색).
+- Logo: the INFOCZ wordmark from infocz.ai's header SVG, with "GEO" beside it. Favicon: the ring-and-dot mark. Tab title "<page> | INFOCZ GEO".
+- 2026-12-14 (Jay: "탭 7개 다 의미 있어? 없으면 합쳐"): the sidebar has 4 items, each with underline tabs.
+  - 현황: 매일 측정 (was 변화 추적, now `/`) and 10월 측정 (the old 현황, now `/baseline`). Its trend chart was the daily panel again, so it was removed. `/daily` redirects to `/`.
+  - 기회 찾기: unchanged.
+  - 글 작업: 주제, 작성 가이드, 팩트 시트 (the guide was its own menu item; the fact sheet was only reachable by a link).
+  - 분석: 질문별 (was 질문별 결과) and 항목별 (was 탐색). Both slice the October baseline.
+- The sidebar folds to an icon rail with ⌘S / Ctrl+S (not while typing) or its button, as in the GH admin. The state is kept in localStorage and applied before first paint.
