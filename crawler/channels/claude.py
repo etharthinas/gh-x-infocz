@@ -8,9 +8,11 @@ claude.ai는 headless 브라우저에 Cloudflare 403을 주므로 xvfb-run으로
 - 답변 스트림(ConversationService/StreamTimeline)은 바이너리 protobuf라, 답변이 끝난 뒤 페이지 안에서
   대화 JSON(GET chat_conversations/<id>?tree=True&rendering_mode=messages&render_all_tools=true)을 받아 읽는다.
       model                                  모델 (예: claude-opus-5-5)
-      content[type=tool_use name=web_search] input.query → fanout
-      content[type=tool_result].content[]    검색 결과 (knowledge: url, title) → 직전 검색어와 연결
-      content[type=text].citations[]         답변에 실제로 단 인용
+      content[type=tool_use name=web_search|WebSearch] input.query → fanout
+      content[type=tool_result].content[]    검색 결과 → 직전 검색어와 연결. 예전 형식은 knowledge(url, title),
+                                             2026-12-10부터(WebSearch)는 text 한 덩어리에 "제목\nURL" 쌍
+      content[type=text].citations[]         답변에 실제로 단 인용. 2026-12-10부터는 비어 있어, 답변 끝 "Sources:"
+                                             목록·본문 마크다운 링크, 없으면 화면의 [data-citations] 칩 링크를 인용으로 본다
 - 웹 검색은 계정 설정(enabled_web_search)을 따른다. settings.web_search에 남긴다.
 """
 
@@ -28,9 +30,13 @@ _INPUT = ("div[contenteditable=true][data-testid=chat-input]:visible, div.ProseM
           "[contenteditable=true]:visible")
 _TURN = "[data-testid=assistant-message]"
 _MODEL = "[data-testid=model-selector-dropdown]"
-_SEARCH_TOOLS = ("web_search", "brave_search", "search")
+_SEARCH_TOOLS = ("web_search", "WebSearch", "brave_search", "search")
+_URL_LINE = re.compile(r"^(https?://\S+)\s*$")
+_MD_LINK = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)")
 _CONVERSATION_ID = re.compile(r"/chat/([0-9a-f-]{36})")
 
+_DOM_CITATIONS_JS = ("e => [...e.querySelectorAll('[data-citations] a[href^=\"http\"]')]"
+                     ".map(a => [a.href, (a.innerText || '').trim()])")
 _FETCH_JS = "async u => { const r = await fetch(u); return [r.status, r.ok ? await r.json() : null]; }"
 
 
@@ -101,6 +107,9 @@ class ClaudeCrawler(BaseCrawler):
         tree = self._get(page, f"/api/organizations/{self._org(page)}/chat_conversations/{m.group(1)}"
                                "?tree=True&rendering_mode=messages&render_all_tools=true")
         net = parse_conversation(tree)
+        if not net["citations"]:
+            # 2026-12-10부터 대화 JSON의 citations가 비어 있다. 화면에는 [data-citations] 칩 링크로 남는다
+            net["citations"] = [Citation(url=u, title=t.split("\n")[0].strip() or None) for u, t in turn.evaluate(_DOM_CITATIONS_JS)]
 
         citations: dict[str, Citation] = {}
         for c in net["citations"]:
@@ -165,11 +174,16 @@ def parse_conversation(tree: dict[str, Any]) -> dict[str, Any]:
                 fanouts.append(q)
                 last_query = q
         elif btype == "tool_result":
+            if block.get("name") not in _SEARCH_TOOLS:
+                continue  # WebFetch·위젯 결과는 검색 결과가 아니다
             for item in block.get("content") or []:
-                if isinstance(item, dict) and item.get("url"):
-                    search_results.append({"url": item["url"], "title": item.get("title"), "query": last_query})
+                if not isinstance(item, dict):
+                    continue
+                hits = [(item["url"], item.get("title"))] if item.get("url") else _text_results(item.get("text") or "")
+                for url, title in hits:
+                    search_results.append({"url": url, "title": title, "query": last_query})
                     if last_query:
-                        url_query.setdefault(item["url"], last_query)
+                        url_query.setdefault(url, last_query)
         elif btype == "text":
             # 검색 사이사이의 진행 멘트("더 찾아볼게요")는 버리고 마지막 도구 호출 뒤의 텍스트만 답변으로 본다
             if last_tool_seen:
@@ -179,11 +193,29 @@ def parse_conversation(tree: dict[str, Any]) -> dict[str, Any]:
                 if url := c.get("url") or (c.get("metadata") or {}).get("url"):
                     citations.append(Citation(url=url, title=c.get("title"), snippet=c.get("cited_text")))
 
+    text = "".join(texts).strip() or None
+    if not citations and text:  # 새 형식: 인라인 인용 객체 없이 마크다운 링크("Sources:" 목록 포함)만 있다
+        citations = [Citation(url=url, title=title) for title, url in _MD_LINK.findall(text)]
+
     return {
         "model": tree.get("model"),
-        "text": "".join(texts).strip() or None,
+        "text": text,
         "fanouts": list(dict.fromkeys(fanouts)),
         "citations": citations,
         "search_results": search_results,
         "url_query": url_query,
     }
+
+
+def _text_results(text: str) -> list[tuple[str, str | None]]:
+    """WebSearch 결과 텍스트("제목\nURL\n\n제목\nURL…") → [(url, 제목)]."""
+    out: list[tuple[str, str | None]] = []
+    prev: str | None = None
+    for line in text.splitlines():
+        line = line.strip()
+        if m := _URL_LINE.match(line):
+            out.append((m.group(1), prev))
+            prev = None
+        elif line:
+            prev = line
+    return out
