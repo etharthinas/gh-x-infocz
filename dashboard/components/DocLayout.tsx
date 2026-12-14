@@ -1,29 +1,13 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { DocHead as H } from "@/lib/doc-heads";
 
-type H = { id: string; text: string; depth: 2 | 3 };
 const SEL = ".prose-blog h2, .prose-blog h3";
 
 // 긴 문서(작성 가이드·팩트 시트): 읽기 폭 본문 + 오른쪽에 따라오는 목차. 넓은 화면의 빈 오른쪽을 목차로 쓴다
-export function DocLayout({ children }: { children: ReactNode }) {
+export function DocLayout({ heads, children }: { heads: H[]; children: ReactNode }) {
   const body = useRef<HTMLDivElement>(null);
-  const [heads, setHeads] = useState<H[]>([]);
   const [on, setOn] = useState<string | null>(null);
-
-  // 본문이 바뀔 때마다(수정 후 새로 고침) 소제목을 다시 읽는다
-  useEffect(() => {
-    const el = body.current;
-    if (!el) return;
-    const read = () => {
-      // 본문 HTML은 건드리지 않는다(스트리밍 중인 본문에 id를 붙이면 하이드레이션이 어긋난다). 순서로 찾아간다
-      const hs = [...el.querySelectorAll<HTMLHeadingElement>(SEL)];
-      setHeads(hs.map((h, i) => ({ id: String(i), text: h.textContent ?? "", depth: h.tagName === "H2" ? 2 : 3 })));
-    };
-    read();
-    const mo = new MutationObserver(read);
-    mo.observe(el, { childList: true, subtree: true });
-    return () => mo.disconnect();
-  }, []);
 
   // 지금 읽는 구역: 화면 위쪽 3분의 1을 지난 마지막 소제목
   useEffect(() => {

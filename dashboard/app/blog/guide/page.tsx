@@ -1,6 +1,7 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { DocLayout } from "@/components/DocLayout";
+import { docHeads } from "@/lib/doc-heads";
 import { GuideEditor } from "@/components/GuideEditor";
 import { GuideEvidence } from "@/components/GuideEvidence";
 import { getGuide } from "@/lib/blog/guide";
@@ -12,18 +13,18 @@ async function Guide() {
   await connection(); // 빌드 때 DB를 읽지 않는다(편집 내용이 바로 보이게, 미리보기 배포에는 DB가 없음)
   const g = await getGuide();
   return (
-    <GuideEditor body={g.body_md} note={g.note} at={g.created_at}>
-      <GuideEvidence key={g.id ?? 0} html={renderGuide(g.body_md)} />
-    </GuideEditor>
+    <DocLayout heads={docHeads(g.body_md)}>
+      <GuideEditor body={g.body_md} note={g.note} at={g.created_at}>
+        <GuideEvidence key={g.id ?? 0} html={renderGuide(g.body_md)} />
+      </GuideEditor>
+    </DocLayout>
   );
 }
 
 export default function Page() {
   return (
     <main className="mx-auto max-w-[1400px] px-4 pb-32 pt-0 md:px-8">
-      <DocLayout>
-        <Suspense fallback={<div className="skeleton h-[480px] rounded-lg" />}><Guide /></Suspense>
-      </DocLayout>
+      <Suspense fallback={<div className="skeleton h-[480px] rounded-lg" />}><Guide /></Suspense>
     </main>
   );
 }
