@@ -163,6 +163,7 @@ select {
 .prose-blog ol { list-style: decimal; padding-left: 24px; }
 .prose-blog li { margin: 0 0 8px; }
 .prose-blog li > :is(ul, ol, p) { margin: 8px 0 0; }
+.prose-blog :is(h2, h3) { scroll-margin-top: 24px; }
 .prose-blog strong { color: var(--b-title); font-weight: 600; }
 .prose-blog a { color: var(--b-link); text-decoration: none; }
 .prose-blog a:hover { color: var(--b-link-hover); text-decoration: underline; text-underline-offset: 3px; }

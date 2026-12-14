@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { Suspense } from "react";
+import { DocLayout } from "@/components/DocLayout";
 import { GuideEditor } from "@/components/GuideEditor";
 import { GuideEvidence } from "@/components/GuideEvidence";
 import { getGuide } from "@/lib/blog/guide";
@@ -20,9 +21,9 @@ async function Guide() {
 export default function Page() {
   return (
     <main className="mx-auto max-w-[1400px] px-4 pb-32 pt-0 md:px-8">
-      <div className="max-w-[752px]">
+      <DocLayout>
         <Suspense fallback={<div className="skeleton h-[480px] rounded-lg" />}><Guide /></Suspense>
-      </div>
+      </DocLayout>
     </main>
   );
 }

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { valueLabel } from "@/lib/axes";
 import { PANEL } from "@/lib/panel";
 import { pct } from "@/lib/scope";
-import { LineChart, type Series } from "./LineChart";
+import { LineChart, type Point, type Series } from "./LineChart";
 import { HeaderActions } from "./SectionHeader";
 import { Section, Stat, StatRow } from "./ui";
 
@@ -130,9 +130,16 @@ export function Daily({ data }: { data: DailyData }) {
   const noSearch = done.filter((x) => (searchByDay[x.d] ?? 0) < x.q * 0.5).map((x) => x.d);
   const band = base ? noise(base.v, PANEL) : 0;
 
-  const series: Series[] = [
-    { key: "v", label: "인포시즈 언급률", color: "var(--accent)", points: new Map(days.map((x) => [x.d, { v: x.v, n: x.n }])) },
-  ];
+  // 측정 없는 날은 앞뒤로 가장 가까운 측정일(다 모은 날)을 날짜 거리로 이어 추정한다 (12/3 → 12/2·12/4 평균)
+  const points = new Map<string, Point>(days.map((x) => [x.d, { v: x.v, n: x.n }]));
+  for (const d of missing) {
+    const t = Date.parse(d);
+    const a = [...done].reverse().find((x) => x.d < d), b = done.find((x) => x.d > d);
+    if (!a || !b) continue;
+    const ta = Date.parse(a.d), tb = Date.parse(b.d);
+    points.set(d, { v: a.v + ((b.v - a.v) * (t - ta)) / (tb - ta), n: 0, est: true });
+  }
+  const series: Series[] = [{ key: "v", label: "인포시즈 언급률", color: "var(--accent)", points }];
 
   // 브랜드: 줄 9개를 겹치는 대신 순위표 + 작은 추세선
   const names = [...new Set(brands.map((b) => b.name))];
@@ -172,7 +179,7 @@ export function Daily({ data }: { data: DailyData }) {
                 <span className="font-semibold">검색한 답변이 절반 아래인 날 <span className="text-[var(--bad)]">{noSearch.map(dateLabel).join(", ")}</span></span>
               </p>
             )}
-            {missing.length > 0 && <p className="text-ink-2">측정 없는 날 {missing.map(dateLabel).join(", ")}</p>}
+            {missing.length > 0 && <p className="text-ink-2">측정 없는 날 {missing.map(dateLabel).join(", ")}  앞뒤 날로 추정해 차트에 점선으로 그렸어요.</p>}
           </div>
         </div>
       )}
