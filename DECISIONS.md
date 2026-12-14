@@ -1,0 +1,16 @@
+# DECISIONS
+
+Numbers and decisions for the Infocz GEO project. Claude keeps this file.
+
+## Daily panel (매일 측정)
+
+- Panel: 150 seed queries from 1,601 active seed queries, asked to Claude (claude.ai web, Opus 5.5, incognito) once a day around 09:05 KST. Batch `panel-YYYY-MM-DD`. Picked by `scripts/panel/select_panel.py` (branch feat/daily-upload-ghsnu): market × stage × hit/none strata, Neyman allocation (min 3 per stratum), one query per template, best of 3,000 draws on odd runs, checked on even runs.
+- Strata weights: hit strata weight ~1, none strata weight ~16. A plain panel average is not the full-set rate; use the weighted estimate.
+- As of 2026-12-14: 11 days measured (12/2, 12/4–5, 12/7–14); 12/3 and 12/6 missing.
+  - Plain panel mention rate 10.0–16.0% a day (Oct baseline, same 150 queries, Claude: 11.9%, n=1,500). The 95% noise band for one day at n=150 is ±5.2%p, so every day so far falls inside it.
+  - Weighted (full-set) estimate 2.6–4.7% a day (Oct baseline weighted 2.1%; actual Oct full-set Claude rate 1.85%, n=16,010).
+- 2026-12-10/11: claude.ai renamed its search tool `web_search` → `WebSearch`, returns results as plain text, and leaves `citations` empty in the conversation JSON. Our parser dropped every fanout and citation (gh_claude_01 from 12/10, all accounts from 12/11). Claude kept searching (≈120 of 150 answers a day).
+  - Fixed 2026-12-14 (fix/claude-websearch, also installed on the collector): the parser reads `WebSearch`. When the JSON has no citations, citations come from the answer's on-page `[data-citations]` links. A live probe got 6 citations, 6 fanouts, 5 citations linked to their fanout.
+  - Backfill (scripts/backfill_claude_search.py), written 2026-12-14: 548 answers from 12/10–12/14 got 2,466 fanouts back. Citations for 12/10 (gh_claude_01)–12/14 can't be recovered: they were never in the JSON, and successful runs don't keep HTML. Only 4 came back, from "Sources:" lists.
+- Daily page (2026-12-14): a day is flagged when under half its answers searched or had citations. 자사 인용률 is left empty on flagged days. Citation domains use the last unflagged day.
+- Panel batches (`panel-*`) are left out of the overview, explorer, prompts, cases and gap screens unless a batch is chosen. They are Claude-only and over-sample hit queries. Before this, the overview's Claude line read 12–17% in December.
