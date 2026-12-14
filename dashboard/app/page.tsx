@@ -20,13 +20,15 @@ function run<T>(text: string) {
 async function load(): Promise<DailyData> {
   "use cache: remote";
   cacheLife({ stale: 300, revalidate: 1800, expire: 86400 });
-  // 두 번에 나눠 돌린다 (풀 3개). 전체 환산(가중) 언급률은 층 가중치를 values로 넘겨 SQL에서 바로 낸다
+  // 두 번에 나눠 돌린다 (풀 3개). 패널은 언급이 잦은 층을 일부러 많이 뽑았으므로 모든 비율(언급률·자사 인용률·순위·브랜드)을
+  // 층 가중치로 환산해 전체 1,601개 질문 기준으로 낸다. 가중치 없이 내면 인포시즈가 부풀려진다 (12/14: 그대로 2위, 환산하면 14위)
   const W = `w(query_id, w) as (values ${Object.entries(PANEL_WEIGHT).map(([id, w]) => `(${Number(id)}, ${Number(w)}::float8)`).join(", ")})`;
   const [days, baseRows, queries] = await Promise.all([
-    run<DailyData["days"][number] & { wv: number }>(`with ${W}
+    run<DailyData["days"][number]>(`with ${W}
       select substr(batch, 7) as d, count(*)::int as n, count(distinct query_id)::int as q,
-        avg(mentioned::int)::float8 as v, avg(own_cited::int)::float8 as own, avg(infocz_rank) filter (where mentioned)::float8 as rank,
-        sum(w.w * mentioned::int) / nullif(sum(w.w), 0) as wv
+        sum(coalesce(w.w, 1) * mentioned::int) / nullif(sum(coalesce(w.w, 1)), 0) as v,
+        sum(coalesce(w.w, 1) * own_cited::int) / nullif(sum(coalesce(w.w, 1)), 0) as own,
+        sum(coalesce(w.w, 1) * infocz_rank) filter (where mentioned) / nullif(sum(coalesce(w.w, 1)) filter (where mentioned), 0) as rank
       from dash.response_fact left join w using (query_id) where ${P} group by 1 order by 1`),
     // 같은 150개 질문의 10월 Claude: 질문별 언급률과 답변 수 (단순·가중 기준선 둘 다 여기서 낸다)
     run<{ id: number; v: number; n: number }>(`select query_id::int as id, avg(mentioned::int)::float8 as v, count(*)::int as n
@@ -45,13 +47,13 @@ async function load(): Promise<DailyData> {
       order by sum(p.v) desc, b.v desc nulls last`),
   ]);
   const [brands, domains, cites] = await Promise.all([
-    run<{ d: string; name: string; role: string; v: number }>(`
-      with r as (select response_id, substr(batch, 7) as d from dash.response_fact where ${P}),
-           t as (select d, count(*) as n from r group by 1),
-           top as (select name from dash.brand_mention where response_id in (select response_id from r)
-                   group by name, role order by (role = 'self') desc, count(*) desc limit 9)
-      select r.d, m.name, m.role, count(distinct m.response_id)::float8 / t.n as v
-      from r join dash.brand_mention m using (response_id) join t using (d)
+    run<{ d: string; name: string; role: string; v: number }>(`with ${W},
+           r as (select response_id, substr(batch, 7) as d, coalesce(w.w, 1) as w from dash.response_fact left join w using (query_id) where ${P}),
+           m as (select distinct response_id, name, role from dash.brand_mention where response_id in (select response_id from r)),
+           t as (select d, sum(w) as n from r group by 1),
+           top as (select m.name from m join r using (response_id) group by m.name, m.role order by (m.role = 'self') desc, sum(r.w) desc limit 9)
+      select r.d, m.name, m.role, sum(r.w) / t.n as v
+      from r join m using (response_id) join t using (d)
       where m.name in (select name from top) group by 1, 2, 3, t.n order by 1`),
     run<{ domain: string; k: number; own: boolean; d: string }>(`
       select c.domain, count(*)::int as k, bool_or(c.is_infocz) as own, substr(max(f.batch), 7) as d
@@ -67,15 +69,14 @@ async function load(): Promise<DailyData> {
       from dash.response_fact f left join c using (response_id) left join dash.response_search s using (response_id)
       where f.${P} group by 1 order by 1`),
   ]);
-  const weighted = Object.fromEntries(days.map((r) => [r.d, r.wv ?? 0]));
   const bn = baseRows.reduce((a, r) => a + r.n, 0);
-  const base = { n: bn, v: bn ? baseRows.reduce((a, r) => a + r.v * r.n, 0) / bn : 0 };
   let num = 0, den = 0;
   for (const r of baseRows) if (PANEL_WEIGHT[r.id]) { num += PANEL_WEIGHT[r.id] * r.v; den += PANEL_WEIGHT[r.id]; }
-  const baseW = den ? num / den : undefined;
+  // 10월 기준도 같은 가중치로 환산한다 (매일 측정과 같은 잣대)
+  const base = den ? { n: bn, v: num / den } : undefined;
   const citesByDay = Object.fromEntries(cites.map((c) => [c.d, c.k]));
   const searchByDay = Object.fromEntries(cites.map((c) => [c.d, c.s]));
-  return JSON.parse(JSON.stringify({ days, base, queries, brands, domains, weighted, baseW, citesByDay, searchByDay }));
+  return JSON.parse(JSON.stringify({ days, base, queries, brands, domains, citesByDay, searchByDay }));
 }
 
 // 빌드 때 미리 그리지 않는다 (무거운 쿼리가 빌드 워커끼리 커넥션 풀을 다투다 시간 초과). 요청 때 그리고 결과는 위 캐시가 30분 잡는다.
