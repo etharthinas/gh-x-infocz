@@ -51,7 +51,9 @@ export class Q {
   where(f: Filters, extra: string[] = []) {
     const w = Object.entries(f).map(([k, v]) => (k.startsWith("!") ? `not coalesce(${this.match(k.slice(1), v)}, false)` : this.match(k, v)));
     w.push(...extra);
-    return w.length ? `where ${w.join(" and ")}` : "";
+    // 매일 측정(panel-*)은 Claude 하나에 언급이 잦은 질문을 일부러 많이 뽑은 표본이라, 회차를 직접 고르지 않으면 뺀다
+    if (!Object.keys(f).some((k) => k.replace(/^!/, "") === "batch")) w.push("batch not like 'panel-%'");
+    return `where ${w.join(" and ")}`;
   }
   // 수집일 범위 (YYYY-MM-DD, 양 끝 포함)
   dates(from: string | null, to: string | null) {

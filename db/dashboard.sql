@@ -7,7 +7,7 @@
 
 create schema if not exists dash;
 
-drop view if exists dash.response_detail, dash.citation_detail, dash.mention_detail, dash.brand_mention, dash.query_dim;
+drop view if exists dash.response_detail, dash.citation_detail, dash.mention_detail, dash.brand_mention, dash.query_dim, dash.response_search;
 drop materialized view if exists dash.citation_fact;
 drop materialized view if exists dash.response_fact;
 
@@ -94,6 +94,11 @@ where e.role in ('self', 'competitor') and m.response_id in (select response_id 
 
 create or replace view dash.query_dim as
 select q.id as query_id, q.query_text from queries q where q.id in (select query_id from dash.response_fact);
+
+-- 수집 점검(변화 추적 화면): 답변마다 엔진이 날린 하위 검색어 수. 0이 이어지면 검색 결과를 못 읽고 있다는 뜻
+create or replace view dash.response_search as
+select f.response_id, count(*)::int as fanouts
+from response_fanouts f where f.response_id in (select response_id from dash.response_fact) group by 1;
 
 -- 블로그 키워드 근거(dashboard/lib/blog/keywords.ts): 질문군(시장 × 단계 × 인용 페이지 주제)별로 엔진이 팬아웃 검색에
 -- 덧붙인 용어(질문 원문에 없는 단어·인접 두 단어)와 그 근거 수치. 2개 이상 질문에서 나온 용어만.

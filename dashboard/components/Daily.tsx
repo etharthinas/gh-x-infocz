@@ -16,6 +16,7 @@ export type DailyData = {
   weighted: Record<string, number>;
   baseW: number | undefined;
   citesByDay: Record<string, number>;
+  searchByDay: Record<string, number>; // 하위 검색어가 하나라도 있는 답변 수
 };
 
 type Q = DailyData["queries"][number];
@@ -133,7 +134,7 @@ function QueryList({ items, shown, empty }: { items: Q[]; shown: string[]; empty
 }
 
 export function Daily({ data }: { data: DailyData }) {
-  const { days, base, queries, brands, domains, weighted, baseW, citesByDay } = data;
+  const { days, base, queries, brands, domains, weighted, baseW, citesByDay, searchByDay } = data;
   const [allOpen, setAllOpen] = useState(false);
   if (!days.length) return <p className="text-ink-2">아직 측정 데이터가 없어요.</p>;
 
@@ -144,8 +145,10 @@ export function Daily({ data }: { data: DailyData }) {
   const dates = allDates(days[0].d, days[days.length - 1].d);
   const measured = new Set(days.map((x) => x.d));
   const missing = dates.filter((d) => !measured.has(d));
-  // 수집 점검: 다 모은 날인데 인용이 0건이면 크롤러가 인용을 못 읽고 있다는 뜻
-  const noCites = done.filter((x) => !citesByDay[x.d]).map((x) => x.d);
+  // 수집 점검: 평소 하루 인용은 수백 건이다. 답변 수의 절반도 안 되면 크롤러가 인용을 못 읽고 있다는 뜻
+  const noCites = done.filter((x) => (citesByDay[x.d] ?? 0) < x.q * 0.5).map((x) => x.d);
+  // 평소 150개 중 110개 넘게 검색한다. 절반 아래로 떨어지면 검색어를 못 읽고 있다는 뜻
+  const noSearch = done.filter((x) => (searchByDay[x.d] ?? 0) < x.q * 0.5).map((x) => x.d);
   const band = base ? noise(base.v, PANEL) : 0;
 
   const series: Series[] = [
@@ -181,14 +184,19 @@ export function Daily({ data }: { data: DailyData }) {
         }
       />
 
-      {(noCites.length > 0 || missing.length > 0) && (
+      {(noCites.length > 0 || noSearch.length > 0 || missing.length > 0) && (
         <div className="-mt-6 flex items-start gap-3 rounded-2xl border border-line bg-surface px-5 py-4 text-[14px] leading-relaxed">
           <WarningCircle size={18} weight="fill" className="mt-0.5 shrink-0 text-ink-3" />
           <div className="space-y-0.5">
             {noCites.length > 0 && (
               <p>
-                <span className="font-semibold">{dateLabel(noCites[0])}부터 인용 <span className="text-[var(--bad)]">0건</span></span>
-                <span className="text-ink-2">  자사 인용률과 인용 도메인이 이 날짜부터 비어 있어요.</span>
+                <span className="font-semibold">인용이 거의 안 잡힌 날 <span className="text-[var(--bad)]">{noCites.map(dateLabel).join(", ")}</span></span>
+                <span className="text-ink-2">  이 날은 자사 인용률을 비워 둬요.</span>
+              </p>
+            )}
+            {noSearch.length > 0 && (
+              <p>
+                <span className="font-semibold">검색한 답변이 절반 아래인 날 <span className="text-[var(--bad)]">{noSearch.map(dateLabel).join(", ")}</span></span>
               </p>
             )}
             {missing.length > 0 && <p className="text-ink-2">측정 없는 날 {missing.map(dateLabel).join(", ")}</p>}

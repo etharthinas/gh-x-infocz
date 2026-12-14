@@ -51,15 +51,20 @@ async function load(): Promise<DailyData> {
     run<{ domain: string; k: number; own: boolean; d: string }>(`
       select c.domain, count(*)::int as k, bool_or(c.is_infocz) as own, substr(max(f.batch), 7) as d
       from dash.citation_detail c join dash.response_fact f using (response_id)
-      where f.batch = (select max(f2.batch) from dash.response_fact f2 join dash.citation_detail c2 using (response_id) where f2.${P})
+      -- 인용을 제대로 모은 마지막 날 (답변 수의 절반 이상. 2026-12-10~ 인용을 못 읽은 날은 건너뛴다)
+      where f.batch = (select f2.batch from dash.response_fact f2 join dash.citation_detail c2 using (response_id) where f2.${P}
+                       group by 1 having count(*) >= 75 order by 1 desc limit 1)
       group by 1 order by 2 desc limit 12`),
   ]);
   // 전체 환산(가중) 언급률용 질문 × 날짜 언급률, 수집 점검용 날짜별 인용 수
   const [rates, cites] = await Promise.all([
     run<{ d: string; id: number; v: number }>(`select substr(batch, 7) as d, query_id::int as id, avg(mentioned::int)::float8 as v
       from dash.response_fact where ${P} group by 1, 2`),
-    run<{ d: string; k: number }>(`select substr(f.batch, 7) as d, count(c.response_id)::int as k
-      from dash.response_fact f left join dash.citation_detail c using (response_id) where f.${P} group by 1 order by 1`),
+    run<{ d: string; k: number; s: number }>(`with c as (select response_id, count(*) as n from dash.citation_detail
+                 where response_id in (select response_id from dash.response_fact where ${P}) group by 1)
+      select substr(f.batch, 7) as d, coalesce(sum(c.n), 0)::int as k, count(s.response_id)::int as s
+      from dash.response_fact f left join c using (response_id) left join dash.response_search s using (response_id)
+      where f.${P} group by 1 order by 1`),
   ]);
   const weighted: Record<string, number> = {};
   for (const d of new Set(rates.map((r) => r.d))) {
@@ -76,7 +81,8 @@ async function load(): Promise<DailyData> {
     baseW = den ? num / den : undefined;
   }
   const citesByDay = Object.fromEntries(cites.map((c) => [c.d, c.k]));
-  return JSON.parse(JSON.stringify({ days, base, queries, brands, domains, weighted, baseW, citesByDay }));
+  const searchByDay = Object.fromEntries(cites.map((c) => [c.d, c.s]));
+  return JSON.parse(JSON.stringify({ days, base, queries, brands, domains, weighted, baseW, citesByDay, searchByDay }));
 }
 
 // 빌드 때 미리 그리지 않는다 (무거운 쿼리가 빌드 워커끼리 커넥션 풀을 다투다 시간 초과). 요청 때 그리고 결과는 위 캐시가 30분 잡는다.
