@@ -15,7 +15,7 @@ function jumpToFlag(i: number) {
 }
 import type { Trace } from "@/lib/blog/guide-items";
 import { draftBlocks, renderMd } from "@/lib/blog/md";
-import { CHANNEL_LABEL, type Channel, type TopicSpec } from "@/lib/blog/types";
+import { CHANNEL_LABEL, REVIEW_LABEL, type Channel, type Review, type TopicSpec } from "@/lib/blog/types";
 
 const DERIVE_LABEL: Record<Channel, string> = { blog_en: "영문으로", blog_ko: "국문으로", naver: "네이버 블로그용", linkedin: "LinkedIn용" };
 import { TYPE } from "./Blog";
@@ -24,7 +24,7 @@ type Draft = {
   id: string; channel: Channel; version: number; parent_id: string | null; body_md: string | null;
   sources: { url: string; title: string }[]; feedback: string | null; checks: Check[]; notes: string | null;
   status: "writing" | "ready" | "approved" | "failed"; error: string | null; created_at: string; updated_at: string;
-  trace: Trace | null; fixed: boolean; manual: boolean; published_url: string | null; published_at: string | null;
+  trace: Trace | null; fixed: boolean; review: Review | null; manual: boolean; published_url: string | null; published_at: string | null;
 };
 type Data = { topic: { id: string; status: string; spec: TopicSpec; error: string | null }; drafts: Draft[] };
 const ORDER: Channel[] = ["blog_ko", "blog_en", "naver", "linkedin"];
@@ -207,6 +207,22 @@ export function BlogTopic({ id }: { id: string }) {
                     className="btn btn-line">가이드 반영 분석</button>
                 )}
               </div>
+              {draft.review && (draft.review.summary || draft.review.issues.length > 0) && (
+                <div>
+                  <h2 className="font-semibold">편집 검토</h2>
+                  {draft.review.summary && <p className="mt-2 text-ink-2">{draft.review.summary}</p>}
+                  {draft.review.issues.length > 0 && (
+                    <>
+                      <ul className="mt-2 space-y-1.5">
+                        {draft.review.issues.map((x, i) => (
+                          <li key={i} className="text-ink-2"><span className="text-ink">{REVIEW_LABEL[x.kind]}</span> · {x.where}: {x.problem}</li>
+                        ))}
+                      </ul>
+                      <p className="mt-1 text-[12px] text-ink-3">{draft.review.error ? "고쳐 쓰기에 실패해 진단만 남겼어요." : "위 문제를 고쳐 다시 쓴 본문이에요."}</p>
+                    </>
+                  )}
+                </div>
+              )}
               <div>
                 <h2 className="font-semibold">점검</h2>
                 <ul className="mt-2 space-y-1">
@@ -232,9 +248,15 @@ export function BlogTopic({ id }: { id: string }) {
                     );
                   })()}
                 </ul>
-                {draft.checks.some((c) => !c.ok) && (
-                  <button disabled={busy} onClick={() => post({ action: "fix" })} className="mt-2 btn btn-line">점검 항목 고치기</button>
-                )}
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {draft.checks.some((c) => !c.ok) && (
+                    <button disabled={busy} onClick={() => post({ action: "fix" })} className="btn btn-line">점검 항목 고치기</button>
+                  )}
+                  {(draft.status === "ready" || draft.status === "approved") && (
+                    <button disabled={busy} onClick={() => post({ action: "refresh" })} className="btn btn-line"
+                      title="지금 작성 가이드·팩트 시트로 새 버전을 만듭니다. 원본은 편집 검토까지 합니다">새 기준으로 다시 쓰기</button>
+                  )}
+                </div>
               </div>
               <form onSubmit={async (e) => { e.preventDefault(); if (await post({ action: "revise", feedback })) setFeedback(""); }}>
                 <label htmlFor="fb" className="font-semibold">수정 요청</label>

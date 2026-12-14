@@ -27,7 +27,7 @@ async function Replay({ params, searchParams }: Props) {
   // 함께 제안된 주제: 한 번의 제안 호출로 같은 시각(몇 초 차이)에 저장된다
   const [batch, drafts, segs, gaps, guide] = await Promise.all([
     bsql`select id, spec from blog.topics where spec ? 'title' and abs(extract(epoch from created_at - ${topic.created_at}::timestamptz)) < 120 order by id`,
-    bsql`select id, channel, version, parent_id, body_md, notes, sources, trace, fixed, status, created_at, updated_at
+    bsql`select id, channel, version, parent_id, body_md, notes, sources, trace, fixed, review, status, created_at, updated_at
          from blog.drafts where topic_id = ${id} order by id`,
     findSegments(),
     findGaps(),

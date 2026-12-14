@@ -2,18 +2,18 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkDraft, verifyCount } from "./check.ts";
 
-const para = "온톨로지는 데이터의 의미와 관계를 정의한 지식 구조입니다. 2025년 기준 기업의 30%가 도입을 검토합니다.";
+const para = "온톨로지는 데이터의 의미와 관계를 정의한 지식 구조입니다. [2025년 조사](https://example.com)에 따르면 기업의 30%가 도입을 검토합니다.";
 const good =
-  `# 온톨로지란 무엇일까?\n\n${para}\n\n` +
+  `# 온톨로지란\n\n${para}\n\n` +
   Array.from({ length: 6 }, (_, i) => `## 소제목 ${i + 1}\n\n${"본문 문장입니다. ".repeat(70)}`).join("\n\n") +
-  `\n\n| 구분 | 설명 |\n|---|---|\n| A | B |\n\n## 참고 자료\n\n- https://example.com`;
+  `\n\n| 구분 | 설명 |\n|---|---|\n| A | B |\n`;
 
 const byKey = (md: string, ch: Parameters<typeof checkDraft>[1]) =>
   Object.fromEntries(checkDraft(md, ch).map((c) => [c.key, c.ok]));
 
 test("good blog_ko passes all checks", () => {
   const r = byKey(good, "blog_ko");
-  assert.deepEqual(r, { title: true, answer_first: true, headings: true, table: true, numbers: true, length: true, banned: true });
+  assert.deepEqual(r, { title: true, title_one: true, answer_first: true, headings: true, question_headings: true, table: true, numbers: true, length: true, banned: true, bare_url: true });
 });
 
 test("missing table and banned word fail", () => {
@@ -65,7 +65,7 @@ test("headings: only 3 H2 fails blog_ko", () => {
 });
 
 test("references section is excluded from length and H2 count", () => {
-  const withRefs = good + "\n- https://x.example\n".repeat(200);
+  const withRefs = good + "\n## 참고 자료\n" + "\n- https://x.example\n".repeat(200);
   const base = Object.fromEntries(checkDraft(good, "blog_ko").map((c) => [c.key, c.detail]));
   const more = Object.fromEntries(checkDraft(withRefs, "blog_ko").map((c) => [c.key, c.detail]));
   assert.equal(more.length, base.length);
@@ -123,10 +123,50 @@ test("keyword checks: skipped without keywords, placement and stuffing guard", (
   assert.equal(r.kw_stuffing.ok, true);
   const stuffed = good.replace(/본문 문장입니다\. /g, "온톨로지 문장입니다. ");
   assert.equal(checkDraft(stuffed, "blog_ko", kws).find((c) => c.key === "kw_stuffing")!.ok, false);
-  const noTitle = good.replace("# 온톨로지란 무엇일까?", "# 무엇일까?");
+  const noTitle = good.replace("# 온톨로지란", "# 무엇일까?");
   assert.match(checkDraft(noTitle, "blog_ko", kws).find((c) => c.key === "kw_primary")!.detail, /제목에 없음/);
   // LinkedIn: 해시태그로 태그 자리 확인
   const li = "온톨로지는 데이터의 의미 구조입니다.\n두 번째 줄 30%.\n\n본문.\n\n#온톨로지 #지식구조";
   const tagKw = [{ ...kws[0], place: ["tags" as const] }, { ...kws[1], place: ["tags" as const] }];
   assert.equal(checkDraft(li, "linkedin", tagKw).find((c) => c.key === "kw_place")!.ok, true);
+});
+
+test("title must be one sentence", async () => {
+  const { titleParts } = await import("./check.ts");
+  assert.equal(titleParts("# 온톨로지란"), 1);
+  assert.equal(titleParts("# 온톨로지란 무엇일까? 기업 AI의 기반"), 2);
+  assert.equal(titleParts("# RAG vs 온톨로지: 어떤 조건에 맞을까"), 2);
+  assert.equal(titleParts("# GPT-5.5 성능 비교"), 1);
+  assert.equal(byKey(good.replace("# 온톨로지란", "# 온톨로지란 무엇일까? 개념 정리"), "blog_ko").title_one, false);
+});
+
+test("question headings capped at half", async () => {
+  const { isQuestion } = await import("./check.ts");
+  for (const h of ["## 무엇이 달라지나", "## 왜 필요할까", "## 온톨로지란 무엇인가", "## 어떻게 다른가요?", "## What is UEBA"]) assert.ok(isQuestion(h), h);
+  for (const h of ["## 온톨로지의 구성 요소", "## RAG만으로는 부족합니다", "## How to deploy UEBA", "## 도입 평가"]) assert.ok(!isQuestion(h), h);
+  let i = 0;
+  const qs = good.replace(/## 소제목 \d+/g, () => (i++ < 4 ? "## 무엇이 달라질까" : "## 정리"));
+  assert.equal(byKey(qs, "blog_ko").question_headings, false);
+});
+
+test("bare URLs fail, linked URLs pass", async () => {
+  const { bareUrls } = await import("./check.ts");
+  assert.deepEqual(bareUrls("[출처](https://a.com/x) 본문"), []);
+  assert.deepEqual(bareUrls("출처: https://a.com/x"), ["https://a.com/x"]);
+  assert.equal(byKey(good + "\n\n## 참고 자료\n\n- https://example.com", "blog_ko").bare_url, false);
+});
+
+test("forbidden product names are case-sensitive", async () => {
+  const { forbiddenNames } = await import("./check.ts");
+  const names = forbiddenNames("# 팩트\n\n- 쓰지 않는 표기: AXIOM, GORAG, MOONO\n");
+  assert.deepEqual(names, ["AXIOM", "GORAG", "MOONO"]);
+  const r = (md: string) => checkDraft(md, "blog_ko", undefined, undefined, names).find((c) => c.key === "product_names")!;
+  assert.equal(r(good.replace("온톨로지는", "Axiom은")).ok, true);
+  assert.equal(r(good.replace("온톨로지는", "AXIOM은")).ok, false);
+  assert.match(r(good + "\nGORAG 엔진").detail, /GORAG/);
+});
+
+test("link URLs do not count toward length", async () => {
+  const { measure } = await import("./check.ts");
+  assert.equal(measure("# T\n\n[가나](https://example.com/very/long/path)", "blog_ko").size, "# T\n\n[가나]".length);
 });

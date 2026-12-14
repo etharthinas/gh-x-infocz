@@ -46,3 +46,12 @@ Numbers and decisions for the Infocz GEO project. Claude keeps this file.
 - Link targets (Jay's pick): posts that really exist = blog.infocz.ai RSS (25 posts on 2026-12-14, re-synced when older than 6 h) + our posts marked 발행됨. Write, revise and derive prompts get a `<related_posts>` list (same language, excluding the topic's own posts) and are told to link 1–3 related posts inside body sentences.
 - New check `internal_links`: any link to blog.infocz.ai that is not in that list fails, and originals/네이버 need at least one link when 3+ candidates exist. A failure feeds the existing auto-fix.
 - Migration (db/blog.sql): `blog.posts`, `drafts.published_url/published_at/manual`, `topics.archived_from`, status `archived`. Applied to the DB on 2026-12-14 before merge.
+
+## Infocz blog feedback round 1 (2026-12-14, PR feat/blog-feedback)
+
+- Infocz sent 6 feedback items on our drafts. Jay's pick: do now the product-info fix (#6), title/voice/source rules (#2, #3, #5) and the editorial review step (#4). Hold the inblog/Notion export, meta fields and thumbnails (#1).
+- Product names and status live in one table at the top of the fact sheet ("제품 현황과 표기"). The guide points to it, and the "쓰지 않는 표기" line feeds an automatic check. Today: Axiom (not AXIOM); GORAG and MOONO are not operating.
+- Sources are inline hyperlinks in the body. There is no 참고 자료 list. `[확인 필요]` now also covers external facts that have one source, conflicting sources, derived numbers or rules that can change.
+- Titles are one sentence. At most half the H2s are questions. Other companies are named only when needed for a concept, an example or a source.
+- New originals get an Opus editorial review (topic fit, flow, redundancy, message, jargon), then one rewrite if issues were found: +1–2 Opus calls per original. Revisions and channel variants skip it.
+- Existing drafts: Jay chose "편집 검토까지" for all 24 unpublished drafts (17 originals, 7 variants), estimated $10–16, run after deploy via the new "새 기준으로 다시 쓰기" action.

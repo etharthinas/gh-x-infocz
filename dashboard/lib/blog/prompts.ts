@@ -10,8 +10,8 @@ import { CHANNEL_LABEL, deriveLang, type Channel, type TopicSpec } from "./types
 export async function systemPrompt() {
   return [
     "당신은 인포시즈(INFOCZ)의 콘텐츠 에디터다. 아래 작성 가이드와 팩트 시트를 지켜 글을 쓴다.",
-    "인포시즈에 관한 수치·고객·성과는 팩트 시트에 있는 것만 쓴다. 없으면 문장 끝에 [확인 필요: 무엇] (영문은 [verify: what])을 붙인다.",
-    "외부 사실은 웹 검색으로 확인한 것만 쓰고, 본문 끝 '## 참고 자료'(영문은 '## References')에 URL을 단다.",
+    "인포시즈에 관한 수치·고객·성과는 팩트 시트에 있는 것만 쓴다. 없으면 문장 끝에 [확인 필요: 무엇] (영문은 [verify: what])을 붙인다. 외부 사실도 가이드 4절에 해당하면(출처 하나뿐, 출처끼리 다름, 합치거나 계산한 수치, 바뀔 수 있는 규제) 같은 표시를 붙인다.",
+    "외부 사실은 웹 검색으로 확인한 것만 쓰고, 출처는 근거가 되는 구절에 [구절](URL) 하이퍼링크로 건다. URL 문자열을 본문에 드러내지 않고, 글 끝에 참고 자료 목록을 따로 만들지 않는다.",
     "가이드 항목 앞의 [1-3] 같은 표시는 항목 번호다. 본문에 옮겨 쓰지 않는다.",
     "<guide>\n" + numberedGuide((await getGuide()).body_md) + "\n</guide>",
     "<facts>\n" + (await getDoc("facts")).body_md + "\n</facts>",
@@ -29,6 +29,7 @@ export function topicsPrompt(gaps: Gap[], existing: string[], n = 5) {
     "- queries에는 입력 데이터의 질의 문장을 그대로 쓴다. rationale에는 입력 데이터의 수치를 인용한다.",
     "- keywords는 그 주제가 나온 질문군의 keywords 후보에서만 고른다(term·tier는 그대로). 가이드 9절에 따라 primary 하나와 secondary를 정하고 자리(place)를 배정한다. brand 후보는 comparison 유형일 때만 쓴다. why에는 후보 evidence의 수치를 인용한다. 후보가 없으면 빈 배열.",
     "- 제목·outline은 고른 키워드 배치(가이드 9절)를 반영한다. example은 엔진이 실제로 던진 팬아웃 검색어다.",
+    "- 제목은 한 문장으로 쓰고, 형태는 가이드 3절 '제목과 소제목'에 따라 주제와 목적에 맞게 고른다. 제안하는 주제들의 제목이 모두 질문형이 되지 않게 한다. outline의 질문형 소제목은 절반 이하로 한다.",
     "<gaps>\n" + JSON.stringify(gaps, null, 1) + "\n</gaps>",
     "<existing_titles>\n" + (existing.join("\n") || "(없음)") + "\n</existing_titles>",
   ].join("\n");
@@ -38,7 +39,8 @@ export function uploadPrompt(note: string, imageCount: number) {
   return [
     `사용자가 직접 올린 자료(이미지 ${imageCount}장, 메모)로 블로그 주제 하나를 만든다. 이미지는 긴 페이지 한 장을 위에서부터 자른 조각일 수 있다.`,
     "- brief: 자료에 담긴 인포시즈·제품 관련 사실, 주장, 기능, 단계 설명을 빠짐없이 옮긴다. 이미지 속 글자는 그대로 옮긴다. 'image or video' 같은 자리표시, 메뉴, 버튼 문구는 뺀다. 자료에 없는 내용은 넣지 않는다.",
-    "- title·question: 잠재 고객이 AI에게 물을 법한 질문이나 그 답으로 쓴다. 홍보 문구를 그대로 제목으로 쓰지 않는다.",
+    "- question: 잠재 고객이 AI에게 물을 법한 질문으로 쓴다.",
+    "- title: 그 질문에 답하는 글의 제목을 한 문장으로 쓴다. 형태는 가이드 3절 '제목과 소제목'을 따른다. 홍보 문구를 그대로 제목으로 쓰지 않는다.",
     "- queries: 측정 데이터가 없으므로, 이 글이 답할 예상 검색 질문 2~4개를 쓴다.",
     "- market·stage·type: 가이드 2절 표를 따른다. 보도자료형은 고르지 않는다.",
     "- rationale: 자료에서 무엇을 가져왔고 어떤 질문을 노리는지 2~3문장.",
@@ -78,10 +80,13 @@ const notesBlock = (notes: string) => "<research_notes>\n" + notes + "\n</resear
 export function researchPrompt(s: TopicSpec, channel: Channel) {
   return [
     `아래 주제로 ${CHANNEL_LABEL[channel]}을 쓰기 위한 조사 메모를 만든다. 본문은 쓰지 않는다.`,
-    "웹 검색으로 외부 사실을 확인한다: 용어 정의, 통계·시장 수치, 규제 조문, 경쟁 제품 사실, 업계 사례.",
+    "웹 검색으로 외부 사실을 확인한다: 용어 정의, 통계·시장 수치, 규제 조문, 업계 사례.",
+    "다른 기업의 제품·사례는 개념 설명이나 사례 제시에 꼭 필요한 것만 찾는다. 업계 사례는 가능하면 기업 이름 없이 쓸 수 있는 것(산업·규모로 설명되는 것)을 고른다.",
+    "글에 나올 전문 용어·표준·기관 이름은 '## 용어 풀이' 아래에 비전문가가 이해할 한두 문장 풀이로 적는다(출처가 있으면 붙인다).",
     "인포시즈 관련 사실은 팩트 시트에 있는 것만 적고 출처를 '팩트 시트'로 표시한다.",
     briefRule(s) && "brief의 내용은 출처를 'brief'로 표시해 옮겨 적고, 외부 사실 확인에 집중한다.",
     "형식: 주제별 마크다운 불릿. 사실 하나에 불릿 하나, 각 불릿 끝에 출처 URL을 붙인다. 확인하지 못한 것은 적지 않는다.",
+    "출처가 하나뿐인 사실은 불릿 끝에 (단일 출처), 출처끼리 수치·날짜가 다르면 (출처 간 차이: 무엇)을 붙인다. 본문 작성 때 [확인 필요] 표시의 근거가 된다.",
     "출력은 조사 메모만 쓴다. 앞뒤 설명·인사는 붙이지 않는다. 4,000자 이내.",
     spec(s),
   ].filter(Boolean).join("\n");
@@ -91,7 +96,8 @@ export function writePrompt(s: TopicSpec, channel: Channel, notes: string, posts
   return [
     `아래 주제로 ${CHANNEL_LABEL[channel]}을 쓴다. 가이드 5절의 '${s.type}' 유형 구조와 6절의 채널 규칙을 따른다.`,
     "웹 검색은 하지 않는다. 외부 사실은 아래 조사 메모에 있는 것만, 인포시즈 사실은 팩트 시트에 있는 것만 쓴다.",
-    "참고 자료에는 조사 메모의 URL을 쓴다.",
+    "출처 하이퍼링크는 조사 메모의 URL로만 건다. 조사 메모에 (단일 출처)·(출처 간 차이)로 표시된 사실을 쓰면 [확인 필요: 무엇]을 붙인다.",
+    "전문 용어는 조사 메모의 '용어 풀이'를 참고해, 처음 나올 때 쉬운 말로 풀어 쓴다(가이드 3절).",
     "가이드 8절 점검 항목을 모두 만족시킨다.",
     briefRule(s),
     langRule(channel),
@@ -126,7 +132,7 @@ export function derivePrompt(s: TopicSpec, channel: Channel, source: string, fro
   return [
     `아래 원본을 ${CHANNEL_LABEL[channel]}용으로 다시 쓴다. 가이드 6절의 해당 채널 규칙을 따른다.`,
     "원본에 없는 사실은 추가하지 않는다.",
-    channel === "naver" || channel === "linkedin" ? "원본 링크 자리에는 [원본 링크]라고 쓴다." : "참고 자료 섹션의 URL은 그대로 유지한다.",
+    channel === "naver" || channel === "linkedin" ? "원본 링크 자리에는 [원본 링크]라고 쓴다." : "본문의 출처 하이퍼링크는 그대로 유지한다. 원본에 참고 자료 목록이 있으면 각 출처를 근거 구절의 하이퍼링크로 옮기고 목록은 지운다.",
     channel === "linkedin" ? "" : "원본 본문의 블로그 글 링크는 유지한다." + (posts?.length ? " 언어가 바뀌어 맞는 글이 아래 목록에 없으면 링크를 지우고 글자만 남긴다.\n<related_posts>\n" + posts.map((p) => `- ${p.title} | ${p.url}`).join("\n") + "\n</related_posts>" : ""),
     translate
       ? (en
@@ -152,4 +158,42 @@ export function tracePrompt(guide: string, blocks: string[]) {
     ].join("\n"),
     user: blocks.map((b, i) => `<block i="${i}">\n${b}\n</block>`).join("\n"),
   };
+}
+
+// 편집 검토: 초안을 쓴 뒤 구성·흐름을 진단한다(고쳐 쓰기는 다음 단계에서 revisePrompt로)
+export function reviewPrompt(s: TopicSpec, channel: Channel, body: string) {
+  return [
+    `아래 ${CHANNEL_LABEL[channel]} 초안을 편집자로서 검토한다. 본문은 고치지 않고 진단만 한다.`,
+    "다음 네 가지와 용어 설명을 본다.",
+    "1. off_topic: 각 섹션이 글의 핵심 주제(topic의 question)와 작성 목적에 맞는가. 주제에서 벗어난 섹션이 있는가.",
+    "2. flow: 섹션 사이 연결이 자연스러운가. 앞 섹션이 다음 섹션의 질문을 낳는 순서인가. 순서를 바꾸거나 연결 문장이 필요한 곳이 있는가.",
+    "3. redundant: 불필요하거나 다른 섹션과 겹치는 내용이 있는가. 같은 말을 반복하는 요약 문단이 있는가.",
+    "4. message: 독자가 처음부터 끝까지 따라가며 핵심 메시지를 자연스럽게 이해할 수 있는가. 마지막 섹션이 글의 주장으로 맺는가.",
+    "5. jargon: 기술 배경지식이 없는 독자에게 설명 없이 나오는 전문 용어·표준·기관 이름이 있는가(가이드 3절).",
+    "- 실제로 고칠 가치가 있는 문제만 쓴다. 문제가 없으면 issues를 비운다. 사소한 문체 취향은 쓰지 않는다.",
+    "- fix는 새 사실을 추가하지 않고 구성·연결·삭제·풀어 쓰기로 해결하는 방법을 쓴다.",
+    "- 한국어로 쓴다.",
+    spec(s),
+    "<draft>\n" + body + "\n</draft>",
+  ].join("\n");
+}
+
+// 기존 초안을 바뀐 가이드에 맞출 때 덧붙이는 지시
+export const REFRESH_RULES = [
+  "이 초안은 작성 가이드가 바뀌기 전에 썼다. 지금 가이드에 맞게 다음도 고친다.",
+  "- 출처: 본문의 URL과 끝의 참고 자료 목록을 없애고, 각 출처를 근거가 되는 구절에 [구절](URL) 하이퍼링크로 건다(가이드 4절).",
+  "- 제목은 한 문장으로, 형태는 글 목적에 맞게. 질문형 소제목은 절반 이하(가이드 3절 '제목과 소제목').",
+  "- 전문 용어·표준·기관 이름은 처음 나올 때 쉬운 말로 풀어 쓴다(가이드 3절).",
+  "- 다른 기업 이름은 개념 설명·사례·출처에 꼭 필요한 곳만 남기고, 나머지는 방식·범주로 바꾼다.",
+  "- 제품명은 팩트 시트 '제품 현황과 표기'를 따른다. 운영하지 않는 제품은 문장에서 뺀다.",
+  "- 외부 사실 중 가이드 4절 기준에 해당하는 것에 [확인 필요: 무엇]을 붙인다.",
+].join("\n");
+
+export function reviewFeedback(issues: { kind: string; where: string; problem: string; fix: string }[], refresh = false) {
+  return [
+    refresh ? REFRESH_RULES : "",
+    issues.length ? "편집 검토에서 아래 문제가 나왔다. 이 문제들을 고친다. 섹션 순서를 바꾸거나 합치거나 빼도 된다." : "",
+    "사실·수치·출처 링크·[확인 필요] 표시·키워드 배치는 유지한다. 새 사실은 추가하지 않는다. 분량은 채널 범위 안에 둔다.",
+    ...issues.map((x) => `- [${x.kind}] ${x.where}: ${x.problem} → ${x.fix}`),
+  ].filter(Boolean).join("\n");
 }

@@ -34,7 +34,9 @@ export const verifyCount = (md: string) => verifyFlags(md).length;
 // 분량: en은 단어 수, 나머지는 글자 수. 참고 자료 섹션은 뺀다
 export function measure(raw: string, channel: Channel) {
   const body = splitFrontmatter(raw).body.split(/\n##\s*(참고 자료|References|Sources)\s*\n/)[0];
-  return { body, size: RULES[channel].unit === "words" ? body.split(/\s+/).filter(Boolean).length : body.length };
+  // 본문 하이퍼링크의 URL은 독자에게 보이지 않으므로 분량에서 뺀다
+  const text = body.replace(/\]\([^)]*\)/g, "]");
+  return { body, size: RULES[channel].unit === "words" ? text.split(/\s+/).filter(Boolean).length : text.length };
 }
 
 // 키워드 남용 기준: 한 키워드가 1,000자당 이 횟수를 넘으면 실패 (가이드 9절)
@@ -100,7 +102,30 @@ export function linkChecks(raw: string, channel: Channel, library?: string[]): C
   }];
 }
 
-export function checkDraft(raw: string, channel: Channel, keywords?: Keyword[], library?: string[]): Check[] {
+// 제목이 두 문장 이상이거나 콜론으로 이어 붙였는지 (가이드 3절 '제목과 소제목')
+export function titleParts(h1: string) {
+  return h1.replace(/^#\s+/, "").trim().split(/(?<=[.?!])\s+(?=\S)|\s*:\s+/).filter((x) => x.trim()).length;
+}
+
+// 질문형 소제목: 물음표로 끝나거나 의문형 어미로 끝난다
+export function isQuestion(h: string) {
+  const t = h.replace(/^#+\s*/, "").trim();
+  return /(\?|까|나요|는가|인가|은가|[되하지]나)$/.test(t) || (/^(what|why|how|which|when|is|are|can|does|do|should)\b/i.test(t) && !/^how to\b/i.test(t));
+}
+
+// 마크다운 링크 밖에 드러난 URL (가이드 4절: 출처는 하이퍼링크로)
+export function bareUrls(md: string) {
+  return md.replace(/\[[^\]]*\]\([^)]*\)/g, "").match(/https?:\/\/[^\s)>\]]+/g) ?? [];
+}
+
+// 팩트 시트 '- 쓰지 않는 표기: A, B' 줄. 대소문자를 구분한다(AXIOM은 막고 Axiom은 둔다)
+export function forbiddenNames(facts: string): string[] {
+  const m = facts.match(/^-\s*쓰지 않는 표기\s*[:：]\s*(.+)$/m);
+  return m ? m[1].split(/[,，]/).map((x) => x.trim()).filter(Boolean) : [];
+}
+const nameRegex = (n: string) => new RegExp(`(?<![A-Za-z0-9])${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z0-9])`, "g");
+
+export function checkDraft(raw: string, channel: Channel, keywords?: Keyword[], library?: string[], forbidden?: string[]): Check[] {
   const md = splitFrontmatter(raw).body;
   const r = RULES[channel];
   const { body, size } = measure(raw, channel);
@@ -110,12 +135,20 @@ export function checkDraft(raw: string, channel: Channel, keywords?: Keyword[], 
 
   if (channel !== "linkedin") {
     out.push({ key: "title", label: "H1 제목", ok: /^#\s+\S/.test(lines[0] ?? ""), detail: lines[0]?.slice(0, 80) ?? "" });
+    if (/^#\s+\S/.test(lines[0] ?? "")) {
+      const parts = titleParts(lines[0]);
+      out.push({ key: "title_one", label: "제목 한 문장", ok: parts === 1, detail: parts > 1 ? `${parts}개 문장·구절로 나뉨` : "" });
+    }
     // H1 다음 첫 비어 있지 않은 블록이 소제목·표·목록이 아닌 문단이어야 한다
     const first = body.split(/\n\s*\n/).slice(1).find((b) => b.trim()) ?? "";
     const isPara = !!first && !/^(#|\||[-*] |\d+\. )/.test(first.trim());
     out.push({ key: "answer_first", label: "첫 문단에 답", ok: isPara && (channel === "blog_en" ? first.split(/\s+/).filter(Boolean).length <= 120 : first.length <= 600), detail: first.slice(0, 120) });
   }
   out.push({ key: "headings", label: "소제목 수", ok: h2 >= r.h2[0] && h2 <= r.h2[1], detail: `${h2}개 (기준 ${r.h2[0]}~${r.h2[1]})` });
+  if (h2 >= 2) {
+    const q = lines.filter((l) => /^##\s/.test(l) && isQuestion(l)).length;
+    out.push({ key: "question_headings", label: "질문형 소제목", ok: q <= h2 / 2, detail: `${q}/${h2}개 (절반 이하)` });
+  }
   if (channel !== "linkedin") {
     out.push({ key: "table", label: "표", ok: /^[ \t]*\|?[ \t]*:?-+:?[ \t]*(\|[ \t]*:?-+:?[ \t]*)+\|?[ \t]*$/m.test(body), detail: "" });
   }
@@ -124,12 +157,22 @@ export function checkDraft(raw: string, channel: Channel, keywords?: Keyword[], 
   const lower = md.toLowerCase();
   const hit = BANNED.filter((w) => lower.includes(w.toLowerCase()));
   out.push({ key: "banned", label: "금지 표현", ok: hit.length === 0, detail: hit.join(", ") });
+  const urls = bareUrls(md);
+  out.push({ key: "bare_url", label: "출처 하이퍼링크", ok: urls.length === 0, detail: urls.length ? `URL 그대로 ${urls.length}곳` : "" });
+  if (forbidden?.length) {
+    const bad = forbidden.filter((n) => nameRegex(n).test(md));
+    out.push({ key: "product_names", label: "제품명 표기", ok: !bad.length, detail: bad.length ? `쓰지 않는 표기: ${bad.join(", ")}` : "" });
+  }
   return [...out, ...keywordChecks(raw, channel, keywords), ...linkChecks(raw, channel, library)];
 }
 
 // 가이드 8절 점검 항목. 자동 보완(runDraft)과 "점검 항목 고치기"가 같은 문구로 고쳐 달라고 한다
 const RULE_TEXT: Record<string, string> = {
-  title: "H1 제목 한 줄로 시작하고, 제목은 실제 질문 문장이거나 질문에 대한 답으로 쓴다.",
+  title: "H1 제목 한 줄로 시작한다. 제목 형태는 가이드 3절 '제목과 소제목'에 따라 글의 목적에 맞게 고른다.",
+  title_one: "제목을 한 문장으로 합친다. 두 문장·콜론으로 나뉜 부분 중 뜻이 겹치는 것은 빼고, 남길 내용은 한 문장 안에 넣는다.",
+  question_headings: "질문형 소제목을 절반 이하로 줄인다. 나머지는 그 섹션의 결론을 담은 단정형이나 명사형으로 바꾼다. 키워드는 유지한다.",
+  bare_url: "본문에 드러난 URL을 지우고, 그 출처를 근거가 되는 구절에 [구절](URL) 하이퍼링크로 건다. 참고 자료 목록은 만들지 않는다.",
+  product_names: "쓰지 않는 제품명·표기를 팩트 시트 '제품 현황과 표기'의 표기로 바꾸고, 운영하지 않는 제품은 문장에서 뺀다.",
   answer_first: "H1 바로 아래 첫 문단 2~3문장에 정의·결론을 먼저 쓴다. 소제목·표·목록으로 시작하지 않는다.",
   headings: "소제목(##) 수를 채널 기준 범위에 맞춘다.",
   table: "핵심 비교나 정리를 표로 1개 이상 넣는다.",

@@ -2,7 +2,8 @@ import { after, connection, NextRequest, NextResponse } from "next/server";
 import { checkDraft, fixFeedback } from "@/lib/blog/check";
 import type { Keyword } from "@/lib/blog/keywords";
 import { bsql } from "@/lib/blog/db";
-import { queueDraft, retrace, startDraft } from "@/lib/blog/run";
+import { forbidden } from "@/lib/blog/guide";
+import { queueDraft, retrace, startDraft, startRefresh } from "@/lib/blog/run";
 import { library, publishDraft, unpublishDraft } from "@/lib/blog/posts";
 import { deriveLang, type Channel } from "@/lib/blog/types";
 
@@ -14,6 +15,7 @@ type Body =
   | { action: "derive"; channel: Channel }
   | { action: "retry" }
   | { action: "fix" }
+  | { action: "refresh" }
   | { action: "trace" }
   | { action: "edit"; body_md: string }
   | { action: "publish"; url: string }
@@ -51,7 +53,7 @@ export async function GET(_: NextRequest, ctx: { params: Promise<{ id: string }>
     from blog.drafts d join blog.topics t on t.id = d.topic_id left join blog.drafts p on p.id = d.parent_id where d.id = ${id}`;
   if (!d) return bad("not found", 404);
   const posts = await library({ lang: deriveLang(d.channel, d.parent_channel ?? d.channel), excludeTopic: d.topic_id });
-  const checks = d.body_md ? checkDraft(d.body_md, d.channel, d.keywords ?? undefined, posts.map((p) => p.url)) : [];
+  const checks = d.body_md ? checkDraft(d.body_md, d.channel, d.keywords ?? undefined, posts.map((p) => p.url), await forbidden()) : [];
   return NextResponse.json({ draft: d, posts, checks });
 }
 
@@ -90,7 +92,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       if (typeof body.body_md !== "string" || !body.body_md.trim() || body.body_md.length > 100_000) return bad("body required");
       if (!["ready", "approved"].includes(d.status)) return bad("draft not ready", 409);
       const md = body.body_md;
-      const checks = checkDraft(md, d.channel, d.keywords ?? undefined, await urlsFor(d));
+      const checks = checkDraft(md, d.channel, d.keywords ?? undefined, await urlsFor(d), await forbidden());
       if (d.manual && !d.published_url) {
         await bsql`update blog.drafts set body_md = ${md}, checks = ${bsql.json(checks)}, trace = null, updated_at = now() where id = ${id}`;
         return NextResponse.json({ ok: true, draft_id: id, checks });
@@ -126,7 +128,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     case "fix": {
       // 점검 실패 항목을 고친 새 버전(revise와 같은 경로, 요청 문구만 자동 생성)
       if (!["ready", "approved"].includes(d.status) || !d.body_md) return bad("draft not ready", 409);
-      const checks = checkDraft(d.body_md, d.channel, d.keywords ?? undefined, await urlsFor(d));
+      const checks = checkDraft(d.body_md, d.channel, d.keywords ?? undefined, await urlsFor(d), await forbidden());
       if (checks.every((c) => c.ok)) return bad("no failing checks", 409);
       return start(req.nextUrl.origin, d.topic_id, d.channel, id, fixFeedback(checks));
     }
@@ -135,6 +137,19 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       if (!["ready", "approved"].includes(d.status) || !d.body_md) return bad("draft not ready", 409);
       after(() => retrace(id));
       return NextResponse.json({ ok: true }, { status: 202 });
+    case "refresh": {
+      // 바뀐 작성 기준으로 다시 쓴 새 버전 (본문 복사 → 편집 검토·점검 수정)
+      if (!["ready", "approved"].includes(d.status) || !d.body_md) return bad("draft not ready", 409);
+      try {
+        const draftId = await startRefresh(id);
+        if (!draftId) return bad("draft not ready", 409);
+        queueDraft(draftId, req.nextUrl.origin);
+        return NextResponse.json({ ok: true, draft_id: draftId });
+      } catch (e) {
+        if (isUnique(e)) return bad("already in progress", 409);
+        throw e;
+      }
+    }
     case "retry": {
       // 원자적 선점: 더블클릭 방지. 6분 넘게 writing이면(300초 함수가 중간에 죽음) 재시도 허용
       const [r] = await bsql<{ id: number }[]>`

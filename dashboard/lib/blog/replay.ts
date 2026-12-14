@@ -2,7 +2,7 @@ import { checkDraft, measure } from "./check.ts";
 import type { Trace } from "./guide-items.ts";
 import { draftBlocks } from "./md.ts";
 import type { Source } from "./sources.ts";
-import { CHANNEL_LABEL, type Channel, type TopicSpec } from "./types.ts";
+import { CHANNEL_LABEL, type Channel, type Review, type TopicSpec } from "./types.ts";
 import { RULES } from "./check.ts";
 import { kwChecks, topicKeywords } from "./replay-keywords.ts";
 
@@ -11,7 +11,7 @@ export type Seg = { market: string; stage: string; topic: string; responses: num
 export type GapRow = Seg & { top_domains: string[] | null; sample_queries: string[] | null };
 export type RDraft = {
   id: string; channel: Channel; version: number; parent_id: string | null; body_md: string | null; notes: string | null;
-  sources: Source[]; trace: Trace | null; fixed: boolean; status: string; created_at: string; updated_at: string;
+  sources: Source[]; trace: Trace | null; fixed: boolean; review?: Review | null; status: string; created_at: string; updated_at: string;
 };
 export type ReplayData = {
   topic: { id: string; spec: TopicSpec; created_at: string };
@@ -145,6 +145,7 @@ export function plan(d: ReplayData) {
       b.push({ stage: 3, key: `write-${i}`, ms: Math.min(5200, Math.max(2000, 800 + len * 1.1 + (s.to - s.from) * 450)),
         cap: `${s.title} 쓰는 중${rule && text.has(rule) ? `, ${rule} ${shortRule(text.get(rule)!)}` : ""}` });
     });
+    if (root.review?.issues.length) b.push({ stage: 4, key: "review", ms: 2800, cap: `편집 검토에서 구성·흐름 문제 ${root.review.issues.length}곳을 찾아 고쳐 썼어요` });
     b.push({ stage: 4, key: "checks", ms: 3200, cap: `자동 점검 ${checks.length}개 항목, 통과 ${checks.filter((c) => c.ok).length}개`, focus: "rp-s4" });
     if (root.fixed) b.push({ stage: 4, key: "fix", ms: 2400, cap: "기준에 안 맞는 항목이 있어 한 번 고쳐 썼어요" });
     b.push({ stage: 4, key: "flags", ms: 2600, cap: flags.length ? `팩트 시트에 없는 주장 ${flags.length}곳에 [확인 필요]를 붙였어요` : "팩트 시트와 어긋나는 주장은 없었어요" });
