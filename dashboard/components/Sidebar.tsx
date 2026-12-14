@@ -1,13 +1,13 @@
 "use client";
-import { ChartLineUp, Lightbulb, ListMagnifyingGlass, PencilLine, SidebarSimple } from "@phosphor-icons/react";
+import { ChartLineUp, GearSix, ListMagnifyingGlass, PencilLine, SidebarSimple } from "@phosphor-icons/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { SECTIONS, sectionOf, type SectionKey } from "@/lib/sections";
+import { FOOTER, SECTIONS, sectionOf, type SectionKey } from "@/lib/sections";
 import { InfoczLogo, InfoczMark } from "./InfoczLogo";
 import { ThemeToggle } from "./ThemeToggle";
 
-const ICON: Record<SectionKey, typeof ChartLineUp> = { status: ChartLineUp, insights: Lightbulb, blog: PencilLine, analysis: ListMagnifyingGlass };
+const ICON: Record<SectionKey, typeof ChartLineUp> = { status: ChartLineUp, blog: PencilLine, analysis: ListMagnifyingGlass, settings: GearSix };
 
 // 접힘 상태는 <html data-sidebar>에 둔다. 첫 페인트 전 스크립트(layout)가 같은 값을 미리 넣어 깜빡이지 않는다
 function setCollapsed(next: boolean) {
@@ -54,13 +54,33 @@ export function Sidebar() {
 
       {/* usePathname은 요청 때만 알 수 있어 Suspense 안에 둔다. 그 전에는 선택 표시 없이 같은 목록을 그린다 */}
       <Suspense fallback={<NavList path="" />}><CurrentNav /></Suspense>
-      <ThemeToggle />
+      <div className="flex gap-1 md:mt-auto md:flex-col">
+        <Suspense fallback={<FooterLink path="" />}><CurrentFooter /></Suspense>
+        <ThemeToggle />
+      </div>
     </aside>
   );
 }
 
 function CurrentNav() {
   return <NavList path={usePathname()} />;
+}
+
+function CurrentFooter() {
+  return <FooterLink path={usePathname()} />;
+}
+
+// 설정(작성 가이드·팩트 시트): 아래에 고정. 켜졌을 때 배경만 칠한다
+function FooterLink({ path }: { path: string }) {
+  const isOn = !!path && sectionOf(path)?.key === FOOTER.key;
+  const Icon = ICON[FOOTER.key];
+  return (
+    <Link href={FOOTER.href} title={FOOTER.label} aria-current={isOn ? "page" : undefined}
+      className={`flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-[14px] transition-colors ${isOn ? "bg-nav-on font-semibold text-ink" : "text-ink-2 hover:bg-nav-on/60 hover:text-ink"}`}>
+      <Icon size={17} weight={isOn ? "fill" : "regular"} className="shrink-0" />
+      <span className="sb-label hidden sm:inline">{FOOTER.label}</span>
+    </Link>
+  );
 }
 
 function NavList({ path }: { path: string }) {
@@ -72,7 +92,7 @@ function NavList({ path }: { path: string }) {
   // 선택 표시는 누르는 즉시 다음 줄로 미끄러진다
   useLayoutEffect(() => {
     const el = list.current?.querySelector<HTMLElement>(`[data-key="${on}"]`);
-    if (el) setMark({ y: el.offsetTop, h: el.offsetHeight });
+    setMark(el ? { y: el.offsetTop, h: el.offsetHeight } : null); // 설정 화면이면 위 목록에는 표시가 없다
   }, [on]);
 
   return (
