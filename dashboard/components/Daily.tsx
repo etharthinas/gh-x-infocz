@@ -17,6 +17,7 @@ export type DailyData = {
   baseW: number | undefined;
   citesByDay: Record<string, number>;
   searchByDay: Record<string, number>; // 하위 검색어가 하나라도 있는 답변 수
+  inferredByDay: Record<string, number>; // 검색 결과로 추정해 채운 인용 수
 };
 
 type Q = DailyData["queries"][number];
@@ -134,7 +135,7 @@ function QueryList({ items, shown, empty }: { items: Q[]; shown: string[]; empty
 }
 
 export function Daily({ data }: { data: DailyData }) {
-  const { days, base, queries, brands, domains, weighted, baseW, citesByDay, searchByDay } = data;
+  const { days, base, queries, brands, domains, weighted, baseW, citesByDay, searchByDay, inferredByDay } = data;
   const [allOpen, setAllOpen] = useState(false);
   if (!days.length) return <p className="text-ink-2">아직 측정 데이터가 없어요.</p>;
 
@@ -149,6 +150,8 @@ export function Daily({ data }: { data: DailyData }) {
   const noCites = done.filter((x) => (citesByDay[x.d] ?? 0) < x.q * 0.5).map((x) => x.d);
   // 평소 150개 중 110개 넘게 검색한다. 절반 아래로 떨어지면 검색어를 못 읽고 있다는 뜻
   const noSearch = done.filter((x) => (searchByDay[x.d] ?? 0) < x.q * 0.5).map((x) => x.d);
+  // 2026-12-10~ claude.ai가 인용을 남기지 않은 날: 검색 결과로 추정해 채웠다 (인용의 절반 넘게 추정이면 추정한 날로 본다)
+  const inferred = days.filter((x) => (inferredByDay[x.d] ?? 0) > (citesByDay[x.d] ?? 0) * 0.5).map((x) => x.d);
   const band = base ? noise(base.v, PANEL) : 0;
 
   const series: Series[] = [
@@ -184,7 +187,7 @@ export function Daily({ data }: { data: DailyData }) {
         }
       />
 
-      {(noCites.length > 0 || noSearch.length > 0 || missing.length > 0) && (
+      {(noCites.length > 0 || noSearch.length > 0 || inferred.length > 0 || missing.length > 0) && (
         <div className="-mt-6 flex items-start gap-3 rounded-2xl border border-line bg-surface px-5 py-4 text-[14px] leading-relaxed">
           <WarningCircle size={18} weight="fill" className="mt-0.5 shrink-0 text-ink-3" />
           <div className="space-y-0.5">
@@ -192,6 +195,12 @@ export function Daily({ data }: { data: DailyData }) {
               <p>
                 <span className="font-semibold">인용이 거의 안 잡힌 날 <span className="text-[var(--bad)]">{noCites.map(dateLabel).join(", ")}</span></span>
                 <span className="text-ink-2">  이 날은 자사 인용률을 비워 둬요.</span>
+              </p>
+            )}
+            {inferred.length > 0 && (
+              <p>
+                <span className="font-semibold">인용을 추정으로 채운 날 {inferred.map(dateLabel).join(", ")}</span>
+                <span className="text-ink-2">  claude.ai가 인용을 남기지 않아, 답변이 본 검색 결과 중 인용됐을 만한 것을 골라 넣었어요.</span>
               </p>
             )}
             {noSearch.length > 0 && (
@@ -213,7 +222,9 @@ export function Daily({ data }: { data: DailyData }) {
           {baseW != null && <Delta now={weighted[last.d] ?? 0} before={baseW} label="10월" />}
         </Stat>
         <Stat label="평균 순위" value={last.rank == null ? "-" : `${last.rank.toFixed(1)}위`} />
-        <Stat label="자사 페이지 인용률" value={noCites.includes(last.d) ? "-" : pct(last.own)} />
+        <Stat label="자사 페이지 인용률" value={noCites.includes(last.d) ? "-" : pct(last.own)}>
+          {inferred.includes(last.d) && <span className="text-[13px] text-ink-3">추정</span>}
+        </Stat>
       </div>
 
       <div className="grid gap-12 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
@@ -287,7 +298,7 @@ export function Daily({ data }: { data: DailyData }) {
         </div>
       </Section>
 
-      <Section title="인용 도메인" aside={domains[0] && `${dateLabel(domains[0].d)} 답변`}>
+      <Section title="인용 도메인" aside={domains[0] && `${dateLabel(domains[0].d)} 답변${inferred.includes(domains[0].d) ? " · 추정 인용" : ""}`}>
         {domains.length ? (
           <ol className="grid gap-x-10 sm:grid-cols-2 lg:grid-cols-3">
             {domains.map((x, i) => (

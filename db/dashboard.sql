@@ -79,7 +79,7 @@ from responses r join queries q on q.id = r.query_id
 where r.id in (select response_id from dash.response_fact);
 
 create or replace view dash.citation_detail as
-select c.response_id, c.position, c.url, c.title, c.domain, c.is_infocz
+select c.response_id, c.position, c.url, c.title, c.domain, c.is_infocz, c.inferred
 from citations c where c.response_id in (select response_id from dash.response_fact);
 
 create or replace view dash.mention_detail as

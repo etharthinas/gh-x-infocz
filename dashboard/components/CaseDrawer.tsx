@@ -9,7 +9,7 @@ type Case = {
 };
 type Detail = Case & {
   model: string | null; executed_at: string; response_text: string; self_sentiment: string | null; accuracy: string | null;
-  citations: { position: number; url: string; title: string | null; domain: string; is_infocz: boolean; format: string | null; publisher: string | null; brand_role: string | null }[];
+  citations: { position: number; url: string; title: string | null; domain: string; is_infocz: boolean; inferred: boolean; format: string | null; publisher: string | null; brand_role: string | null }[];
   mentions: { name: string; role: string; rank: number | null; sentiment: string | null; stance: string | null }[];
 };
 
@@ -121,7 +121,10 @@ export function CaseDrawer({ title, filters, onClose }: { title: string; filters
             </section>
 
             <section className="mt-8">
-              <h3 className="text-xs font-medium text-ink-3">인용 출처 {detail.citations.length}개</h3>
+              <h3 className="text-xs font-medium text-ink-3">
+                인용 출처 {detail.citations.length}개
+                {detail.citations.some((c) => c.inferred) && " · 검색 결과로 추정 (claude.ai가 인용을 남기지 않은 날)"}
+              </h3>
               <ol className="mt-2 divide-y divide-line">
                 {detail.citations.map((c) => (
                   <li key={c.position} className="flex gap-3 py-2.5">

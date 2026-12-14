@@ -9,7 +9,7 @@ export async function GET(_req: Request, ctx: RouteContext<"/api/response/[id]">
     const [[resp], citations, mentions] = await Promise.all([
       sql`select d.query_text, d.model, d.executed_at, d.response_text, f.*
           from dash.response_detail d join dash.response_fact f using (response_id) where d.response_id = ${id}`,
-      sql`select c.position, c.url, c.title, c.domain, c.is_infocz, l.format, l.publisher, l.brand_role
+      sql`select c.position, c.url, c.title, c.domain, c.is_infocz, c.inferred, l.format, l.publisher, l.brand_role
           from dash.citation_detail c
           left join dash.citation_fact l on l.response_id = c.response_id and l.position = c.position
           where c.response_id = ${id} order by c.position`,
