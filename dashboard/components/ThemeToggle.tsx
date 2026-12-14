@@ -33,7 +33,7 @@ export function ThemeToggle() {
     <button
       onClick={() => { const n = NEXT[mode]; setMode(n); apply(n); try { localStorage.setItem("theme", n); } catch {} }}
       title={`화면 모드: ${LABEL[mode]} (눌러서 바꾸기)`}
-      className="flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-[14px] text-ink-2 hover:bg-nav-on/60 hover:text-ink md:mt-auto"
+      className="flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-[14px] text-ink-2 hover:bg-nav-on/60 hover:text-ink"
     >
       <Icon size={17} className="shrink-0" />
       <span className="sb-label hidden sm:inline">{LABEL[mode]}</span>

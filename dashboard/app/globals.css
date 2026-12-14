@@ -267,3 +267,9 @@ select {
 .rp-kw-fill { transform-origin: left; animation: rp-kw-grow 900ms cubic-bezier(.2,.7,.2,1) both; opacity: .9; }
 @keyframes rp-kw-grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @media (prefers-reduced-motion: reduce) { .rp-kw-fill { animation: none; } }
+
+/* 작성 가이드·팩트 시트: 소제목에 올리면 그 부분만 고치는 버튼이 보인다 */
+.g-edit { margin-left: 10px; padding: 0 8px; border-radius: 999px; font-size: 13px; font-weight: 400; line-height: 1.7; color: var(--color-ink-3); vertical-align: 3px; opacity: 0; transition: opacity .15s; }
+.g-edit:hover { color: var(--color-ink); background: var(--color-surface-2); }
+h2:hover > .g-edit, .g-edit:focus-visible { opacity: 1; }
+@media (hover: none) { .g-edit { opacity: 1; } }
