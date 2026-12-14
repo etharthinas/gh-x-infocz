@@ -2,7 +2,7 @@
 import { ArrowDown, ArrowUp, CaretDown, WarningCircle } from "@phosphor-icons/react";
 import { useState } from "react";
 import { valueLabel } from "@/lib/axes";
-import { PANEL } from "@/lib/panel";
+import { PANEL, PANEL_WEIGHT } from "@/lib/panel";
 import { pct } from "@/lib/scope";
 import { LineChart, type Point, type Series } from "./LineChart";
 import { HeaderActions } from "./SectionHeader";
@@ -15,8 +15,6 @@ export type DailyData = {
   queries: { id: number; text: string; market: string; stage: string; hits: Record<string, number>; base: number | null }[];
   brands: { d: string; name: string; role: string; v: number }[];
   domains: { domain: string; k: number; own: boolean; d: string }[];
-  weighted: Record<string, number>;
-  baseW: number | undefined;
   citesByDay: Record<string, number>;
   searchByDay: Record<string, number>; // 하위 검색어가 하나라도 있는 답변 수
 };
@@ -33,7 +31,9 @@ function allDates(first: string, last: string) {
   return out;
 }
 
-// 150개 질문 하루치 언급률이 우연만으로 흔들리는 폭 (95%)
+// 150개 질문 하루치 언급률이 우연만으로 흔들리는 폭 (95%). 가중 평균이라 유효 표본 수 (Σw)²/Σw²로 잰다
+const ws = Object.values(PANEL_WEIGHT);
+const N_EFF = ws.reduce((a, w) => a + w, 0) ** 2 / ws.reduce((a, w) => a + w * w, 0);
 const noise = (p: number, n: number) => 1.96 * Math.sqrt((p * (1 - p)) / Math.max(1, n));
 
 function Delta({ now, before, label }: { now: number; before: number | undefined; label: string }) {
@@ -114,7 +114,7 @@ function QueryList({ items, shown, empty }: { items: Q[]; shown: string[]; empty
 }
 
 export function Daily({ data }: { data: DailyData }) {
-  const { days, base, queries, brands, domains, weighted, baseW, citesByDay, searchByDay } = data;
+  const { days, base, queries, brands, domains, citesByDay, searchByDay } = data;
   const [allOpen, setAllOpen] = useState(false);
   if (!days.length) return <p className="text-ink-2">아직 측정 데이터가 없어요.</p>;
 
@@ -129,7 +129,7 @@ export function Daily({ data }: { data: DailyData }) {
   const noCites = done.filter((x) => (citesByDay[x.d] ?? 0) < x.q * 0.5).map((x) => x.d);
   // 평소 150개 중 110개 넘게 검색한다. 절반 아래로 떨어지면 검색어를 못 읽고 있다는 뜻
   const noSearch = done.filter((x) => (searchByDay[x.d] ?? 0) < x.q * 0.5).map((x) => x.d);
-  const band = base ? noise(base.v, PANEL) : 0;
+  const band = base ? noise(base.v, N_EFF) : 0;
 
   // 측정 없는 날은 앞뒤로 가장 가까운 측정일(다 모은 날)을 날짜 거리로 이어 채운다 (12/3 → 12/2·12/4 평균)
   const points = new Map<string, Point>(days.map((x) => [x.d, { v: x.v, n: x.n }]));
@@ -184,13 +184,10 @@ export function Daily({ data }: { data: DailyData }) {
         </div>
       )}
 
-      <StatRow>
+      <StatRow cols={3}>
         <Stat label="언급률" value={pct(last.v)}>
           <Delta now={last.v} before={prev?.v} label="전날" />
           {base && <Delta now={last.v} before={base.v} label="10월" />}
-        </Stat>
-        <Stat label="전체 질문 환산" value={pct(weighted[last.d])}>
-          {baseW != null && <Delta now={weighted[last.d] ?? 0} before={baseW} label="10월" />}
         </Stat>
         <Stat label="언급될 때 순위" value={last.rank == null ? "-" : `${last.rank.toFixed(1)}번째`} />
         <Stat label="자사 페이지 인용률" value={noCites.includes(last.d) ? "-" : pct(last.own)} />
