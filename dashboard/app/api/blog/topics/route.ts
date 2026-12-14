@@ -28,6 +28,10 @@ export async function GET(req: NextRequest) {
            greatest(t.updated_at, max(d.updated_at)) as touched_at,
            coalesce(array_agg(distinct d.published_url) filter (where d.published_url is not null), '{}') as published,
            (array_agg(d.status order by d.created_at desc))[1] as latest_status,
+           -- 검토할 곳: 시장의 원본 언어 초안(없으면 다른 원본) 최신 버전의 [확인 필요] 표시 수
+           (select (length(x.body_md) - length(replace(x.body_md, '[확인 필요', ''))) / length('[확인 필요') from blog.drafts x
+             where x.topic_id = t.id and x.channel in ('blog_ko', 'blog_en') and x.status in ('ready', 'approved') and x.body_md is not null
+             order by (x.channel = case when t.spec->>'market' = 'us_security' then 'blog_en' else 'blog_ko' end) desc, x.id desc limit 1)::int as flags,
            coalesce(array_agg(distinct d.channel) filter (where d.id is not null), '{}') as channels,
            -- 초안 언어: 영문 원본, 영문에서 만든 LinkedIn은 en. 초안이 없으면 시장으로 정한다
            coalesce(array_agg(distinct case when d.channel = 'blog_en' or (d.channel = 'linkedin' and p.channel = 'blog_en') then 'en' else 'ko' end)

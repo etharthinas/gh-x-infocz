@@ -87,11 +87,12 @@ async function Insights() {
   const cited = own.find((r) => r.own_cited), notCited = own.find((r) => !r.own_cited);
   const maxTopic = Math.max(...topics.map((t) => t.v), 0.01);
   const byEngine = [...new Set(engines.map((e) => e.engine))];
+  // 지렛대가 먼저: 우리 페이지가 인용되면 언급이 크게 는다 → 인용될 글을 낸다. 이름은 쉬운 말, 숫자는 개수로
   const stats = [
-    { title: "업체 탐색 언급률 (국내 AX)", value: pct(vendorAx?.v) },
-    { title: "문제 인지 언급률", value: pct(problem.v) },
-    { title: "자사 페이지 인용 시 언급률", value: pct(cited?.v), sub: `미인용 ${pct(notCited?.v)}` },
-    { title: "자사 페이지 인용 답변", value: pct(cited && cited.n / total.n, 2), sub: `${num(cited?.n)} / ${num(total.n)}건` },
+    { title: "우리 페이지가 출처로 쓰인 답변", value: pct(cited && cited.n / total.n, 2), sub: `${num(total.n)}개 중 ${num(cited?.n)}개` },
+    { title: "그 답변에서 인포시즈 언급", value: pct(cited?.v), sub: `출처로 안 쓰였을 때 ${pct(notCited?.v)}` },
+    { title: "문제 인지 질문에서 언급", value: pct(problem.v), sub: `답변 ${num(problem.n)}개` },
+    { title: "국내 AX 업체 추천 질문에서 언급", value: pct(vendorAx?.v), sub: `답변 ${num(vendorAx?.n)}개` },
   ];
 
   return (

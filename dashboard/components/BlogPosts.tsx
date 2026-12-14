@@ -7,7 +7,7 @@ import { HeaderActions } from "./SectionHeader";
 
 type Row = {
   url: string; title: string; summary: string | null; category: string | null; image: string | null; lang: string;
-  source: "site" | "ours"; published_at: string | null; synced_at: string; draft_id: string | null; topic_id: string | null; linked_from: number;
+  source: "site" | "ours"; published_at: string | null; synced_at: string; draft_id: string | null; topic_id: string | null; linked_from: number; cited: number;
 };
 
 // 실제로 있는 글: 새 글을 쓸 때 서로 링크하는 후보. blog.infocz.ai RSS + 우리가 발행으로 기록한 초안
@@ -38,7 +38,8 @@ export function BlogPosts() {
 
   const all = rows ?? [];
   const low = q.trim().toLowerCase();
-  const shown = all.filter((p) => (src === "all" || p.source === src) && (!low || (p.title + " " + (p.summary ?? "") + " " + (p.category ?? "")).toLowerCase().includes(low)));
+  // AI가 출처로 많이 쓴 글이 먼저: 어떤 글이 통하는지 보고 비슷한 글을 낸다
+  const shown = all.filter((p) => (src === "all" || p.source === src) && (!low || (p.title + " " + (p.summary ?? "") + " " + (p.category ?? "")).toLowerCase().includes(low))).sort((a, b) => b.cited - a.cited);
   const last = all.filter((p) => p.source === "site").map((p) => p.synced_at).sort().at(-1);
 
   return (
@@ -54,8 +55,8 @@ export function BlogPosts() {
       </div>
       {rows === null ? <div className="skeleton h-[420px] rounded-lg" /> : (
         <table className="tbl">
-          <colgroup><col className="hidden w-[76px] md:table-column" /><col /><col className="hidden w-[110px] md:table-column" /><col className="w-[110px]" /><col className="w-[90px]" /></colgroup>
-          <thead><tr><th className="hidden md:table-cell" /><th>글</th><th className="hidden md:table-cell">카테고리</th><th className="num">링크한 글</th><th className="num">발행일</th></tr></thead>
+          <colgroup><col className="hidden w-[76px] md:table-column" /><col /><col className="hidden w-[110px] md:table-column" /><col className="w-[96px]" /><col className="w-[110px]" /><col className="w-[90px]" /></colgroup>
+          <thead><tr><th className="hidden md:table-cell" /><th>글</th><th className="hidden md:table-cell">카테고리</th><th className="num">AI 인용</th><th className="num">우리 글이 링크</th><th className="num">발행일</th></tr></thead>
           <tbody>
             {shown.map((p) => (
               <tr key={p.url}>
@@ -73,6 +74,7 @@ export function BlogPosts() {
                   </p>
                 </td>
                 <td className="hidden text-[13px] text-ink-2 md:table-cell">{p.category ?? "-"}</td>
+                <td className="num font-semibold">{p.cited || <span className="font-normal text-ink-3">0</span>}</td>
                 <td className="num">{p.linked_from || <span className="text-ink-3">0</span>}</td>
                 <td className="num text-[13px] text-ink-3">{p.published_at ? new Date(p.published_at).toLocaleDateString("ko-KR", { year: "2-digit", month: "numeric", day: "numeric" }) : "-"}</td>
               </tr>
