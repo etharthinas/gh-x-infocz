@@ -4,7 +4,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { extractSources, finalText } from "./sources";
 import type { TraceBlock } from "./guide-items";
-import { TopicSpecSchema, UploadTopicSchema, type TopicSpec } from "./types";
+import { ReviewSchema, TopicSpecSchema, UploadTopicSchema, type TopicSpec } from "./types";
 import { bsql } from "./db";
 import { addUsage, costUsd, ZERO, type Usage } from "./usage";
 
@@ -114,6 +114,20 @@ export async function topicFromUpload(system: string, user: string, images: Uplo
       ...images.map((im) => ({ type: "image" as const, source: { type: "base64" as const, media_type: im.media_type, data: im.data } })),
       { type: "text" as const, text: user },
     ] }],
+  }, { signal: AbortSignal.timeout(270_000) });
+  await record(tag, OPUS, addUsage(ZERO, res.usage));
+  if (!res.parsed_output) throw new Error(`no parsed output (stop_reason: ${res.stop_reason})`);
+  return res.parsed_output;
+}
+
+// 편집 검토: 구성·흐름 진단(구조화 출력). 고쳐 쓰기는 run.ts가 generate로 따로 한다
+export async function reviewDraft(system: string, user: string, tag?: UsageTag) {
+  const res = await client.messages.parse({
+    model: OPUS,
+    max_tokens: 16000,
+    output_config: { effort: "medium", format: zodOutputFormat(ReviewSchema) },
+    system: [{ type: "text", text: system, cache_control: { type: "ephemeral" } }],
+    messages: [{ role: "user", content: user }],
   }, { signal: AbortSignal.timeout(270_000) });
   await record(tag, OPUS, addUsage(ZERO, res.usage));
   if (!res.parsed_output) throw new Error(`no parsed output (stop_reason: ${res.stop_reason})`);

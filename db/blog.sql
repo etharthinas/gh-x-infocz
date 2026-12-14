@@ -100,3 +100,6 @@ do $$ begin
         grant delete on blog.posts to blog_rw;  -- 발행 취소
     end if;
 end $$;
+
+-- 편집 검토: 초안 뒤 구성·흐름 자가 점검 결과 {summary, issues, applied, error?} (lib/blog/types.ts Review)
+alter table blog.drafts add column if not exists review jsonb;

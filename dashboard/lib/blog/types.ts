@@ -7,14 +7,14 @@ export const TYPES = ["explainer", "comparison", "case", "guide"] as const;
 export type Channel = "blog_ko" | "blog_en" | "naver" | "linkedin";
 
 export const TopicSpecSchema = z.object({
-  title: z.string().describe("글 제목. 실제 검색 질문 문장 또는 그 답"),
+  title: z.string().describe("글 제목. 한 문장. 가이드 3절 '제목과 소제목'에 따라 글의 목적에 맞는 형태(정의·방법·단정·차이 등)로, 질문형만 반복하지 않는다"),
   question: z.string().describe("이 글이 답하는 대표 질문 한 문장"),
   queries: z.array(z.string()).describe("근거가 된 실제 측정 질의 2~4개 (입력 데이터에서 그대로)"),
   market: z.enum(MARKETS),
   stage: z.enum(STAGES),
   type: z.enum(TYPES).describe("가이드 5절 글 유형"),
   engines: z.array(z.string()).describe("주로 노리는 AI 엔진"),
-  outline: z.array(z.string()).describe("H2 소제목 초안 5~8개"),
+  outline: z.array(z.string()).describe("H2 소제목 초안 5~8개. 질문형은 절반 이하"),
   facts_needed: z.array(z.string()).describe("본문에 필요한 인포시즈 팩트. 팩트 시트에 없으면 '(팩트 시트에 없음)' 표시"),
   rationale: z.string().describe("왜 이 주제인가: 입력 데이터의 수치를 인용해 2~3문장"),
   keywords: z.array(z.object({
@@ -67,3 +67,22 @@ export function gapOf(queries: string[], gaps: Gap[]): GapKey | undefined {
 // 출력 언어: 영문 원본은 영어, 국문 원본·네이버는 한국어, LinkedIn은 원본 언어를 따른다
 export const deriveLang = (to: Channel, from: Channel) =>
   to === "blog_en" || (to === "linkedin" && from === "blog_en") ? "en" : "ko";
+
+// 편집 검토: 초안을 쓴 뒤 구성·흐름을 스스로 점검한 결과 (runDraft의 review 단계)
+export const REVIEW_KINDS = ["off_topic", "flow", "redundant", "message", "jargon"] as const;
+export const REVIEW_LABEL: Record<(typeof REVIEW_KINDS)[number], string> = {
+  off_topic: "주제·목적과 어긋남", flow: "섹션 연결", redundant: "불필요·중복", message: "핵심 메시지 전달", jargon: "설명 없는 용어",
+};
+export const ReviewSchema = z.object({
+  summary: z.string().describe("글 전체 진단 1~2문장. 핵심 메시지가 무엇이고 독자에게 전달되는지"),
+  issues: z.array(z.object({
+    kind: z.enum(REVIEW_KINDS),
+    where: z.string().describe("문제가 있는 소제목이나 문장 앞부분(본문 그대로)"),
+    problem: z.string().describe("무엇이 문제인지 한 문장"),
+    fix: z.string().describe("어떻게 고칠지 한 문장. 새 사실을 요구하지 않는다"),
+  })).describe("고칠 가치가 있는 문제만. 없으면 빈 배열. 최대 8개"),
+});
+export type Review = z.infer<typeof ReviewSchema> & { applied: boolean; error?: string };
+
+// 기존 초안을 바뀐 작성 기준으로 다시 쓰는 버전의 feedback 값 (runDraft가 이 값으로 알아본다)
+export const REFRESH_NOTE = "새 작성 기준 반영";
