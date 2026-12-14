@@ -3,6 +3,8 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { Daily, type DailyData } from "@/components/Daily";
 import { sql } from "@/lib/db";
+import { bsql } from "@/lib/blog/db";
+import type { SegRow, SegTopic } from "@/components/Segments";
 import { PANEL_WEIGHT } from "@/lib/panel";
 
 export const metadata = { title: "현황" };
@@ -69,6 +71,17 @@ async function load(): Promise<DailyData> {
       from dash.response_fact f left join c using (response_id) left join dash.response_search s using (response_id)
       where f.${P} group by 1 order by 1`),
   ]);
+  // 구간(시장 × 단계)별: 날짜마다 가중 합과 가중 제곱합, 10월 Claude 같은 질문. 화면이 최근 7일을 묶고 유효 표본 수로 우연의 폭을 잰다
+  const [segDays, segOct] = await Promise.all([
+    run<SegRow & { d: string }>(`with ${W}
+      select market, stage, substr(batch, 7) as d, sum(coalesce(w.w, 1) * mentioned::int) as k,
+        sum(coalesce(w.w, 1)) as w, sum(coalesce(w.w, 1) ^ 2) as w2
+      from dash.response_fact left join w using (query_id) where ${P} group by 1, 2, 3`),
+    run<SegRow>(`with ${W}
+      select market, stage, sum(coalesce(w.w, 1) * mentioned::int) as k, sum(coalesce(w.w, 1)) as w, sum(coalesce(w.w, 1) ^ 2) as w2
+      from dash.response_fact left join w using (query_id)
+      where batch = 'baseline-2026-10' and engine = 'claude' and ${IDS} group by 1, 2`),
+  ]);
   const bn = baseRows.reduce((a, r) => a + r.n, 0);
   let num = 0, den = 0;
   for (const r of baseRows) if (PANEL_WEIGHT[r.id]) { num += PANEL_WEIGHT[r.id] * r.v; den += PANEL_WEIGHT[r.id]; }
@@ -76,13 +89,27 @@ async function load(): Promise<DailyData> {
   const base = den ? { n: bn, v: num / den } : undefined;
   const citesByDay = Object.fromEntries(cites.map((c) => [c.d, c.k]));
   const searchByDay = Object.fromEntries(cites.map((c) => [c.d, c.s]));
-  return JSON.parse(JSON.stringify({ days, base, queries, brands, domains, citesByDay, searchByDay }));
+  return JSON.parse(JSON.stringify({ days, base, queries, brands, domains, citesByDay, searchByDay, segDays, segOct }));
 }
 
 // 빌드 때 미리 그리지 않는다 (무거운 쿼리가 빌드 워커끼리 커넥션 풀을 다투다 시간 초과). 요청 때 그리고 결과는 위 캐시가 30분 잡는다.
+// 구간별 할 일에 붙일 블로그 주제 (상태가 자주 바뀌니 캐시하지 않는다). 블로그 DB가 안 되면 할 일 없이 그린다
+async function topics(): Promise<SegTopic[]> {
+  try {
+    return await bsql<SegTopic[]>`
+      select t.id::int as id, t.status, t.spec->>'market' as market, t.spec->>'stage' as stage, t.spec->>'title' as title,
+        exists (select 1 from blog.drafts d where d.topic_id = t.id and d.published_url is not null) as published
+      from blog.topics t where t.status not in ('archived', 'rejected') order by t.id desc`;
+  } catch (e) {
+    console.error("blog topics unavailable on 현황:", e);
+    return [];
+  }
+}
+
 async function Content() {
   await connection();
-  return <Daily data={await load()} />;
+  const [data, t] = await Promise.all([load(), topics()]);
+  return <Daily data={data} topics={t} />;
 }
 
 export default function Page() {
