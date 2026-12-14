@@ -6,6 +6,7 @@ import { PANEL, PANEL_WEIGHT } from "@/lib/panel";
 import { pct } from "@/lib/scope";
 import { LineChart, type Point, type Series } from "./LineChart";
 import { HeaderActions } from "./SectionHeader";
+import { Segments, segments, type SegRow, type SegTopic } from "./Segments";
 import { Section, Stat, StatRow } from "./ui";
 import { DomainLink, EntityLink } from "@/components/EntityLink";
 
@@ -17,6 +18,8 @@ export type DailyData = {
   domains: { domain: string; k: number; own: boolean; d: string }[];
   citesByDay: Record<string, number>;
   searchByDay: Record<string, number>; // 하위 검색어가 하나라도 있는 답변 수
+  segDays: (SegRow & { d: string })[]; // 구간(시장 × 단계) × 날짜 가중 합
+  segOct: SegRow[]; // 같은 질문 10월 Claude
 };
 
 type Q = DailyData["queries"][number];
@@ -86,35 +89,8 @@ function Dots({ q, shown }: { q: Q; shown: string[] }) {
   );
 }
 
-function Tags({ q }: { q: Q }) {
-  return (
-    <span className="inline-flex gap-2.5 text-[12px] text-ink-3">
-      <span>{valueLabel("market", q.market)}</span>
-      <span>{valueLabel("stage", q.stage)}</span>
-    </span>
-  );
-}
-
-function QueryList({ items, shown, empty }: { items: Q[]; shown: string[]; empty: string }) {
-  if (!items.length) return <p className="py-4 text-[14px] text-ink-3">{empty}</p>;
-  return (
-    <ul className="divide-y divide-line">
-      {items.map((q) => (
-        <li key={q.id} className="flex items-center gap-4 py-3">
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[14px]">{q.text}</p>
-            <Tags q={q} />
-          </div>
-          <Dots q={q} shown={shown} />
-          <span className="w-10 text-right text-[13px] tabular-nums text-ink-3">{pct(q.base, 0)}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-export function Daily({ data }: { data: DailyData }) {
-  const { days, base, queries, brands, domains, citesByDay, searchByDay } = data;
+export function Daily({ data, topics }: { data: DailyData; topics: SegTopic[] }) {
+  const { days, base, queries, brands, domains, citesByDay, searchByDay, segDays, segOct } = data;
   const [allOpen, setAllOpen] = useState(false);
   if (!days.length) return <p className="text-ink-2">아직 측정 데이터가 없어요.</p>;
 
@@ -154,10 +130,8 @@ export function Daily({ data }: { data: DailyData }) {
   const brandMax = Math.max(0, ...brands.map((b) => b.v));
 
   const shown = dates.filter((d) => measured.has(d)).slice(-WEEK);
-  const hitNow = (q: Q) => (q.hits[last.d] ?? 0) > 0;
-  const recent = (q: Q) => shown.filter((d) => (q.hits[d] ?? 0) > 0).length;
-  const gained = queries.filter((q) => hitNow(q) && (q.base ?? 0) < 0.2).sort((a, b) => recent(b) - recent(a)).slice(0, 5);
-  const lost = queries.filter((q) => !hitNow(q) && (q.base ?? 0) >= 0.5).sort((a, b) => (b.base ?? 0) - (a.base ?? 0)).slice(0, 5);
+  // 구간별 비교 창: 다 모은 날 중 최근 7일
+  const recent = done.slice(-WEEK).map((x) => x.d);
 
   return (
     <div className="space-y-12">
@@ -217,14 +191,9 @@ export function Daily({ data }: { data: DailyData }) {
         </Section>
       </div>
 
-      <div className="grid gap-12 lg:grid-cols-2">
-        <Section title="새로 잡힌 질문" aside="10월 20% 미만">
-          <QueryList items={gained} shown={shown} empty="10월보다 새로 잡힌 질문이 없어요." />
-        </Section>
-        <Section title="빠진 질문" aside="10월 50% 이상">
-          <QueryList items={lost} shown={shown} empty="10월에 자주 잡히던 질문은 모두 그대로예요." />
-        </Section>
-      </div>
+      <Section title="구간별" aside={`최근 7일 ${dateLabel(recent[0])}–${dateLabel(recent[recent.length - 1])}, 10월 대비`}>
+        <Segments segs={segments(segDays, segOct, recent, dates.filter((d) => measured.has(d)))} topics={topics} />
+      </Section>
 
       <Section
         title={`언급된 질문 ${queries.length}개`}

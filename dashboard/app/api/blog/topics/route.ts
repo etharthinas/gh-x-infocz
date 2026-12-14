@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connection } from "next/server";
 import { proposeTopics, topicFromUpload, type UploadImage } from "@/lib/blog/claude";
 import { bsql } from "@/lib/blog/db";
-import { findGaps } from "@/lib/blog/gaps";
+import { findGaps, gapsForSegment } from "@/lib/blog/gaps";
 import { groundKeywords } from "@/lib/blog/keywords";
 import { gapOf, sameGap, type GapKey } from "@/lib/blog/types";
 import { systemPrompt, topicsPrompt, uploadPrompt } from "@/lib/blog/prompts";
@@ -38,18 +38,20 @@ export async function GET(req: NextRequest) {
   return NextResponse.json(rows);
 }
 
-// 본문 없음: GEO 공백 전체에서 주제 5개. JSON {gap}: 그 공백 하나에서 주제 2개. 그 밖의 JSON: 직접 올린 이미지·메모로 주제 1개.
+// 본문 없음: GEO 공백 전체에서 주제 5개. JSON {gap}: 그 공백 하나에서 주제 2개. JSON {segment: {market, stage}}: 현황의 구간 하나에서 2개.
+// 그 밖의 JSON: 직접 올린 이미지·메모로 주제 1개.
 export async function POST(req: NextRequest) {
   const body = req.headers.get("content-type")?.includes("application/json") ? await req.json().catch(() => null) : null;
-  if (body && !body.gap) return fromUpload(body);
+  const seg = body?.segment as { market?: string; stage?: string } | undefined;
+  if (body && !body.gap && !seg) return fromUpload(body);
   try {
     const [all, existing] = await Promise.all([
-      findGaps(),
+      seg ? gapsForSegment(String(seg.market), String(seg.stage)) : findGaps(),
       bsql<{ title: string }[]>`select spec->>'title' as title from blog.topics where status <> 'rejected'`,
     ]);
     const gaps = body?.gap ? all.filter((g) => sameGap(g, body.gap as GapKey)) : all;
-    if (!gaps.length) return NextResponse.json({ error: "이 질문군은 목록에서 빠졌어요. 새로 고쳐 주세요" }, { status: 400 });
-    const topics = await proposeTopics(await systemPrompt(), topicsPrompt(gaps, existing.map((r) => r.title), body?.gap ? 2 : 5), { phase: "propose" });
+    if (!gaps.length) return NextResponse.json({ error: seg ? "이 구간은 10월 측정 답변이 없어요" : "이 질문군은 목록에서 빠졌어요. 새로 고쳐 주세요" }, { status: 400 });
+    const topics = await proposeTopics(await systemPrompt(), topicsPrompt(gaps, existing.map((r) => r.title), body?.gap || seg ? 2 : 5), { phase: "propose" });
     const ids: number[] = [];
     for (const s of topics) {
       // 키워드는 같은 시장·단계 질문군의 근거 후보 안에서만, 근거 수치는 데이터에서 붙인다

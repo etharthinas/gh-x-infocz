@@ -34,3 +34,21 @@ export async function findGaps(): Promise<Gap[]> {
   }
   return gaps.map((g) => ({ ...g, keywords: selectKeywords(terms.filter((t) => segKey(t) === segKey(g)), g) }));
 }
+
+// 현황의 구간(시장 × 단계)에서 주제를 받을 때: 그 구간의 질문군(dash.gap)을 쓰고, 상위 15개에 없으면
+// 10월 측정에서 구간 하나를 질문군처럼 만든다 (인포시즈가 빠진 질문과 많이 인용된 출처). 매일 측정(panel-*)은 뺀다
+export async function gapsForSegment(market: string, stage: string): Promise<Gap[]> {
+  const listed = (await findGaps()).filter((g) => g.market === market && g.stage === stage);
+  if (listed.length) return listed;
+  const [g] = await run<Gap>(`
+    select $1::text as market, $2::text as stage, ''::text as topic,
+      count(distinct response_id)::int as responses, coalesce(avg(mentioned::int), 0)::float8 as mention_rate,
+      coalesce((select array_agg(domain) from (select domain from dash.citation_fact
+        where market = $1 and stage = $2 and batch not like 'panel-%' and coalesce(brand_role, 'none') <> 'self'
+        group by 1 order by count(*) desc limit 5) d), '{}') as top_domains,
+      coalesce((select array_agg(query_text) from (select qd.query_text from dash.response_fact f join dash.query_dim qd using (query_id)
+        where f.market = $1 and f.stage = $2 and f.batch not like 'panel-%'
+        group by 1 order by count(*) filter (where not f.mentioned) desc limit 6) q), '{}') as sample_queries
+    from dash.response_fact where market = $1 and stage = $2 and batch not like 'panel-%'`, [market, stage]);
+  return g && g.responses > 0 ? [g] : [];
+}
