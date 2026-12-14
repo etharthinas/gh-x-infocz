@@ -3,6 +3,7 @@ import { connection } from "next/server";
 import { proposeTopics, topicFromUpload, type UploadImage } from "@/lib/blog/claude";
 import { bsql } from "@/lib/blog/db";
 import { findGaps } from "@/lib/blog/gaps";
+import { groundKeywords } from "@/lib/blog/keywords";
 import { gapOf, sameGap, type GapKey } from "@/lib/blog/types";
 import { systemPrompt, topicsPrompt, uploadPrompt } from "@/lib/blog/prompts";
 import { parseUpload } from "@/lib/blog/upload";
@@ -13,8 +14,13 @@ export async function GET() {
   await connection();
   const rows = await bsql`
     select t.*, count(d.id)::int as draft_count,
-           (array_agg(d.status order by d.created_at desc))[1] as latest_status
-    from blog.topics t left join blog.drafts d on d.topic_id = t.id
+           (array_agg(d.status order by d.created_at desc))[1] as latest_status,
+           coalesce(array_agg(distinct d.channel) filter (where d.id is not null), '{}') as channels,
+           -- 초안 언어: 영문 원본, 영문에서 만든 LinkedIn은 en. 초안이 없으면 시장으로 정한다
+           coalesce(array_agg(distinct case when d.channel = 'blog_en' or (d.channel = 'linkedin' and p.channel = 'blog_en') then 'en' else 'ko' end)
+                    filter (where d.id is not null),
+                    array[case when t.spec->>'market' = 'us_security' then 'en' else 'ko' end]) as langs
+    from blog.topics t left join blog.drafts d on d.topic_id = t.id left join blog.drafts p on p.id = d.parent_id
     group by t.id order by t.created_at desc limit 200`;
   return NextResponse.json(rows);
 }
@@ -30,9 +36,12 @@ export async function POST(req: NextRequest) {
     ]);
     const gaps = body?.gap ? all.filter((g) => sameGap(g, body.gap as GapKey)) : all;
     if (!gaps.length) return NextResponse.json({ error: "이 질문군은 목록에서 빠졌어요. 새로 고쳐 주세요" }, { status: 400 });
-    const topics = await proposeTopics(systemPrompt(), topicsPrompt(gaps, existing.map((r) => r.title), body?.gap ? 2 : 5));
+    const topics = await proposeTopics(await systemPrompt(), topicsPrompt(gaps, existing.map((r) => r.title), body?.gap ? 2 : 5), { phase: "propose" });
     const ids: number[] = [];
     for (const s of topics) {
+      // 키워드는 같은 시장·단계 질문군의 근거 후보 안에서만, 근거 수치는 데이터에서 붙인다
+      const cands = gaps.filter((g) => g.market === s.market && g.stage === s.stage).flatMap((g) => g.keywords ?? []);
+      s.keywords = groundKeywords(s.keywords ?? [], cands, s.type);
       const gap = gapOf(s.queries, gaps) ?? (gaps.length === 1 ? gaps[0] : undefined);
       const spec = gap ? { ...s, gap: { market: gap.market, stage: gap.stage, topic: gap.topic } } : s;
       const [r] = await bsql<{ id: number }[]>`insert into blog.topics (spec) values (${bsql.json(spec)}) returning id`;
@@ -49,7 +58,7 @@ async function fromUpload(body: unknown) {
   const up = parseUpload(body);
   if ("error" in up) return NextResponse.json({ error: up.error }, { status: 400 });
   try {
-    const spec = await topicFromUpload(systemPrompt(), uploadPrompt(up.note, up.images.length), up.images as UploadImage[]);
+    const spec = await topicFromUpload(await systemPrompt(), uploadPrompt(up.note, up.images.length), up.images as UploadImage[], { phase: "upload" });
     const [r] = await bsql<{ id: number }[]>`insert into blog.topics (spec) values (${bsql.json({ ...spec, channels: up.channels })}) returning id`;
     return NextResponse.json({ ids: [r.id] });
   } catch (e) {

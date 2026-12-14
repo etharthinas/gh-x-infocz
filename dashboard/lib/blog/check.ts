@@ -1,3 +1,4 @@
+import { keywordHits, keywordRegex, type Keyword } from "./keywords.ts";
 import type { Channel } from "./types";
 
 // 글 맨 앞의 YAML frontmatter를 떼어낸다. meta는 --- 사이 원문(없으면 null).
@@ -15,7 +16,7 @@ export function metaDescription(meta: string | null): string | null {
 export type Check = { key: string; label: string; ok: boolean; detail: string };
 
 // 가이드 6절 분량·소제목 기준. en은 단어 수, 나머지는 글자 수(참고 자료 섹션 제외).
-const RULES: Record<Channel, { min: number; max: number; unit: "chars" | "words"; h2: [number, number] }> = {
+export const RULES: Record<Channel, { min: number; max: number; unit: "chars" | "words"; h2: [number, number] }> = {
   blog_ko: { min: 4000, max: 6000, unit: "chars", h2: [5, 9] },
   blog_en: { min: 1200, max: 2000, unit: "words", h2: [4, 10] },
   naver: { min: 2500, max: 4000, unit: "chars", h2: [4, 6] },
@@ -23,17 +24,75 @@ const RULES: Record<Channel, { min: number; max: number; unit: "chars" | "words"
 };
 const BANNED = ["혁신적", "획기적", "압도적", "최고의", "오늘날 급변", "revolutionary", "game-changing", "cutting-edge", "seamless"];
 
-export function verifyCount(md: string) {
-  return (md.match(/\[(확인 필요|verify)[^\]]*\]/g) ?? []).length;
+// 본문의 [확인 필요: …]/[verify: …] 표시들(문서 순서). 화면의 <mark class="verify-flag">와 같은 순서
+export function verifyFlags(md: string) {
+  return md.match(/\[(?:확인 필요|verify)[^\]<]*\]/g) ?? [];
+}
+export const verifyCount = (md: string) => verifyFlags(md).length;
+
+// 분량: en은 단어 수, 나머지는 글자 수. 참고 자료 섹션은 뺀다
+export function measure(raw: string, channel: Channel) {
+  const body = splitFrontmatter(raw).body.split(/\n##\s*(참고 자료|References|Sources)\s*\n/)[0];
+  return { body, size: RULES[channel].unit === "words" ? body.split(/\s+/).filter(Boolean).length : body.length };
 }
 
-export function checkDraft(raw: string, channel: Channel): Check[] {
+// 키워드 남용 기준: 한 키워드가 1,000자당 이 횟수를 넘으면 실패 (가이드 9절)
+export const KW_DENSITY = 3;
+
+// 가이드 9절 키워드 점검. 키워드 없는 옛 주제는 빈 배열(점검 안 함).
+// 자리: title = H1(LinkedIn은 첫 두 줄), lead = 첫 문단, h2 = 소제목, meta = frontmatter description(원본만), tags = 해시태그·태그 줄(네이버·LinkedIn만)
+export function keywordChecks(raw: string, channel: Channel, keywords: Keyword[] | undefined): Check[] {
+  if (!keywords?.length) return [];
+  const { meta, body: md } = splitFrontmatter(raw);
+  const { body } = measure(raw, channel);
+  const lines = body.split("\n");
+  const has = (text: string, term: string) => keywordRegex(term).test(text);
+  const derived = channel === "naver" || channel === "linkedin";
+  const title = channel === "linkedin" ? lines.slice(0, 2).join("\n") : (lines[0] ?? "");
+  const lead = channel === "linkedin" ? title : (body.split(/\n\s*\n/).slice(1).find((b) => b.trim()) ?? "");
+  const tagText = md.split("\n").filter((l) => /(^|\s)#[^\s#]/.test(l) || /^\s*(태그|tags?)\s*[:：]/i.test(l)).join(" ").replace(/\s+/g, "");
+  const zone: Partial<Record<Keyword["place"][number], string>> = {
+    title, lead,
+    ...(channel !== "linkedin" && { h2: lines.filter((l) => /^##\s/.test(l)).join("\n") }),
+    ...(!derived && meta && { meta: metaDescription(meta) ?? "" }),
+    ...(derived && { tags: tagText }),
+  };
+  const zoneName: Record<string, string> = { title: "제목", lead: "첫 문단", h2: "소제목", meta: "메타 설명", tags: "태그" };
+  const out: Check[] = [];
+
+  const primary = keywords.find((k) => k.role === "primary");
+  if (primary) {
+    const miss = (["title", "lead"] as const).filter((z) => !has(zone[z]!, primary.term)).map((z) => zoneName[z]);
+    out.push({ key: "kw_primary", label: "주 키워드 배치", ok: !miss.length, detail: miss.length ? `${primary.term}: ${miss.join("·")}에 없음` : primary.term });
+  }
+  const sec = keywords.filter((k) => k.role === "secondary" && k.tier !== "modifier");
+  if (sec.length) {
+    const found = sec.filter((k) => has(body, k.term));
+    const missing = sec.filter((k) => !found.includes(k)).map((k) => k.term);
+    out.push({ key: "kw_cover", label: "보조 키워드 포함", ok: found.length / sec.length >= 0.6,
+      detail: `${found.length}/${sec.length}${missing.length ? ` (빠짐: ${missing.join(", ")})` : ""}` });
+  }
+  // 주제 카드에서 배정한 자리 중 이 채널에 있는 자리만 본다
+  const targets = keywords.flatMap((k) => k.place.filter((p) => p in zone && !(k.role === "primary" && (p === "title" || p === "lead"))).map((p) => ({ k, p })));
+  if (targets.length) {
+    const miss = targets.filter(({ k, p }) => !(p === "tags" ? zone.tags!.toLowerCase().includes(k.term.replace(/\s+/g, "").toLowerCase()) : has(zone[p]!, k.term)));
+    out.push({ key: "kw_place", label: "키워드 자리", ok: miss.length <= Math.floor(targets.length / 2),
+      detail: `${targets.length - miss.length}/${targets.length}${miss.length ? ` (빠짐: ${miss.map(({ k, p }) => `${k.term}→${zoneName[p]}`).join(", ")})` : ""}` });
+  }
+  // 짧은 글(LinkedIn)도 제목·첫 문단·태그에는 들어가야 하므로 최소 4회는 허용
+  const limit = Math.max(4, (KW_DENSITY * body.length) / 1000);
+  const over = keywordHits(body, keywords).filter((h) => h.count > limit);
+  out.push({ key: "kw_stuffing", label: "키워드 남용", ok: !over.length,
+    detail: over.length ? over.map((h) => `${h.term} ${h.count}회`).join(", ") + ` (1,000자당 ${KW_DENSITY}회 이하)` : "" });
+  return out;
+}
+
+export function checkDraft(raw: string, channel: Channel, keywords?: Keyword[]): Check[] {
   const md = splitFrontmatter(raw).body;
   const r = RULES[channel];
-  const body = md.split(/\n##\s*(참고 자료|References|Sources)\s*\n/)[0];
+  const { body, size } = measure(raw, channel);
   const lines = body.split("\n");
   const h2 = lines.filter((l) => /^##\s/.test(l)).length;
-  const size = r.unit === "words" ? body.split(/\s+/).filter(Boolean).length : body.length;
   const out: Check[] = [];
 
   if (channel !== "linkedin") {
@@ -41,7 +100,7 @@ export function checkDraft(raw: string, channel: Channel): Check[] {
     // H1 다음 첫 비어 있지 않은 블록이 소제목·표·목록이 아닌 문단이어야 한다
     const first = body.split(/\n\s*\n/).slice(1).find((b) => b.trim()) ?? "";
     const isPara = !!first && !/^(#|\||[-*] |\d+\. )/.test(first.trim());
-    out.push({ key: "answer_first", label: "첫 문단에 답", ok: isPara && first.length <= 600, detail: first.slice(0, 120) });
+    out.push({ key: "answer_first", label: "첫 문단에 답", ok: isPara && (channel === "blog_en" ? first.split(/\s+/).filter(Boolean).length <= 120 : first.length <= 600), detail: first.slice(0, 120) });
   }
   out.push({ key: "headings", label: "소제목 수", ok: h2 >= r.h2[0] && h2 <= r.h2[1], detail: `${h2}개 (기준 ${r.h2[0]}~${r.h2[1]})` });
   if (channel !== "linkedin") {
@@ -52,5 +111,28 @@ export function checkDraft(raw: string, channel: Channel): Check[] {
   const lower = md.toLowerCase();
   const hit = BANNED.filter((w) => lower.includes(w.toLowerCase()));
   out.push({ key: "banned", label: "금지 표현", ok: hit.length === 0, detail: hit.join(", ") });
-  return out;
+  return [...out, ...keywordChecks(raw, channel, keywords)];
+}
+
+// 가이드 8절 점검 항목. 자동 보완(runDraft)과 "점검 항목 고치기"가 같은 문구로 고쳐 달라고 한다
+const RULE_TEXT: Record<string, string> = {
+  title: "H1 제목 한 줄로 시작하고, 제목은 실제 질문 문장이거나 질문에 대한 답으로 쓴다.",
+  answer_first: "H1 바로 아래 첫 문단 2~3문장에 정의·결론을 먼저 쓴다. 소제목·표·목록으로 시작하지 않는다.",
+  headings: "소제목(##) 수를 채널 기준 범위에 맞춘다.",
+  table: "핵심 비교나 정리를 표로 1개 이상 넣는다.",
+  numbers: "수치를 1개 이상 넣고, 외부 수치마다 출처를 단다.",
+  length: "분량을 채널 범위 안으로 맞춘다(참고 자료 제외). 늘릴 때도 새 사실을 지어내지 않는다.",
+  banned: "금지 표현을 구체적인 말로 바꾼다.",
+  kw_primary: "주 키워드를 제목과 첫 문단 답변에 자연스럽게 넣는다(가이드 9절).",
+  kw_cover: "빠진 보조 키워드를 본문에 자연스럽게 넣는다. 억지로 넣을 자리가 없으면 소제목 하나를 그 질문으로 쓴다.",
+  kw_place: "빠진 키워드를 배정된 자리(소제목·메타 설명·태그 등)에 넣는다. 문장이 어색해지면 다른 표현을 유지한다.",
+  kw_stuffing: "많이 반복된 키워드 일부를 대명사나 다른 표현으로 바꾼다. 제목·첫 문단·소제목의 키워드는 유지한다.",
+};
+
+export function fixFeedback(checks: Check[]): string {
+  const failed = checks.filter((c) => !c.ok);
+  return [
+    "자동 점검에서 아래 항목이 기준에 맞지 않는다. 이 항목만 고치고 나머지 내용·사실·출처는 유지한다.",
+    ...failed.map((c) => `- ${c.label}${c.detail ? ` (${c.detail})` : ""}: ${RULE_TEXT[c.key] ?? "가이드 기준에 맞춘다."}`),
+  ].join("\n");
 }

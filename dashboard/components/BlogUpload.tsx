@@ -47,7 +47,7 @@ export function BlogUpload({ onDone }: { onDone: () => void }) {
   }
 
   return (
-    <details className="mt-6 rounded-2xl border border-line bg-surface p-5">
+    <details className="mt-8 border-t border-[var(--b-line)] pt-4">
       <summary className="cursor-pointer text-[14px] font-semibold">자료로 주제 만들기</summary>
       <form onSubmit={submit} className="mt-4 grid gap-3 text-[13px]">
         <label className="grid gap-1">
@@ -58,19 +58,18 @@ export function BlogUpload({ onDone }: { onDone: () => void }) {
           <span className="text-ink-2">주제·메모 (선택)</span>
           <textarea value={note} onChange={(e) => setNote(e.target.value)} rows={3} maxLength={5000}
             placeholder="예: GOS 제품 페이지 기획안이야. 그래프 기반 내부자 위협 탐지를 설명하는 글로 써줘"
-            className="rounded-lg border border-line bg-surface p-2" />
+            className="rounded-lg border border-line bg-surface-2 p-2" />
         </label>
         <div className="flex flex-wrap items-center gap-4">
           <span className="text-ink-2">원본</span>
           <label className="flex items-center gap-1"><input type="checkbox" checked={ko} onChange={(e) => setKo(e.target.checked)} /> 국문</label>
           <label className="flex items-center gap-1"><input type="checkbox" checked={en} onChange={(e) => setEn(e.target.checked)} /> 영문</label>
           <button disabled={busy || (!ko && !en) || (!files.length && !note.trim())}
-            className="ml-auto rounded-lg bg-accent hover:bg-accent-hover px-4 py-2 font-medium text-white disabled:opacity-50">
+            className="ml-auto rounded-md bg-[var(--b-cta)] px-4 py-2 font-medium text-[var(--b-cta-ink)] hover:opacity-90 disabled:opacity-50">
             {busy ? "만드는 중… (1~2분)" : "주제 만들기"}
           </button>
         </div>
         {err && <p role="alert" className="text-red-600 dark:text-red-400">{err}</p>}
-        
       </form>
     </details>
   );

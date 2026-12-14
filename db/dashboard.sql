@@ -95,6 +95,121 @@ where e.role in ('self', 'competitor') and m.response_id in (select response_id 
 create or replace view dash.query_dim as
 select q.id as query_id, q.query_text from queries q where q.id in (select query_id from dash.response_fact);
 
+-- 블로그 키워드 근거(dashboard/lib/blog/keywords.ts): 질문군(시장 × 단계 × 인용 페이지 주제)별로 엔진이 팬아웃 검색에
+-- 덧붙인 용어(질문 원문에 없는 단어·인접 두 단어)와 그 근거 수치. 2개 이상 질문에서 나온 용어만.
+--   seeds/gap_seeds  용어가 나온 질문 수 / 질문군 질문 수 (질문의 인용 페이지 주제 비중 30% 이상이면 그 질문군)
+--   comp_searches/self_searches  그 용어가 든 팬아웃 검색 중 결과에 경쟁사/인포시즈 페이지가 있던 수
+--   kw_pages, variant, variant_share  질문군 인용 페이지 중 같은 대표 키워드를 가진 페이지 수, 가장 많이 인용된 표기(같은 문자 체계)와 비중
+--   brand  용어의 단어(또는 인용 표기)가 자사·경쟁사 이름/별칭이거나 답변에서 뽑힌 미등록 업체면 self/competitor
+-- 팬아웃(analysis.v_fanout_use)은 측정 회차마다 들어오므로 매일 새로 고친다(약 1~2분). 수동: select dash.refresh_gap_term();
+-- 한 쿼리(머티리얼라이즈드 뷰)로 합치면 계획이 커져 DB가 재시작된 적이 있어 임시 테이블로 단계를 나눈다.
+create table if not exists dash.gap_term (
+    market text, stage text, topic text, term text,
+    seeds int, responses int, fanouts int, example text, comp_searches int, self_searches int,
+    gap_seeds int, gap_responses int, gap_pages int, kw_pages int, variant text, variant_share numeric, brand text,
+    primary key (market, stage, topic, term)
+);
+
+create or replace function dash.refresh_gap_term() returns void language plpgsql as $$
+begin
+    drop table if exists pg_temp.gt_seed, pg_temp.gt_fu, pg_temp.gt_term, pg_temp.gt_fr, pg_temp.gt_agg, pg_temp.gt_tk, pg_temp.gt_pk;
+    create temp table gt_seed on commit drop as
+    with qt as (
+        select market, stage, query_id, topic, count(*)::float8 / sum(count(*)) over (partition by query_id) as share
+        from dash.citation_fact where topic is not null and topic not in ('brand', 'other')
+        group by 1, 2, 3, 4)
+    select market, stage, topic, query_id from qt where share >= 0.3;
+
+    create temp table gt_fu on commit drop as
+    select u.seed_id as query_id, u.response_id, u.fanout_id, u.fanout_text, lower(q.query_text) as seed_text,
+           regexp_split_to_array(lower(u.fanout_text), '[[:space:],?·/()"“”:]+') as w
+    from analysis.v_fanout_use u join public.queries q on q.id = u.seed_id
+    where u.response_id in (select response_id from dash.response_fact);
+
+    -- 질문 원문에 없는 단어, 그리고 그런 단어가 하나라도 든 인접 두 단어
+    create temp table gt_term on commit drop as
+    select distinct fu.query_id, fu.response_id, fu.fanout_id, fu.fanout_text, x.term
+    from gt_fu fu, lateral (
+        select fu.w[i] as term from generate_subscripts(fu.w, 1) i where position(fu.w[i] in fu.seed_text) = 0
+        union all
+        select fu.w[i] || ' ' || fu.w[i + 1] from generate_subscripts(fu.w, 1) i
+        where i < cardinality(fu.w) and length(fu.w[i]) > 1 and length(fu.w[i + 1]) > 1
+          and (position(fu.w[i] in fu.seed_text) = 0 or position(fu.w[i + 1] in fu.seed_text) = 0)) x
+    where length(x.term) > 1 and x.term ~ '[[:alnum:]]';
+
+    create temp table gt_fr on commit drop as
+    select r.response_id, r.fanout_query_id as fanout_id, bool_or(e.role = 'competitor') as comp, bool_or(e.role = 'self') as self
+    from analysis.fanout_result r left join public.entities e on e.id = r.entity_id
+    where r.response_id in (select response_id from gt_fu) group by 1, 2;
+
+    create temp table gt_agg on commit drop as
+    select s.market, s.stage, s.topic, t.term,
+           count(distinct t.query_id)::int as seeds, count(distinct t.response_id)::int as responses,
+           count(distinct t.fanout_id)::int as fanouts, mode() within group (order by t.fanout_text) as example,
+           (count(*) filter (where fr.comp))::int as comp_searches, (count(*) filter (where fr.self))::int as self_searches
+    from gt_seed s join gt_term t using (query_id) left join gt_fr fr using (response_id, fanout_id)
+    group by 1, 2, 3, 4 having count(distinct t.query_id) >= 2;
+
+    create temp table gt_tk on commit drop as
+    select distinct on (a.term) a.term, al.keyword_id from (select distinct term from gt_agg) a
+    join analysis.keyword_alias al on al.alias_key = analysis.keyword_key(a.term) order by a.term;
+
+    create temp table gt_pk on commit drop as
+    select c.market, c.stage, c.topic, x.keyword_id, x.raw as variant, x.raw ~ '[가-힣]' as hangul,
+           count(distinct ci.page_id)::int as pages, count(*)::int as citations
+    from dash.citation_fact c join public.citations ci on ci.id = c.citation_id
+    join analysis.page_label l on l.page_id = ci.page_id
+    cross join lateral (select k.raw, al.keyword_id from unnest(l.topic_keywords) k(raw)
+                        join analysis.keyword_alias al on al.alias_key = analysis.keyword_key(k.raw)
+                        where al.keyword_id in (select keyword_id from gt_tk)) x
+    group by 1, 2, 3, 4, 5;
+
+    truncate dash.gap_term;
+    insert into dash.gap_term
+    with gs as (
+        select s.market, s.stage, s.topic, count(distinct s.query_id)::int as gap_seeds, count(distinct fu.response_id)::int as gap_responses
+        from gt_seed s join gt_fu fu using (query_id) group by 1, 2, 3),
+    gp as (
+        select c.market, c.stage, c.topic, count(distinct ci.page_id)::int as gap_pages
+        from dash.citation_fact c join public.citations ci on ci.id = c.citation_id group by 1, 2, 3),
+    pkv as (
+        select distinct on (market, stage, topic, keyword_id, hangul) market, stage, topic, keyword_id, hangul, variant,
+               (sum(pages) over w)::int as kw_pages, round(citations::numeric / sum(citations) over w, 3) as variant_share
+        from gt_pk window w as (partition by market, stage, topic, keyword_id, hangul)
+        order by market, stage, topic, keyword_id, hangul, citations desc),
+    brand as (
+        select analysis.keyword_key(n) as key, bool_or(e.role = 'self') as self
+        from public.entities e, lateral unnest(array_append(e.aliases, e.name)) n0(n0),
+             lateral unnest(array[n0, split_part(n0, ' ', 1)]) n(n)
+        where e.role in ('self', 'competitor') group by 1
+        union  -- 답변에서 뽑힌 미등록 업체(3개 이상 질문)
+        select key, false from analysis.v_vendor_candidates where queries >= 3
+          and key not in (select analysis.keyword_key(n) from public.entities e, unnest(array_append(e.aliases, e.name)) n where e.role = 'self')),
+    tb as (
+        select t.term, case when bool_or(b.self) then 'self' else 'competitor' end as brand
+        from (select distinct term from gt_agg) t
+        cross join lateral unnest(string_to_array(t.term, ' ')) w(w)
+        join brand b on b.key = analysis.keyword_key(w.w) group by 1)
+    select a.market, a.stage, a.topic, a.term, a.seeds, a.responses, a.fanouts, a.example, a.comp_searches, a.self_searches,
+           gs.gap_seeds, gs.gap_responses, gp.gap_pages, v.kw_pages, v.variant, v.variant_share,
+           coalesce(tb.brand, case bv.self when true then 'self' when false then 'competitor' end) as brand
+    from gt_agg a
+    join gs using (market, stage, topic)
+    join gp using (market, stage, topic)
+    left join gt_tk k using (term)
+    left join pkv v on (v.market, v.stage, v.topic, v.keyword_id) = (a.market, a.stage, a.topic, k.keyword_id) and v.hangul = (a.term ~ '[가-힣]')
+    left join tb using (term)
+    left join lateral (select bool_or(b.self) as self from brand b where b.key = analysis.keyword_key(v.variant)) bv on true;
+end $$;
+
+select dash.refresh_gap_term();
+
+do $$ begin
+    if exists (select 1 from pg_extension where extname = 'pg_cron') then
+        perform cron.schedule('dash-gap-term', '37 3 * * *', 'set statement_timeout = 0; select dash.refresh_gap_term()');
+    end if;
+end $$;
+
 -- 읽기 전용 계정 권한 (계정이 있을 때만)
 do $$ begin
     if exists (select 1 from pg_roles where rolname = 'dash_ro') then

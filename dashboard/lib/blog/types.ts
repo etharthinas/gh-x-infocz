@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { Candidate, Keyword } from "./keywords";
 
 export const MARKETS = ["kr_ax", "kr_security", "us_security"] as const;
 export const STAGES = ["problem", "tech_name", "tech_detail", "vendor"] as const;
@@ -16,15 +17,24 @@ export const TopicSpecSchema = z.object({
   outline: z.array(z.string()).describe("H2 소제목 초안 5~8개"),
   facts_needed: z.array(z.string()).describe("본문에 필요한 인포시즈 팩트. 팩트 시트에 없으면 '(팩트 시트에 없음)' 표시"),
   rationale: z.string().describe("왜 이 주제인가: 입력 데이터의 수치를 인용해 2~3문장"),
+  keywords: z.array(z.object({
+    term: z.string().describe("입력 keywords의 term을 그대로"),
+    tier: z.enum(["core", "modifier", "variant"]).describe("입력 keywords의 tier를 그대로"),
+    role: z.enum(["primary", "secondary"]).describe("primary는 핵심 용어 하나만"),
+    place: z.array(z.enum(["title", "lead", "h2", "meta", "tags"])).describe("가이드 9절 배치 규칙에 따른 자리"),
+    why: z.string().describe("이 글에 이 키워드를 쓰는 이유 한 문장(입력 evidence의 수치 인용)"),
+  })).describe("가이드 9절: 해당 질문군 keywords 후보에서만 3~8개"),
 });
-export type TopicSpec = z.infer<typeof TopicSpecSchema> & {
+// 키워드 이전에 만든 주제는 keywords가 없다. evidence는 서버가 데이터에서 붙인다
+export type TopicSpec = Omit<z.infer<typeof TopicSpecSchema>, "keywords"> & {
+  keywords?: Keyword[];
   brief?: string;                       // 직접 올린 자료에서 옮긴 내용 (인포시즈 사실의 출처로 쓴다)
   channels?: ("blog_ko" | "blog_en")[]; // 직접 올린 주제: 승인 시 만들 원본. 없으면 시장 기준 하나
   gap?: { market: string; stage: string; topic: string }; // 이 주제를 낳은 공백 (기회 찾기 화면과 잇는다)
 };
 
-// 직접 올린 자료(이미지·메모)에서 주제 하나를 만들 때의 출력
-export const UploadTopicSchema = TopicSpecSchema.extend({
+// 직접 올린 자료(이미지·메모)에서 주제 하나를 만들 때의 출력. 측정 질문군이 없으니 키워드 후보도 없다
+export const UploadTopicSchema = TopicSpecSchema.omit({ keywords: true }).extend({
   brief: z.string().describe("자료에 담긴 인포시즈·제품 관련 사실과 주장, 구성을 빠짐없이 옮긴 메모. 이미지 속 글자는 그대로 옮긴다"),
 });
 
@@ -43,6 +53,7 @@ export type Gap = {
   market: string; stage: string; topic: string;
   responses: number; mention_rate: number;
   top_domains: string[]; sample_queries: string[];
+  keywords?: Candidate[]; // 팬아웃·인용 페이지 근거로 고른 후보 (dash.gap_term)
 };
 export type GapKey = Pick<Gap, "market" | "stage" | "topic">;
 export const sameGap = (a: GapKey, b: GapKey) => a.market === b.market && a.stage === b.stage && a.topic === b.topic;
@@ -52,3 +63,7 @@ export function gapOf(queries: string[], gaps: Gap[]): GapKey | undefined {
   const g = gaps.find((g) => g.sample_queries?.some((q) => queries.includes(q)));
   return g && { market: g.market, stage: g.stage, topic: g.topic };
 }
+
+// 출력 언어: 영문 원본은 영어, 국문 원본·네이버는 한국어, LinkedIn은 원본 언어를 따른다
+export const deriveLang = (to: Channel, from: Channel) =>
+  to === "blog_en" || (to === "linkedin" && from === "blog_en") ? "en" : "ko";

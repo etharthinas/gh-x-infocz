@@ -29,6 +29,39 @@ create table if not exists blog.drafts (
 );
 create index if not exists drafts_topic on blog.drafts (topic_id);
 alter table blog.drafts add column if not exists notes text;  -- 원본 조사 메모(null이면 아직 조사 전)
+alter table blog.drafts add column if not exists trace jsonb;  -- 블록별 가이드 반영 {guide_id, items, blocks} (lib/blog/guide-items.ts Trace)
+alter table blog.drafts add column if not exists fixed boolean not null default false;  -- 점검 실패 자동 수정을 이미 했는지
+
+-- 작성 가이드 버전. 최신 행이 현재 가이드, 비어 있으면 lib/blog/guide.md를 쓴다
+create table if not exists blog.guides (
+    id         bigserial primary key,
+    body_md    text not null,
+    note       text,
+    created_at timestamptz not null default now()
+);
+
+-- 같은 테이블에 팩트 시트 버전도 둔다(kind = 'facts')
+alter table blog.guides add column if not exists kind text not null default 'guide';
+do $$ begin
+    alter table blog.guides add constraint guides_kind check (kind in ('guide', 'facts'));
+exception when duplicate_object then null; end $$;
+
+-- Claude 호출마다 토큰·검색 수와 정가 기준 비용(USD)
+create table if not exists blog.usage (
+    id          bigserial primary key,
+    at          timestamptz not null default now(),
+    topic_id    bigint,
+    draft_id    bigint,
+    phase       text not null,
+    model       text not null,
+    input       int not null default 0,
+    output      int not null default 0,
+    cache_write int not null default 0,
+    cache_read  int not null default 0,
+    searches    int not null default 0,
+    cost_usd    numeric(10, 4) not null default 0
+);
+create index if not exists usage_draft on blog.usage (draft_id);
 
 -- PostgREST(anon/authenticated)로는 닿지 않게 한다
 revoke all on schema blog from public;

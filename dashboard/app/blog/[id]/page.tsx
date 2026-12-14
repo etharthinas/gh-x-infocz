@@ -8,7 +8,7 @@ async function Topic({ params }: { params: Promise<{ id: string }> }) {
 
 export default function Page({ params }: { params: Promise<{ id: string }> }) {
   return (
-    <main className="mx-auto max-w-[1100px] px-4 pb-24 pt-8 md:px-8">
+    <main className="mx-auto max-w-[1120px] px-4 pb-24 pt-8 md:px-6">
       <Suspense><Topic params={params} /></Suspense>
     </main>
   );

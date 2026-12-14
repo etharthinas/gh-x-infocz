@@ -1,45 +1,49 @@
 "use client";
 import Link from "next/link";
+import { ChannelIcon } from "@/components/ChannelIcon";
 import { useCallback, useEffect, useState } from "react";
 import { valueLabel } from "@/lib/axes";
 import type { TopicSpec } from "@/lib/blog/types";
 import { BlogUpload } from "./BlogUpload";
-import { PageHeader } from "./PageHeader";
 
-type Topic = { id: string; status: string; spec: TopicSpec; error: string | null; created_at: string; draft_count: number; latest_status: string | null };
+type Topic = { id: string; status: string; spec: TopicSpec; error: string | null; created_at: string; draft_count: number; latest_status: string | null; channels: string[]; langs: string[] };
 
 export const STATUS: Record<string, string> = {
   proposed: "제안됨", approved: "승인됨", rejected: "거절됨", writing: "작성 중", drafted: "초안 있음", failed: "실패",
 };
-const TYPE: Record<string, string> = { explainer: "해설", comparison: "비교", case: "사례", guide: "가이드" };
+export const TYPE: Record<string, string> = { explainer: "해설", comparison: "비교", case: "사례", guide: "가이드" };
 const STAGE: Record<string, string> = { problem: "문제 인지", tech_name: "기술명 인지", tech_detail: "기술 상세", vendor: "업체 탐색" };
 const MARKET: Record<string, string> = { kr_ax: "국내 AX", kr_security: "국내 보안", us_security: "미국 보안" };
 const ERR = "text-red-600 dark:text-red-400";
+const CHANNEL: Record<string, string> = { blog_ko: "블로그 국문", blog_en: "블로그 영문", naver: "네이버 블로그", linkedin: "LinkedIn" };
+const LANG: Record<string, string> = { ko: "국문", en: "영문" };
+
+// 필터 축: 주제 하나가 여러 값을 가질 수 있는 축(매체·언어)은 배열로 본다
+type Dim = { key: string; label: string; names: Record<string, string>; of: (t: Topic) => string[] };
+const DIMS: Dim[] = [
+  { key: "channel", label: "매체", names: CHANNEL, of: (t) => t.channels },
+  { key: "lang", label: "언어", names: LANG, of: (t) => t.langs },
+  { key: "market", label: "시장", names: MARKET, of: (t) => [t.spec.market] },
+  { key: "stage", label: "단계", names: STAGE, of: (t) => [t.spec.stage] },
+  { key: "type", label: "유형", names: TYPE, of: (t) => [t.spec.type] },
+  { key: "status", label: "상태", names: STATUS, of: (t) => [t.status] },
+];
 
 async function errOf(r: Response, fallback: string) {
   return ((await r.json().catch(() => null)) as { error?: string } | null)?.error ?? fallback;
 }
 
-// admin Badge처럼: 테두리·글자는 중립, 상태 의미는 점 색으로만
-const DOT: Record<string, string> = { proposed: "var(--s1)", writing: "var(--s4)", approved: "var(--good)", drafted: "var(--s3)", failed: "var(--bad)", rejected: "var(--ink-3)" };
-export function Badge({ status }: { status: string }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-xs font-medium text-ink ring-1 ring-line">
-      <span className="size-1.5 rounded-full" style={{ background: DOT[status] ?? "var(--ink-3)" }} />
-      {STATUS[status] ?? status}
-    </span>
-  );
-}
-
 export function Blog() {
   const [topics, setTopics] = useState<Topic[] | null>(null);
+  const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [showRejected, setShowRejected] = useState(false);
+  const [filter, setFilter] = useState<Record<string, string>>({});
 
   const load = useCallback(async () => {
     try {
       const r = await fetch("/api/blog/topics");
-      if (!r.ok) { setErr(await errOf(r, "목록을 불러오지 못했어요")); return; }
+      if (!r.ok) { setErr(await errOf(r, "목록을 불러오지 못했습니다")); return; }
       setTopics(await r.json());
     } catch { setErr("네트워크 오류"); }
   }, []);
@@ -50,6 +54,14 @@ export function Blog() {
     return () => clearInterval(h);
   }, [topics, load]);
 
+  async function generate() {
+    setBusy(true); setErr(null);
+    try {
+      const r = await fetch("/api/blog/topics", { method: "POST" });
+      if (!r.ok) setErr(await errOf(r, "주제 생성 실패"));
+    } catch { setErr("네트워크 오류"); }
+    setBusy(false); load();
+  }
   async function act(id: string, action: "approve" | "reject") {
     setErr(null);
     try {
@@ -59,58 +71,76 @@ export function Blog() {
     load();
   }
 
-  const live = topics?.filter((t) => t.status !== "rejected") ?? [];
-  const groups = [
-    { title: "검토 대기", hint: "", items: live.filter((t) => t.status === "proposed") },
-    { title: "초안", hint: "", items: live.filter((t) => t.status !== "proposed") },
-    ...(showRejected ? [{ title: "거절", hint: "", items: topics?.filter((t) => t.status === "rejected") ?? [] }] : []),
-  ];
+  const pool = topics?.filter((t) => showRejected || filter.status === "rejected" || t.status !== "rejected") ?? [];
+  const match = (t: Topic, skip?: string) => DIMS.every((d) => d.key === skip || !filter[d.key] || d.of(t).includes(filter[d.key]));
+  const visible = pool.filter((t) => match(t));
   return (
     <div>
-      <PageHeader
-        eyebrow="작업 흐름"
-        title="글 작업"
-        actions={<>
-          <Link href="/blog/guide" className="text-[13px] text-link hover:underline">작성 가이드</Link>
-          <Link href="/insights" className="rounded-lg bg-accent px-3 py-1.5 text-[13px] font-medium text-white hover:bg-accent-hover">주제 받기</Link>
-        </>}
-      />
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-semibold leading-[1.3] tracking-tight text-[var(--b-title)] md:text-[40px]">블로그</h1>
+          <p className="mt-2 text-[15px] text-[var(--b-muted)]">GEO 공백에서 주제를 제안받고, 승인한 주제의 초안을 받습니다. <Link href="/blog/guide" className="text-accent underline underline-offset-2">작성 가이드</Link> · <Link href="/blog/facts" className="text-accent underline underline-offset-2">팩트 시트</Link></p>
+        </div>
+        <button onClick={generate} disabled={busy} className="rounded-md bg-[var(--b-cta)] px-4 py-2 text-[14px] font-medium text-[var(--b-cta-ink)] hover:opacity-90 disabled:opacity-50">
+          {busy ? "주제 찾는 중… (1~2분)" : "주제 5개 제안받기"}
+        </button>
+      </div>
       <BlogUpload onDone={load} />
       {err && <p role="alert" className={`mt-4 text-[14px] ${ERR}`}>{err}</p>}
-      {topics === null ? <div className="skeleton mt-8 h-32 rounded-xl" /> : live.length === 0 && !showRejected ? (
-        <p className="mt-8 text-ink-2">아직 주제가 없어요. <Link href="/insights" className="text-link hover:underline">기회 찾기</Link>에서 받아요.</p>
-      ) : groups.filter((g) => g.items.length).map((g) => (
-        <section key={g.title} className="mt-8">
-          <h2 className="text-[15px] font-semibold">{g.title} <span className="font-normal tabular-nums text-ink-3">{g.items.length}</span></h2>
-          {g.hint && <p className="mt-0.5 text-xs text-ink-3">{g.hint}</p>}
-        <ul className="mt-3 grid gap-3">
-          {g.items.map((t) => (
-            <li key={t.id} className="rounded-xl border border-line bg-surface p-4">
-              <div className="flex flex-wrap items-center gap-2 text-[12px] text-ink-2">
-                <Badge status={t.status} />
-                {t.latest_status === "failed" && <span className={`rounded-full px-2 py-0.5 font-medium ring-1 ring-red-600/40 dark:ring-red-400/40 ${ERR}`}>최근 초안 실패</span>}
-                <span>{MARKET[t.spec.market]}</span>·<span>{STAGE[t.spec.stage]}</span>·<span>{TYPE[t.spec.type]}</span>
-                {t.spec.gap && <span>· {valueLabel("topic", t.spec.gap.topic)}</span>}
-                {t.spec.brief && <span>· 직접 올림</span>}
-                {t.spec.channels && <span>· {t.spec.channels.map((c) => (c === "blog_en" ? "영문" : "국문")).join("·")}</span>}
+      {pool.length > 0 && (
+        <div className="mt-8 space-y-2.5 border-y border-[var(--b-line)] py-4 text-[13px]">
+          {DIMS.map((d) => {
+            // 값별 개수는 다른 축 필터를 적용한 상태에서 센다
+            const counts = new Map<string, number>();
+            for (const t of pool) if (match(t, d.key)) for (const v of new Set(d.of(t))) counts.set(v, (counts.get(v) ?? 0) + 1);
+            const vals = Object.keys(d.names).filter((v) => counts.has(v) || filter[d.key] === v);
+            if (vals.length < 2 && !filter[d.key]) return null;
+            const pill = (on: boolean) => `rounded-md px-2.5 py-1 transition ${on ? "bg-[var(--b-cta)] font-medium text-[var(--b-cta-ink)]" : "bg-[var(--b-chip)] text-[var(--b-chip-ink)] hover:text-ink"}`;
+            return (
+              <div key={d.key} className="flex flex-wrap items-center gap-1.5">
+                <span className="w-10 shrink-0 text-[var(--b-muted)]">{d.label}</span>
+                <button onClick={() => setFilter((f) => ({ ...f, [d.key]: "" }))} className={pill(!filter[d.key])}>전체</button>
+                {vals.map((v) => (
+                  <button key={v} onClick={() => setFilter((f) => ({ ...f, [d.key]: f[d.key] === v ? "" : v }))} className={pill(filter[d.key] === v)}>
+                    <span className="inline-flex items-center gap-1.5">{d.key === "channel" && <ChannelIcon channel={v} size={13} />}{d.names[v]} <span className="opacity-60">{counts.get(v) ?? 0}</span></span>
+                  </button>
+                ))}
               </div>
-              <Link href={`/blog/${t.id}`} className="mt-2 block text-[15px] font-semibold hover:underline">{t.spec.title}</Link>
-              <p className="mt-1 line-clamp-2 text-[13px] leading-relaxed text-ink-2">{t.spec.rationale}</p>
+            );
+          })}
+          <div className="flex flex-wrap items-center gap-4 pt-1 text-ink-2">
+            <label className="flex items-center gap-2"><input type="checkbox" checked={showRejected} onChange={(e) => setShowRejected(e.target.checked)} /> 거절한 주제도 보기</label>
+            {Object.values(filter).some(Boolean) && <button onClick={() => setFilter({})} className="underline underline-offset-2 hover:text-ink">필터 초기화</button>}
+            <span className="ml-auto text-[var(--b-muted)]">{visible.length}개</span>
+          </div>
+        </div>
+      )}
+      {topics === null ? <p className="mt-8 text-ink-2">불러오는 중…</p> : visible.length === 0 ? (
+        <p className="mt-8 text-ink-2">{pool.length ? "조건에 맞는 주제가 없습니다." : "아직 주제가 없습니다. 위 버튼으로 제안받으세요."}</p>
+      ) : (
+        <ul className="mt-8 grid gap-x-8 gap-y-12 md:grid-cols-2">
+          {visible.map((t) => (
+            <li key={t.id} className="flex flex-col border-t border-[var(--b-line)] pt-6">
+              <Link href={`/blog/${t.id}`} className="text-[22px] font-semibold leading-[1.4] tracking-tight text-[var(--b-title)] hover:opacity-80 md:text-[26px]">{t.spec.title}</Link>
+              <p className="mt-3 line-clamp-3 text-[15px] leading-[1.7] text-[var(--b-muted)]">{t.spec.rationale}</p>
               {t.error && <p className={`mt-2 text-[13px] ${ERR}`}>{t.error}</p>}
+              {t.channels.length > 0 && <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-[var(--b-muted)]">{Object.keys(CHANNEL).filter((c) => t.channels.includes(c)).map((c) => <span key={c} className="inline-flex items-center gap-1.5"><ChannelIcon channel={c} size={13} />{CHANNEL[c]}</span>)}</p>}
+              <div className="mt-auto flex flex-wrap items-center gap-2 pt-5 text-[13px] text-[var(--b-muted)]">
+                <span className="rounded-md bg-accent-soft px-2 py-0.5 font-medium text-accent">{STATUS[t.status] ?? t.status}</span>
+                {t.latest_status === "failed" && <span className={`rounded-md px-2 py-0.5 font-medium ring-1 ring-red-600/40 dark:ring-red-400/40 ${ERR}`}>최근 초안 실패</span>}
+                <span>{new Date(t.created_at).toLocaleDateString("ko-KR")}</span>
+                {[MARKET[t.spec.market], STAGE[t.spec.stage], TYPE[t.spec.type], t.spec.gap && valueLabel("topic", t.spec.gap.topic), t.spec.brief && "직접 올린 자료"].filter((x): x is string => !!x).map((x) => <span key={x} className="rounded-md bg-[var(--b-chip)] px-2 py-0.5 font-medium text-[var(--b-chip-ink)]">{x}</span>)}
+              </div>
               {t.status === "proposed" && (
                 <div className="mt-4 flex gap-2">
-                  <button onClick={() => act(t.id, "approve")} className="rounded-lg bg-accent hover:bg-accent-hover px-3 py-1.5 text-[13px] font-medium text-white">승인</button>
+                  <button onClick={() => act(t.id, "approve")} className="rounded-md bg-[var(--b-cta)] px-3 py-1.5 text-[13px] font-medium text-[var(--b-cta-ink)] hover:opacity-90">승인하고 초안 쓰기</button>
                   <button onClick={() => act(t.id, "reject")} className="rounded-lg px-3 py-1.5 text-[13px] text-ink-2 ring-1 ring-line hover:text-ink">거절</button>
                 </div>
               )}
             </li>
           ))}
         </ul>
-        </section>
-      ))}
-      <label className="mt-8 flex items-center gap-2 text-[13px] text-ink-2">
-        <input type="checkbox" checked={showRejected} onChange={(e) => setShowRejected(e.target.checked)} /> 거절 포함
-      </label>
+      )}
     </div>
   );
 }

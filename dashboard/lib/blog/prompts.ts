@@ -1,19 +1,19 @@
 import "server-only";
-import { readFileSync } from "node:fs";
-import path from "node:path";
+import { getDoc, getGuide } from "./guide";
+import { numberedGuide } from "./guide-items";
 import type { Gap } from "./gaps";
-import { CHANNEL_LABEL, type Channel, type TopicSpec } from "./types";
+import { CHANNEL_LABEL, deriveLang, type Channel, type TopicSpec } from "./types";
 
-const read = (f: string) => readFileSync(path.join(process.cwd(), "lib/blog", f), "utf8");
 
-// 가이드·팩트 시트는 배포마다 고정이라 system에 두고 캐시한다
-export function systemPrompt() {
+// 가이드는 DB의 최신 버전, 팩트 시트는 배포 고정. 둘 다 system에 두고 캐시한다
+export async function systemPrompt() {
   return [
     "당신은 인포시즈(INFOCZ)의 콘텐츠 에디터다. 아래 작성 가이드와 팩트 시트를 지켜 글을 쓴다.",
     "인포시즈에 관한 수치·고객·성과는 팩트 시트에 있는 것만 쓴다. 없으면 문장 끝에 [확인 필요: 무엇] (영문은 [verify: what])을 붙인다.",
     "외부 사실은 웹 검색으로 확인한 것만 쓰고, 본문 끝 '## 참고 자료'(영문은 '## References')에 URL을 단다.",
-    "<guide>\n" + read("guide.md") + "\n</guide>",
-    "<facts>\n" + read("facts.md") + "\n</facts>",
+    "가이드 항목 앞의 [1-3] 같은 표시는 항목 번호다. 본문에 옮겨 쓰지 않는다.",
+    "<guide>\n" + numberedGuide((await getGuide()).body_md) + "\n</guide>",
+    "<facts>\n" + (await getDoc("facts")).body_md + "\n</facts>",
   ].join("\n\n");
 }
 
@@ -26,6 +26,8 @@ export function topicsPrompt(gaps: Gap[], existing: string[], n = 5) {
     "- 보도자료형은 제안하지 않는다. case 유형은 팩트 시트에 해당 사례 수치가 있을 때만 제안한다.",
     "- 아래 '이미 있는 주제'와 겹치는 주제는 내지 않는다.",
     "- queries에는 입력 데이터의 질의 문장을 그대로 쓴다. rationale에는 입력 데이터의 수치를 인용한다.",
+    "- keywords는 그 주제가 나온 질문군의 keywords 후보에서만 고른다(term·tier는 그대로). 가이드 9절에 따라 primary 하나와 secondary를 정하고 자리(place)를 배정한다. brand 후보는 comparison 유형일 때만 쓴다. why에는 후보 evidence의 수치를 인용한다. 후보가 없으면 빈 배열.",
+    "- 제목·outline은 고른 키워드 배치(가이드 9절)를 반영한다. example은 엔진이 실제로 던진 팬아웃 검색어다.",
     "<gaps>\n" + JSON.stringify(gaps, null, 1) + "\n</gaps>",
     "<existing_titles>\n" + (existing.join("\n") || "(없음)") + "\n</existing_titles>",
   ].join("\n");
@@ -44,7 +46,13 @@ export function uploadPrompt(note: string, imageCount: number) {
   ].join("\n");
 }
 
-const spec = (s: TopicSpec) => "<topic>\n" + JSON.stringify(s, null, 1) + "\n</topic>";
+// 키워드 세트는 본문 프롬프트에 역할·자리만 따로 보여 준다(근거 수치는 주제 카드용)
+const spec = ({ keywords, ...s }: TopicSpec) =>
+  "<topic>\n" + JSON.stringify(s, null, 1) + "\n</topic>" +
+  (keywords?.length
+    ? "\n<keywords>\n" + keywords.map((k) => `- ${k.term} (${k.role}, ${k.tier}): ${k.place.join(", ") || "본문"}`).join("\n") +
+      "\n</keywords>\n키워드는 가이드 9절 배치 규칙을 따른다. 표기는 위 그대로 쓰고, 문장이 어색해지면 넣지 않는다."
+    : "");
 // 직접 올린 자료가 있으면 그 내용도 인포시즈 사실의 출처로 인정한다
 const briefRule = (s: TopicSpec) =>
   s.brief ? "주제의 brief는 인포시즈가 직접 준 자료다. 인포시즈 사실은 팩트 시트와 brief에 있는 것만 쓴다. 둘이 다르면 팩트 시트를 따른다." : "";
@@ -96,14 +104,35 @@ export function revisePrompt(s: TopicSpec, channel: Channel, prev: string, feedb
   ].filter(Boolean).join("\n");
 }
 
-// 언어는 원본 채널을 따른다 (영문 원본 → 영문 LinkedIn)
-export function derivePrompt(s: TopicSpec, channel: Channel, source: string, sourceChannel: Channel) {
+export function derivePrompt(s: TopicSpec, channel: Channel, source: string, from: Channel) {
+  const en = deriveLang(channel, from) === "en";
+  const translate = (from === "blog_en") !== en;
   return [
-    `아래 승인된 원본을 ${CHANNEL_LABEL[channel]}용으로 다시 쓴다. 가이드 6절의 해당 채널 규칙을 따른다.`,
-    "원본에 없는 사실은 추가하지 않는다. 원본 링크 자리에는 [원본 링크]라고 쓴다.",
-    langRule(sourceChannel),
+    `아래 원본을 ${CHANNEL_LABEL[channel]}용으로 다시 쓴다. 가이드 6절의 해당 채널 규칙을 따른다.`,
+    "원본에 없는 사실은 추가하지 않는다.",
+    channel === "naver" || channel === "linkedin" ? "원본 링크 자리에는 [원본 링크]라고 쓴다." : "참고 자료 섹션의 URL은 그대로 유지한다.",
+    translate
+      ? (en
+        ? "영문으로 쓴다. 직역하지 말고 미국 보안 실무자가 읽는 글로 다시 쓴다(가이드 6.4의 어휘·톤). [확인 필요: …]는 [verify: …]로 바꾼다."
+        : "한국어로 쓴다. 직역하지 말고 국내 독자가 읽는 글로 다시 쓴다(가이드 3절 보이스). [verify: …]는 [확인 필요: …]로 바꾼다.")
+      : en ? "영문으로 쓴다." : "한국어로 쓴다.",
     OUTPUT_RULE,
     spec(s),
     "<source>\n" + source + "\n</source>",
   ].filter(Boolean).join("\n");
+}
+
+// 가이드 반영 추적: 블록마다 실제로 따른 가이드 항목 번호를 고른다
+export function tracePrompt(guide: string, blocks: string[]) {
+  return {
+    system: [
+      "블로그 초안의 각 블록이 아래 작성 가이드의 어느 번호 항목을 따르는지 표시한다.",
+      "- 블록이 그 항목을 실제로 반영한 경우만 고른다. 블록마다 0~4개, 근거가 약하면 비워 둔다.",
+      "- ids에는 가이드의 [1-3] 같은 번호를 대괄호 없이 그대로 쓴다. 없는 번호는 쓰지 않는다.",
+      "- why는 한국어 한 문장(80자 이내)으로 무엇을 어떻게 반영했는지 쓴다.",
+      "- 따르는 항목이 없는 블록은 출력하지 않는다.",
+      "<guide>\n" + guide + "\n</guide>",
+    ].join("\n"),
+    user: blocks.map((b, i) => `<block i="${i}">\n${b}\n</block>`).join("\n"),
+  };
 }
