@@ -11,11 +11,11 @@ import { HeaderActions } from "./SectionHeader";
 
 type Topic = {
   id: string; status: string; spec: TopicSpec; error: string | null; created_at: string; touched_at: string;
-  draft_count: number; latest_status: string | null; channels: string[]; langs: string[]; published: string[];
+  draft_count: number; latest_status: string | null; channels: string[]; langs: string[]; published: string[]; flags: number | null;
 };
 
 export const STATUS: Record<string, string> = {
-  proposed: "제안됨", approved: "승인됨", rejected: "거절됨", writing: "작성 중", drafted: "초안 있음", failed: "실패", archived: "보관됨",
+  proposed: "고를 주제", approved: "발행 대기", rejected: "거절됨", writing: "작성 중", drafted: "검토할 초안", failed: "실패", archived: "보관됨",
 };
 export const TYPE: Record<string, string> = { explainer: "해설", comparison: "비교", case: "사례", guide: "가이드" };
 const MARKET: Record<string, string> = { kr_ax: "국내 AX", kr_security: "국내 보안", us_security: "미국 보안" };
@@ -27,15 +27,17 @@ const stateOf = (t: Topic) => (t.published.length && t.status !== "archived" ? "
 const STATE_LABEL: Record<string, string> = { ...STATUS, published: "발행됨" };
 const STATE_ORDER = ["failed", "proposed", "writing", "approved", "drafted", "published", "rejected", "archived"];
 
-type TabKey = "all" | "proposed" | "writing" | "drafted" | "published" | "failed" | "archived";
+// 할 일 순서: 검토할 초안 → 발행 대기 → 고를 주제. 현황의 할 일과 같은 이름을 쓴다
+type TabKey = "all" | "proposed" | "writing" | "drafted" | "approved" | "published" | "failed" | "archived";
 const TABS: { key: TabKey; label: string; has: (s: string) => boolean }[] = [
-  { key: "all", label: "전체", has: (s) => s !== "archived" && s !== "rejected" },
-  { key: "proposed", label: "제안됨", has: (s) => s === "proposed" },
-  { key: "writing", label: "작성 중", has: (s) => s === "writing" || s === "approved" },
-  { key: "drafted", label: "초안", has: (s) => s === "drafted" },
+  { key: "drafted", label: "검토할 초안", has: (s) => s === "drafted" },
+  { key: "approved", label: "발행 대기", has: (s) => s === "approved" },
+  { key: "proposed", label: "고를 주제", has: (s) => s === "proposed" },
+  { key: "writing", label: "작성 중", has: (s) => s === "writing" },
   { key: "published", label: "발행됨", has: (s) => s === "published" },
   { key: "failed", label: "실패", has: (s) => s === "failed" },
   { key: "archived", label: "보관", has: (s) => s === "archived" || s === "rejected" },
+  { key: "all", label: "전체", has: (s) => s !== "archived" && s !== "rejected" },
 ];
 
 type SortKey = "title" | "state" | "touched";
@@ -53,7 +55,7 @@ export function Blog() {
   const [topics, setTopics] = useState<Topic[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [tab, setTab] = useState<TabKey>("all");
+  const [chosen, setTab] = useState<TabKey | null>(null);
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<{ q: string; m: Map<string, string | null> } | null>(null);
   const [market, setMarket] = useState("");
@@ -117,6 +119,8 @@ export function Blog() {
   }, [all, term, hits]);
   const filtered = searched.filter((t) => (!market || t.spec.market === market) && (!type || t.spec.type === type) && (!channel || t.channels.includes(channel)));
   const counts = Object.fromEntries(TABS.map((x) => [x.key, filtered.filter((t) => x.has(stateOf(t))).length]));
+  // 고르기 전에는 할 일이 있는 첫 탭 (검토할 초안 → 발행 대기 → 고를 주제), 없으면 전체
+  const tab: TabKey = chosen ?? (["drafted", "approved", "proposed"] as TabKey[]).find((k) => all.some((t) => TABS.find((x) => x.key === k)!.has(stateOf(t)))) ?? "all";
   const tabDef = TABS.find((x) => x.key === tab)!;
   const rows = filtered.filter((t) => tabDef.has(stateOf(t))).sort((a, b) => {
     const v = sort.k === "title" ? a.spec.title.localeCompare(b.spec.title, "ko")
@@ -141,7 +145,7 @@ export function Blog() {
   return (
     <div>
       <HeaderActions>
-        <button onClick={generate} disabled={busy} className="btn btn-primary">{busy ? "주제 찾는 중… (1~2분)" : "주제 5개 제안받기"}</button>
+        <button onClick={generate} disabled={busy} className="btn-text">{busy ? "주제 찾는 중 (1~2분)" : "주제 5개 제안받기"}</button>
       </HeaderActions>
       <BlogUpload onDone={load} />
       {err && <p role="alert" className={`mt-4 text-[14px] ${ERR}`}>{err}</p>}
@@ -212,6 +216,7 @@ export function Blog() {
                   </td>
                   <td>
                     <span className={`chip ${st === "published" ? "chip-accent" : ""} ${st === "failed" || t.latest_status === "failed" ? ERR : ""}`}>{STATE_LABEL[st] ?? st}</span>
+                    {st === "drafted" && (t.flags ?? 0) > 0 && <span className="ml-2 text-[12px] tabular-nums text-amber-700 dark:text-amber-400">확인 {t.flags}</span>}
                   </td>
                   <td className="hidden lg:table-cell">
                     <span className="flex items-center gap-1.5 text-[12px] text-ink-3">

@@ -18,6 +18,7 @@ import { draftBlocks, renderMd } from "@/lib/blog/md";
 import { CHANNEL_LABEL, REVIEW_LABEL, type Channel, type Review, type TopicSpec } from "@/lib/blog/types";
 
 const DERIVE_LABEL: Record<Channel, string> = { blog_en: "영문으로", blog_ko: "국문으로", naver: "네이버 블로그용", linkedin: "LinkedIn용" };
+import { pct } from "@/lib/scope";
 import { TYPE } from "./Blog";
 
 type Draft = {
@@ -28,7 +29,7 @@ type Draft = {
 };
 type Data = { topic: { id: string; status: string; spec: TopicSpec; error: string | null }; drafts: Draft[] };
 const ORDER: Channel[] = ["blog_ko", "blog_en", "naver", "linkedin"];
-const DSTATUS = { writing: "작성 중", ready: "검토 대기", approved: "승인됨", failed: "실패" };
+const DSTATUS = { writing: "작성 중", ready: "검토할 초안", approved: "발행 대기", failed: "실패" };
 
 export function BlogTopic({ id }: { id: string }) {
   const [data, setData] = useState<Data | null>(null);
@@ -162,19 +163,15 @@ export function BlogTopic({ id }: { id: string }) {
 
           {ready && (
             <div className={`${panel} space-y-5`}>
-              <div className="flex flex-wrap gap-2">
-                <button onClick={async () => { try { await navigator.clipboard.writeText(draft.body_md ?? ""); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { setErr("복사 실패"); } }}
-                  className="btn btn-line">{copied ? "복사됨" : "마크다운 복사"}</button>
-                <Link href={`/blog/write/${draft.id}`} className="btn btn-line">직접 수정</Link>
-                {draft.status === "ready" && <button disabled={busy} onClick={() => post({ action: "approve" })} className="btn btn-primary">이 버전 승인</button>}
-              </div>
+              {/* 할 일: 상태에 따라 다음 한 단계만 크게. 검토(확인할 곳, 승인) → 발행 주소 → 성과 */}
               {draft.published_url ? (
                 <div>
                   <p className="font-medium text-ink">발행됨</p>
                   <a href={draft.published_url} target="_blank" rel="noreferrer" className="mt-1 block break-all text-accent underline">{draft.published_url}</a>
-                  <button disabled={busy} onClick={() => post({ action: "unpublish" })} className="btn-text mt-1">발행 기록 지우기</button>
+                  <Impact id={draft.id} />
+                  <button disabled={busy} onClick={() => post({ action: "unpublish" })} className="btn-text mt-2">발행 기록 지우기</button>
                 </div>
-              ) : (
+              ) : draft.status === "approved" ? (
                 <form onSubmit={async (e) => { e.preventDefault(); if (await post({ action: "publish", url: pubUrl })) setPubUrl(""); }}>
                   <label htmlFor="pub" className="font-medium text-ink">발행한 주소</label>
                   <div className="mt-2 flex gap-2">
@@ -182,7 +179,20 @@ export function BlogTopic({ id }: { id: string }) {
                     <button disabled={busy || !pubUrl.trim()} className="btn btn-primary">발행</button>
                   </div>
                 </form>
-              )}
+              ) : draft.status === "ready" && (() => {
+                const n = verifyFlags(draft.body_md ?? "").length;
+                return (
+                  <div className="flex flex-wrap items-center gap-2">
+                    {n > 0 && <button onClick={() => jumpToFlag(0)} className="btn btn-line text-amber-700 dark:text-amber-400">확인할 곳 {n}</button>}
+                    <button disabled={busy} onClick={() => post({ action: "approve" })} className="btn btn-primary">이 버전 승인</button>
+                  </div>
+                );
+              })()}
+              <div className="flex flex-wrap gap-x-4 gap-y-2">
+                <button onClick={async () => { try { await navigator.clipboard.writeText(draft.body_md ?? ""); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { setErr("복사 실패"); } }}
+                  className="btn-text">{copied ? "복사됨" : "마크다운 복사"}</button>
+                <Link href={`/blog/write/${draft.id}`} className="btn-text">직접 수정</Link>
+              </div>
               {isOriginal && (draft.status === "ready" || draft.status === "approved") && (
                 <div>
                   <p className="mb-2 font-medium text-ink">다른 매체로 다시 쓰기</p>
@@ -194,7 +204,6 @@ export function BlogTopic({ id }: { id: string }) {
                       </button>
                     ))}
                   </div>
-                  <p className="mt-2 text-[12px] text-ink-3">이 버전을 바탕으로 새 탭에 씁니다. LinkedIn은 원본 언어를 따릅니다.</p>
                 </div>
               )}
               <div>
@@ -215,7 +224,7 @@ export function BlogTopic({ id }: { id: string }) {
                     <>
                       <ul className="mt-2 space-y-1.5">
                         {draft.review.issues.map((x, i) => (
-                          <li key={i} className="text-ink-2"><span className="text-ink">{REVIEW_LABEL[x.kind]}</span> · {x.where}: {x.problem}</li>
+                          <li key={i} className="text-ink-2"><span className="mr-1.5 text-ink">{REVIEW_LABEL[x.kind]}</span>{x.where}: {x.problem}</li>
                         ))}
                       </ul>
                       <p className="mt-1 text-[12px] text-ink-3">{draft.review.error ? "고쳐 쓰기에 실패해 진단만 남겼어요." : "위 문제를 고쳐 다시 쓴 본문이에요."}</p>
@@ -233,7 +242,7 @@ export function BlogTopic({ id }: { id: string }) {
                     const flags = verifyFlags(draft.body_md ?? "");
                     return (
                       <li className={flags.length ? "text-amber-700 dark:text-amber-400" : "text-ink-2"}>
-                        확인 필요 표시 {flags.length}곳{flags.length > 0 && ", 눌러서 본문 위치로"}
+                        확인할 곳 {flags.length}
                         {flags.length > 0 && (
                           <ol className="mt-1 space-y-1">
                             {flags.map((f, i) => (
@@ -243,7 +252,6 @@ export function BlogTopic({ id }: { id: string }) {
                             ))}
                           </ol>
                         )}
-                        {flags.length > 0 && <p className="mt-1 text-[12px] text-ink-3">사실이면 <a href="/blog/facts" className="underline">팩트 시트</a>에 추가하고 수정 요청으로 반영, 아니면 수정 요청으로 문장을 지웁니다.</p>}
                       </li>
                     );
                   })()}
@@ -308,5 +316,24 @@ function TraceView({ body, trace }: { body: string; trace: Trace }) {
         );
       })}
     </div>
+  );
+}
+
+type ImpactData = { since: string; days: number; cites: number; answers: number; before: number | null; after: number | null };
+
+// 발행한 글의 성과: 발행 뒤 매일 측정에서 이 주소가 인용된 횟수, 이 글 구간의 언급률 전후
+function Impact({ id }: { id: string }) {
+  const [d, setD] = useState<ImpactData | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/blog/drafts/${id}/impact`).then((r) => (r.ok ? r.json() : null)).then((j) => live && setD(j), () => {});
+    return () => { live = false; };
+  }, [id]);
+  if (!d) return null;
+  return (
+    <dl className="mt-3 grid grid-cols-2 gap-3 border-t border-line pt-3">
+      <div><dt className="text-[12px] text-ink-3">AI 답변 인용</dt><dd className="mt-0.5 text-[17px] font-semibold tabular-nums">{d.cites}번</dd><dd className="text-[12px] text-ink-3">발행 뒤 {d.days}일</dd></div>
+      <div><dt className="text-[12px] text-ink-3">이 구간 언급률</dt><dd className="mt-0.5 text-[17px] font-semibold tabular-nums">{d.after == null ? "-" : pct(d.after)}</dd><dd className="text-[12px] text-ink-3">발행 전 {d.before == null ? "-" : pct(d.before)}</dd></div>
+    </dl>
   );
 }

@@ -10,7 +10,8 @@ type Role = "all" | "competitor" | "ecosystem" | "customer";
 
 // 업체 목록: 역할별로 거르고 이름으로 찾는다. 비율은 10월 측정(5개 엔진) 기준
 export function EntityTable({ rows }: { rows: EntityRow[] }) {
-  const [role, setRole] = useState<Role>("all");
+  // 기본은 경쟁사와 비교 (파트너·고객사가 섞이면 순위가 경쟁 구도로 읽히지 않는다). 인포시즈는 늘 같이 보인다
+  const [role, setRole] = useState<Role>("competitor");
   const [q, setQ] = useState("");
   const count = (r: string) => rows.filter((x) => x.role === r).length;
   const shown = useMemo(
@@ -21,7 +22,7 @@ export function EntityTable({ rows }: { rows: EntityRow[] }) {
     <div>
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="업체 이름" className="field min-w-[200px] flex-1" />
-        <Seg value={role} onChange={setRole} label="역할" options={[["all", `전체 ${rows.length}`], ["competitor", `경쟁사 ${count("competitor")}`], ["ecosystem", `파트너 ${count("ecosystem")}`], ["customer", `고객사 ${count("customer")}`]]} />
+        <Seg value={role} onChange={setRole} label="역할" options={[["competitor", `경쟁사 ${count("competitor")}`], ["all", `전체 ${rows.length}`], ["ecosystem", `파트너 ${count("ecosystem")}`], ["customer", `고객사 ${count("customer")}`]]} />
       </div>
       <table className="tbl">
         <colgroup><col /><col className="w-[90px]" /><col className="w-[110px]" /><col className="w-[110px]" /><col className="w-[140px]" /><col className="hidden w-[220px] md:table-column" /></colgroup>

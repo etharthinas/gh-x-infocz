@@ -5,7 +5,6 @@ import { valueLabel } from "@/lib/axes";
 import type { Gap } from "@/lib/blog/types";
 import type { TopicSpec } from "@/lib/blog/types";
 import { num, pct } from "@/lib/scope";
-import { STATUS } from "./Blog";
 import { DomainLink } from "@/components/EntityLink";
 
 type Topic = { id: string; status: string; spec: TopicSpec };
@@ -37,16 +36,14 @@ export function Opportunities({ gaps }: { gaps: Gap[] }) {
   const live = topics.filter((t) => t.status !== "rejected");
   // 공백 표시가 없는 예전 주제는 근거 질의가 이 공백의 예시 질의와 같으면 묶는다
   const of = (g: Gap) => live.filter((t) => (t.spec.gap ? key(t.spec.gap) === key(g) : t.spec.queries?.some((q) => g.sample_queries?.includes(q))));
-  const waiting = live.filter((t) => t.status === "proposed").length;
 
   return (
     <section className="mt-10">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 className="h-section">질문군 {gaps.length}</h2>
         <div className="flex items-center gap-3">
-          {waiting > 0 && <Link href="/blog" className="text-[13px] text-link hover:underline">검토 대기 {waiting}</Link>}
-          <button onClick={() => propose(null)} disabled={!!busy} className="btn btn-primary">
-            {busy === "all" ? "주제 만드는 중…" : "전체에서 주제 5개"}
+          <button onClick={() => propose(null)} disabled={!!busy} className="btn-text">
+            {busy === "all" ? "주제 만드는 중" : "전체에서 주제 5개"}
           </button>
         </div>
       </div>
@@ -61,7 +58,7 @@ export function Opportunities({ gaps }: { gaps: Gap[] }) {
               <th className="num w-20">답변</th>
               <th className="num w-20">언급률</th>
               <th className="w-44">대신 인용된 곳</th>
-              <th>주제</th>
+              <th className="num w-56">할 일</th>
             </tr>
           </thead>
           <tbody>
@@ -77,18 +74,21 @@ export function Opportunities({ gaps }: { gaps: Gap[] }) {
                   <td className="num">{num(g.responses)}</td>
                   <td className="num">{pct(g.mention_rate)}</td>
                   <td className="text-xs text-ink-2"><span className="flex flex-col gap-1">{g.top_domains?.slice(0, 3).map((x) => <DomainLink key={x} domain={x} />)}</span></td>
-                  <td className="min-w-0">
-                    {mine.slice(0, 2).map((t) => (
-                      <Link key={t.id} href={`/blog/${t.id}`} className="mb-1 flex items-baseline gap-1.5 hover:underline">
-                        <span className="chip shrink-0">{STATUS[t.status] ?? t.status}</span>
-                        <span className="truncate">{t.spec.title}</span>
-                      </Link>
-                    ))}
-                    {mine.length > 2 && <div className="mb-1 text-xs text-ink-3">외 {mine.length - 2}</div>}
-                    <button onClick={() => propose(g)} disabled={!!busy}
-                      className={`btn btn-sm ${mine.length ? "btn-line" : "btn-primary"}`}>
-                      {busy === k ? "만드는 중…" : mine.length ? "더 받기" : "주제 2개 받기"}
-                    </button>
+                  <td className="num">
+                    {(() => {
+                      // 현황의 구간별 할 일과 같은 규칙: 초안이 있으면 검토, 제안된 주제가 있으면 고르기, 없으면 주제 받기
+                      const drafts = mine.filter((t) => ["drafted", "approved", "writing"].includes(t.status));
+                      const proposed = mine.filter((t) => t.status === "proposed");
+                      return (
+                        <span className="flex flex-wrap items-center justify-end gap-2">
+                          {drafts.length > 0 && <Link href={`/blog/${drafts[0].id}`} className="btn btn-primary btn-sm">초안 {drafts.length} 검토</Link>}
+                          {proposed.length > 0 && <Link href="/blog" className="btn btn-line btn-sm">주제 {proposed.length} 고르기</Link>}
+                          <button onClick={() => propose(g)} disabled={!!busy} className={mine.length ? "btn-text" : "btn btn-line btn-sm"}>
+                            {busy === k ? "만드는 중" : mine.length ? "더 받기" : "주제 2개 받기"}
+                          </button>
+                        </span>
+                      );
+                    })()}
                   </td>
                 </tr>
               );
