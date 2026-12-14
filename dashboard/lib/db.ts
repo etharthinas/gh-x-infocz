@@ -48,11 +48,13 @@ export class Q {
     if (vals.includes(NULL)) parts.push(`${key} is null`);
     return `(${parts.join(" or ") || "false"})`;
   }
-  where(f: Filters, extra: string[] = []) {
+  // panel: true면 매일 측정(panel-*)만 본다 (추이 차트). 기본은 반대로 뺀다:
+  // 매일 측정은 Claude 하나에 언급이 잦은 질문을 일부러 많이 뽑은 표본이라, 회차를 직접 고르지 않으면 섞지 않는다
+  where(f: Filters, extra: string[] = [], { panel = false } = {}) {
     const w = Object.entries(f).map(([k, v]) => (k.startsWith("!") ? `not coalesce(${this.match(k.slice(1), v)}, false)` : this.match(k, v)));
     w.push(...extra);
-    // 매일 측정(panel-*)은 Claude 하나에 언급이 잦은 질문을 일부러 많이 뽑은 표본이라, 회차를 직접 고르지 않으면 뺀다
-    if (!Object.keys(f).some((k) => k.replace(/^!/, "") === "batch")) w.push("batch not like 'panel-%'");
+    if (panel) w.push("batch like 'panel-%'");
+    else if (!Object.keys(f).some((k) => k.replace(/^!/, "") === "batch")) w.push("batch not like 'panel-%'");
     return `where ${w.join(" and ")}`;
   }
   // 수집일 범위 (YYYY-MM-DD, 양 끝 포함)

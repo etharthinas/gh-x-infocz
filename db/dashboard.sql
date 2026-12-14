@@ -7,6 +7,7 @@
 
 create schema if not exists dash;
 
+drop materialized view if exists dash.gap;
 drop view if exists dash.response_detail, dash.citation_detail, dash.mention_detail, dash.brand_mention, dash.query_dim, dash.response_search;
 drop materialized view if exists dash.citation_fact;
 drop materialized view if exists dash.response_fact;
@@ -94,6 +95,38 @@ where e.role in ('self', 'competitor') and m.response_id in (select response_id 
 
 create or replace view dash.query_dim as
 select q.id as query_id, q.query_text from queries q where q.id in (select query_id from dash.response_fact);
+
+-- 기회 찾기·주제 제안: 응답이 많고 인포시즈 언급이 적은 질문군(시장 × 단계 × 인용 페이지 주제) 상위 15개 +
+-- 대표 도메인·질의. 매일 측정(panel-*)은 뺀다. 한 번 계산에 약 5초라 머티리얼라이즈하고 dash.refresh()에서 같이 새로 고친다
+create materialized view dash.gap as
+with seg as (
+  select market, stage, topic, count(distinct response_id)::int as responses,
+         (count(distinct response_id) filter (where mentioned))::float8 / count(distinct response_id) as mention_rate
+  from dash.citation_fact
+  where topic is not null and topic not in ('brand', 'other') and batch not like 'panel-%'
+  group by 1, 2, 3 having count(distinct response_id) >= 50
+  order by count(distinct response_id) * (1 - (count(distinct response_id) filter (where mentioned))::float8 / count(distinct response_id)) desc
+  limit 15),
+dom as (
+  select market, stage, topic, domain, row_number() over (partition by market, stage, topic order by count(*) desc) rk
+  from dash.citation_fact join seg using (market, stage, topic)
+  where coalesce(brand_role, 'none') <> 'self' and batch not like 'panel-%' group by 1, 2, 3, 4),
+qry as (
+  select c.market, c.stage, c.topic, d.query_text,
+         row_number() over (partition by c.market, c.stage, c.topic order by count(*) desc) rk
+  from dash.citation_fact c join seg using (market, stage, topic) join dash.query_dim d using (query_id)
+  where c.batch not like 'panel-%' group by 1, 2, 3, 4)
+select s.*,
+  (select array_agg(domain order by rk) from dom where (dom.market, dom.stage, dom.topic) = (s.market, s.stage, s.topic) and rk <= 5) as top_domains,
+  (select array_agg(query_text order by rk) from qry where (qry.market, qry.stage, qry.topic) = (s.market, s.stage, s.topic) and rk <= 4) as sample_queries
+from seg s order by s.responses * (1 - s.mention_rate) desc;
+create unique index on dash.gap (market, stage, topic);
+
+create or replace function dash.refresh() returns void language sql as $$
+    refresh materialized view concurrently dash.response_fact;
+    refresh materialized view concurrently dash.citation_fact;
+    refresh materialized view concurrently dash.gap;
+$$;
 
 -- 수집 점검(변화 추적 화면): 답변마다 엔진이 날린 하위 검색어 수. 0이 이어지면 검색 결과를 못 읽고 있다는 뜻
 create or replace view dash.response_search as

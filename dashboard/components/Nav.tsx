@@ -8,10 +8,10 @@ const GROUPS = [
   {
     label: "작업 흐름",
     links: [
-      { href: "/", label: "현황", step: 1, icon: ChartLineUp },
-      { href: "/insights", label: "기회 찾기", step: 2, icon: Lightbulb },
-      { href: "/blog", label: "글 작업", step: 3, icon: PencilLine },
-      { href: "/daily", label: "변화 추적", step: 4, icon: CalendarCheck },
+      { href: "/", label: "현황", icon: ChartLineUp },
+      { href: "/insights", label: "기회 찾기", icon: Lightbulb },
+      { href: "/blog", label: "글 작업", icon: PencilLine },
+      { href: "/daily", label: "변화 추적", icon: CalendarCheck },
     ],
   },
   {
@@ -48,7 +48,6 @@ export function Nav() {
               >
                 <Icon size={17} weight={isOn ? "fill" : "regular"} />
                 <span className="hidden sm:inline">{l.label}</span>
-                {"step" in l && <span className="ml-auto hidden text-[11px] tabular-nums text-ink-3 md:inline">{l.step}</span>}
               </Link>
             );
           })}
