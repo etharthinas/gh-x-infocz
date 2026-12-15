@@ -74,10 +74,24 @@ Numbers and decisions for the Infocz GEO project. Claude keeps this file.
 
 - Infocz sent 6 feedback items on our drafts. Jay's pick: do now the product-info fix (#6), title/voice/source rules (#2, #3, #5) and the editorial review step (#4). Hold the inblog/Notion export, meta fields and thumbnails (#1).
 - Product names and status live in one table at the top of the fact sheet ("제품 현황과 표기"). The guide points to it, and the "쓰지 않는 표기" line feeds an automatic check. Today: Axiom (not AXIOM); GORAG and MOONO are not operating.
-- Sources are inline hyperlinks in the body. There is no 참고 자료 list. `[확인 필요]` now also covers external facts that have one source, conflicting sources, derived numbers or rules that can change.
+- (Superseded 2026-12-16, see below.) Sources are inline hyperlinks in the body. There is no 참고 자료 list. `[확인 필요]` now also covers external facts that have one source, conflicting sources, derived numbers or rules that can change.
 - Titles are one sentence. At most half the H2s are questions. Other companies are named only when needed for a concept, an example or a source.
 - New originals get an Opus editorial review (topic fit, flow, redundancy, message, jargon), then one rewrite if issues were found: +1–2 Opus calls per original. Revisions and channel variants skip it.
 - Existing drafts: Jay chose "편집 검토까지" for all 24 unpublished drafts (17 originals, 7 variants), estimated $10–16, run after deploy via the new "새 기준으로 다시 쓰기" action.
 - Refresh run (2026-12-14): all 24 drafts got a new version under the new guide (originals 2,5,6,12,14,20,21,22,23,27 → 31,30,32,34,33,48,35,37,36,38; English 7,8,9,17,19,24,28 → 40,41,39,42,43,44,45; variants → 46–53). Actual cost $15.02 (estimate $17–19). Originals averaged $0.92, variants $0.03–0.14. After the run, every check passes except length on 12 drafts, which are only slightly over (blog_ko up to 6,367 chars, blog_en up to 2,182 words, naver up to 4,282 chars). Infocz blog links: 1–5 in each Korean original and 2–4 in each naver post. None in English, because the link library has Korean posts only.
 - Length-fix pass (2026-12-14, Jay approved about $3): the 12 over-length drafts went through 점검 항목 고치기 once more (31,48,37,36,38 → 55,54,56,57,58; English 40,41,42,45 → 59,60,61,62; naver 49,51,53 → 63,64,65). All 12 now pass every check. Actual cost $4.33, $1.30 over the estimate; Korean originals took $0.27–0.76 each.
 - Known issue, not fixed: blog_en draft 24 (and its refresh 44) is written in Korean.
+
+## Source links (2026-12-16)
+
+- Jay: "인포시즈 글이 아니면 굳이 글 내에 하이퍼링크를 달기보다는 밑에 참고로 내리고 거기에 하이퍼링크 형태로". Replaces the 12/14 inline-source rule.
+- Body links: only Infocz pages (infocz.co.kr, *.infocz.ai). External sources are plain text in the body and go to a closing `## 참고 자료` (`## References` in English) as `- [출처 이름·문서 제목](URL)`. Bare URLs are still not allowed anywhere.
+- New check `external_inline` fails when the body (before 참고 자료) links outside Infocz; its fix text feeds the existing auto-fix. Length and H2 counts already skip the 참고 자료 section.
+- The live 작성 가이드 is the latest `blog.guides` row, not `guide.md`: its 4절, 6.1 and 8절 lines need the same change in 설정.
+
+## Panel composition check (2026-12-16)
+
+- Jay asked whether the 150 panel queries are what a marketer cares about, e.g. too many Neo4j queries.
+- The panel was picked to reproduce full-set metrics (select_panel.py loss: mention/citation rate error + competitor share), not for marketer importance. No importance signal was used.
+- Neo4j appears in 28 of 150 queries (18.7%); 25 are in hit strata. kr_security vendor|hit: 12 of 13 queries are Neo4j. Weighted share of Neo4j queries: 7.6%.
+- Mix: kr_ax 68, kr_security 49, us_security 33 (us_security has 1 hit query). Stage: vendor 57, tech_detail 39, tech_name 28, problem 26.
