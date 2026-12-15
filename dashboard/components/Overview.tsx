@@ -1,6 +1,7 @@
 "use client";
 import { ArrowDown, ArrowUp } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
+import { useSort } from "./Sort";
 import { num, pct, scopeQuery } from "@/lib/scope";
 import { ScopeBar, useScope } from "./ScopeBar";
 import { Section, Stat, StatRow } from "./ui";
@@ -33,6 +34,8 @@ function Delta({ now, prev, kind }: { now: number | null; prev: number | null | 
   );
 }
 
+const NONE: never[] = [];
+
 export function Overview() {
   const { scope, set } = useScope();
   const [data, setData] = useState<{ key: string; d: Data } | null>(null);
@@ -57,6 +60,7 @@ export function Overview() {
     { label: "자사 페이지 인용률", value: d ? pct(k?.own) : null, means: oneIn(k?.own, "AI 답변", "개") && `${oneIn(k?.own, "AI 답변", "개")}이 인포시즈 페이지 인용`, delta: <Delta now={k?.own ?? null} prev={d?.prev?.own} kind="rate" /> },
   ];
   const maxVis = Math.max(1e-9, ...(d?.competitors.map((c) => c.visibility) ?? [0]));
+  const t = useSort(d?.competitors ?? NONE, { pos: (c) => c.pos, name: (c) => c.name, vis: (c) => c.visibility, sov: (c) => c.sov, rank: (c) => c.rank, positive: (c) => c.positive });
   const maxShare = Math.max(1e-9, ...(d?.domains.map((x) => x.share) ?? [0]));
 
   return (
@@ -80,16 +84,16 @@ export function Overview() {
             <table className="tbl min-w-[560px]">
               <thead>
                 <tr>
-                  <th className="w-10">#</th>
-                  <th>업체</th>
-                  <th className="w-[200px]">언급률</th>
-                  <th className="num w-[88px]">점유율</th>
-                  <th className="num w-[96px]">언급될 때 순위</th>
-                  <th className="num w-[72px]">긍정 비율</th>
+                  {t.th("pos", "#", "w-10")}
+                  {t.th("name", "업체")}
+                  {t.th("vis", "언급률", "w-[200px]")}
+                  {t.th("sov", "점유율", "num w-[88px]")}
+                  {t.th("rank", "언급될 때 순위", "num w-[96px]")}
+                  {t.th("positive", "긍정 비율", "num w-[72px]")}
                 </tr>
               </thead>
               <tbody>
-                {(d?.competitors ?? []).map((c) => {
+                {t.rows.map((c) => {
                   const self = c.role === "self";
                   return (
                     <tr key={c.name} className={self ? "bg-accent-soft/70" : ""}>

@@ -40,7 +40,9 @@ const TABS: { key: TabKey; label: string; has: (s: string) => boolean }[] = [
   { key: "all", label: "전체", has: (s) => s !== "archived" && s !== "rejected" },
 ];
 
-type SortKey = "title" | "state" | "touched";
+// 매체 정렬 값: 언어 + 변형 매체
+const media = (t: { langs: string[]; channels: string[] }) => [...t.langs].sort().join(" ") + " " + t.channels.filter((c) => c === "naver" || c === "linkedin").sort().join(" ");
+type SortKey = "title" | "state" | "media" | "market" | "touched";
 
 async function errOf(r: Response, fallback: string) {
   return ((await r.json().catch(() => null)) as { error?: string } | null)?.error ?? fallback;
@@ -124,7 +126,9 @@ export function Blog() {
   const tabDef = TABS.find((x) => x.key === tab)!;
   const rows = filtered.filter((t) => tabDef.has(stateOf(t))).sort((a, b) => {
     const v = sort.k === "title" ? a.spec.title.localeCompare(b.spec.title, "ko")
-      : sort.k === "state" ? STATE_ORDER.indexOf(stateOf(a)) - STATE_ORDER.indexOf(stateOf(b))
+      : sort.k === "state" ? STATE_ORDER.indexOf(stateOf(a)) - STATE_ORDER.indexOf(stateOf(b)) || (b.flags ?? 0) - (a.flags ?? 0)
+      : sort.k === "media" ? media(a).localeCompare(media(b))
+      : sort.k === "market" ? `${MARKET[a.spec.market]} ${TYPE[a.spec.type]}`.localeCompare(`${MARKET[b.spec.market]} ${TYPE[b.spec.type]}`, "ko")
       : a.touched_at.localeCompare(b.touched_at);
     return sort.desc ? -v : v;
   });
@@ -196,8 +200,8 @@ export function Blog() {
               <th><input type="checkbox" aria-label="모두 선택" checked={allOn} onChange={() => setSel(allOn ? new Set() : new Set(rows.map((t) => t.id)))} /></th>
               {head("title", "제목")}
               {head("state", "상태")}
-              <th className="hidden lg:table-cell">매체</th>
-              <th className="hidden md:table-cell">시장, 유형</th>
+              {head("media", "매체", "hidden lg:table-cell")}
+              {head("market", "시장, 유형", "hidden md:table-cell")}
               {head("touched", "수정", "num")}
             </tr>
           </thead>

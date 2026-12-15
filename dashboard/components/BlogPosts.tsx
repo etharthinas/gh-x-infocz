@@ -2,6 +2,7 @@
 import { ArrowSquareOut } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { useSort } from "./Sort";
 import { Seg } from "@/components/ui";
 import { HeaderActions } from "./SectionHeader";
 
@@ -39,7 +40,8 @@ export function BlogPosts() {
   const all = rows ?? [];
   const low = q.trim().toLowerCase();
   // AI가 출처로 많이 쓴 글이 먼저: 어떤 글이 통하는지 보고 비슷한 글을 낸다
-  const shown = all.filter((p) => (src === "all" || p.source === src) && (!low || (p.title + " " + (p.summary ?? "") + " " + (p.category ?? "")).toLowerCase().includes(low))).sort((a, b) => b.cited - a.cited);
+  const shown = all.filter((p) => (src === "all" || p.source === src) && (!low || (p.title + " " + (p.summary ?? "") + " " + (p.category ?? "")).toLowerCase().includes(low)));
+  const t = useSort(shown, { title: (p) => p.title, category: (p) => p.category, cited: (p) => p.cited, linked: (p) => p.linked_from, date: (p) => (p.published_at ? Date.parse(p.published_at) : null) }, { key: "cited", desc: true });
   const last = all.filter((p) => p.source === "site").map((p) => p.synced_at).sort().at(-1);
 
   return (
@@ -56,9 +58,9 @@ export function BlogPosts() {
       {rows === null ? <div className="skeleton h-[420px] rounded-lg" /> : (
         <table className="tbl">
           <colgroup><col className="hidden w-[76px] md:table-column" /><col /><col className="hidden w-[110px] md:table-column" /><col className="w-[96px]" /><col className="w-[110px]" /><col className="w-[90px]" /></colgroup>
-          <thead><tr><th className="hidden md:table-cell" /><th>글</th><th className="hidden md:table-cell">카테고리</th><th className="num">AI 인용</th><th className="num">우리 글이 링크</th><th className="num">발행일</th></tr></thead>
+          <thead><tr><th className="hidden md:table-cell" />{t.th("title", "글")}{t.th("category", "카테고리", "hidden md:table-cell")}{t.th("cited", "AI 인용", "num")}{t.th("linked", "우리 글이 링크", "num")}{t.th("date", "발행일", "num")}</tr></thead>
           <tbody>
-            {shown.map((p) => (
+            {t.rows.map((p) => (
               <tr key={p.url}>
                 <td className="hidden md:table-cell">
                   {/* eslint-disable-next-line @next/next/no-img-element */}

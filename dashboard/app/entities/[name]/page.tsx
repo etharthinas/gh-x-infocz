@@ -6,6 +6,7 @@ import { valueLabel } from "@/lib/axes";
 import { loadEntity } from "@/lib/entity";
 import { logoSrc } from "@/lib/links";
 import { ROLE_LABEL } from "@/lib/roles";
+import { SortTable } from "@/components/Sort";
 import { num, pct } from "@/lib/scope";
 
 export async function generateMetadata({ params }: PageProps<"/entities/[name]">) {
@@ -16,7 +17,7 @@ async function Body({ params }: { params: PageProps<"/entities/[name]">["params"
   const name = decodeURIComponent((await params).name);
   const d = await loadEntity(name);
   if (!d) notFound();
-  const { e, stat, engines, co, queries } = d;
+  const { e, stat, markets, co, queries } = d;
   const self = e.role === "self";
   return (
     <>
@@ -34,22 +35,22 @@ async function Body({ params }: { params: PageProps<"/entities/[name]">["params"
       )}
 
       <StatRow>
-        <Stat label="언급률" value={pct(stat.k / stat.n)}><span>10월 측정 답변 {num(stat.n)}개 중 {num(stat.k)}개</span></Stat>
+        <Stat label="언급률" value={pct(stat.v)}><span>매일 측정 답변 {num(stat.n)}개 중 {num(stat.k)}개</span></Stat>
         <Stat label="언급될 때 순위" value={stat.rank == null ? "-" : `${stat.rank.toFixed(1)}번째`} />
         <Stat label="긍정적으로 언급" value={pct(stat.positive)} />
-        <Stat label="매일 측정 언급률" value={pct(stat.panel)}><span>최근 7일, Claude{stat.cited ? `, 자사 도메인 인용 ${num(stat.cited)}건` : ""}</span></Stat>
+        <Stat label="자사 도메인 인용" value={`${num(stat.cited)}건`} />
       </StatRow>
 
       <div className="mt-10 grid gap-x-12 gap-y-10 lg:grid-cols-2">
-        <Section title="엔진별 언급률">
-          <table className="tbl">
-            <thead><tr><th>엔진</th><th className="num">언급 답변</th><th className="num">언급률</th></tr></thead>
-            <tbody>
-              {engines.map((x) => (
-                <tr key={x.engine}><td>{valueLabel("engine", x.engine)}</td><td className="num">{num(x.k)}</td><td className="num">{pct(x.k / x.n)}</td></tr>
-              ))}
-            </tbody>
-          </table>
+        <Section title="시장별 언급률">
+          <SortTable
+            head={[{ label: "시장" }, { label: "언급 답변", className: "num" }, { label: "언급률", className: "num" }]}
+            rows={markets.map((x) => ({ key: x.market, cells: [
+              { v: valueLabel("market", x.market), c: valueLabel("market", x.market) },
+              { v: x.k, c: num(x.k), className: "num" },
+              { v: x.v, c: pct(x.v), className: "num" },
+            ] }))}
+          />
         </Section>
         <Section title="같이 언급된 업체">
           {co.length ? (
@@ -67,15 +68,14 @@ async function Body({ params }: { params: PageProps<"/entities/[name]">["params"
 
       <Section title="언급된 질문" className="mt-10">
         {queries.length ? (
-          <table className="tbl">
-            <colgroup><col /><col className="w-[100px]" /></colgroup>
-            <thead><tr><th>질문</th><th className="num">언급 답변</th></tr></thead>
-            <tbody>
-              {queries.map((x) => (
-                <tr key={x.query_text}><td className="max-w-0 truncate" title={x.query_text}>{x.query_text}</td><td className="num">{num(x.k)}</td></tr>
-              ))}
-            </tbody>
-          </table>
+          <SortTable
+            colgroup={<colgroup><col /><col className="w-[100px]" /></colgroup>}
+            head={[{ label: "질문" }, { label: "언급 답변", className: "num" }]}
+            rows={queries.map((x) => ({ key: x.query_text, cells: [
+              { v: x.query_text, c: <span title={x.query_text}>{x.query_text}</span>, className: "max-w-0 truncate" },
+              { v: x.k, c: num(x.k), className: "num" },
+            ] }))}
+          />
         ) : <p className="text-[14px] text-ink-3">없음</p>}
       </Section>
     </>

@@ -1,6 +1,7 @@
 "use client";
 import { ArrowDown, ArrowUp, CaretDown, WarningCircle } from "@phosphor-icons/react";
 import { useState } from "react";
+import { useSort } from "./Sort";
 import { valueLabel } from "@/lib/axes";
 import { PANEL, PANEL_WEIGHT } from "@/lib/panel";
 import { pct } from "@/lib/scope";
@@ -72,6 +73,40 @@ function Spark({ values, color, max }: { values: (number | undefined)[]; color: 
   );
 }
 
+// 언급된 질문 표: 머리글로 정렬. 접혀 있으면 정렬한 뒤 위 10개
+function QueryTable({ queries, shown, allOpen }: { queries: Q[]; shown: string[]; allOpen: boolean }) {
+  const qs = useSort(queries, {
+    text: (q) => q.text, market: (q) => valueLabel("market", q.market), stage: (q) => valueLabel("stage", q.stage),
+    hits: (q) => shown.filter((d) => (q.hits[d] ?? 0) > 0).length, base: (q) => q.base,
+  });
+  return (
+    <div className="overflow-x-auto">
+      <table className="tbl text-[14px]">
+        <thead>
+          <tr>
+            {qs.th("text", "질문")}
+            {qs.th("market", "시장", "hidden md:table-cell")}
+            {qs.th("stage", "단계", "hidden md:table-cell")}
+            {qs.th("hits", <span className="tabular-nums">{dateLabel(shown[0])}–{dateLabel(shown[shown.length - 1])}</span>, "", "언급된 날 수 순")}
+            {qs.th("base", "10월", "num hidden sm:table-cell")}
+          </tr>
+        </thead>
+        <tbody>
+          {(allOpen ? qs.rows : qs.rows.slice(0, 10)).map((q) => (
+            <tr key={q.id}>
+              <td className="max-w-[520px] leading-snug">{q.text}</td>
+              <td className="hidden whitespace-nowrap text-[13px] text-ink-2 md:table-cell">{valueLabel("market", q.market)}</td>
+              <td className="hidden whitespace-nowrap text-[13px] text-ink-2 md:table-cell">{valueLabel("stage", q.stage)}</td>
+              <td><Dots q={q} shown={shown} /></td>
+              <td className="num hidden text-ink-2 sm:table-cell">{pct(q.base, 0)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 function Dots({ q, shown }: { q: Q; shown: string[] }) {
   return (
     <div className="flex gap-1.5">
@@ -130,6 +165,7 @@ export function Daily({ data, topics }: { data: DailyData; topics: SegTopic[] })
   const brandMax = Math.max(0, ...brands.map((b) => b.v));
 
   const shown = dates.filter((d) => measured.has(d)).slice(-WEEK);
+
   // 구간별 비교 창: 다 모은 날 중 최근 7일
   const recent = done.slice(-WEEK).map((x) => x.d);
 
@@ -207,30 +243,7 @@ export function Daily({ data, topics }: { data: DailyData; topics: SegTopic[] })
           </button>
         }
       >
-        <div className="overflow-x-auto">
-          <table className="tbl text-[14px]">
-            <thead>
-              <tr>
-                <th>질문</th>
-                <th className="hidden md:table-cell">시장</th>
-                <th className="hidden md:table-cell">단계</th>
-                <th className="tabular-nums">{dateLabel(shown[0])}–{dateLabel(shown[shown.length - 1])}</th>
-                <th className="num hidden sm:table-cell">10월</th>
-              </tr>
-            </thead>
-            <tbody>
-              {(allOpen ? queries : queries.slice(0, 10)).map((q) => (
-                <tr key={q.id}>
-                  <td className="max-w-[520px] leading-snug">{q.text}</td>
-                  <td className="hidden whitespace-nowrap text-[13px] text-ink-2 md:table-cell">{valueLabel("market", q.market)}</td>
-                  <td className="hidden whitespace-nowrap text-[13px] text-ink-2 md:table-cell">{valueLabel("stage", q.stage)}</td>
-                  <td><Dots q={q} shown={shown} /></td>
-                  <td className="num hidden text-ink-2 sm:table-cell">{pct(q.base, 0)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <QueryTable queries={queries} shown={shown} allOpen={allOpen} />
       </Section>
 
       <Section title="인용 도메인" aside={domains[0] && `${dateLabel(domains[0].d)} 답변`}>

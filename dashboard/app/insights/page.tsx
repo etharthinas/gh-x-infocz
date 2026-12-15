@@ -10,6 +10,7 @@ import { GAPS_SQL, type Gap } from "@/lib/blog/gaps";
 import { sql } from "@/lib/db";
 import { num, pct } from "@/lib/scope";
 import { viewToQuery, type View } from "@/lib/view";
+import { SortTable } from "@/components/Sort";
 import { DomainLink } from "@/components/EntityLink";
 
 export const metadata = { title: "기회 찾기" };
@@ -107,25 +108,19 @@ async function Insights() {
       <h2 className="mt-14 border-t border-line pt-8 text-[13px] font-medium text-ink-3">근거</h2>
       <div className="mt-6 grid gap-x-12 gap-y-12 lg:grid-cols-2">
         <Panel title="단계별 언급률" view={{ m: "mention", x: "stage", s: "market", v: "heat" }}>
-          <table className="tbl">
-            <thead>
-              <tr>
-                <th>시장</th>
-                {STAGES.map((s) => <th key={s} className="num">{valueLabel("stage", s)}</th>)}
-              </tr>
-            </thead>
-            <tbody>
-              {MARKETS.map((m) => (
-                <tr key={m}>
-                  <td>{valueLabel("market", m)}</td>
-                  {STAGES.map((s) => {
-                    const v = cell(m, s)?.v ?? 0;
-                    return <td key={s} className={`num ${v >= 0.03 ? "font-semibold" : v < 0.005 ? "text-ink-3" : ""}`}>{pct(v)}</td>;
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <SortTable
+            head={[{ label: "시장" }, ...STAGES.map((s) => ({ label: valueLabel("stage", s), className: "num" }))]}
+            rows={MARKETS.map((m) => ({
+              key: m,
+              cells: [
+                { v: valueLabel("market", m), c: valueLabel("market", m) },
+                ...STAGES.map((s) => {
+                  const v = cell(m, s)?.v ?? 0;
+                  return { v, c: pct(v), className: `num ${v >= 0.03 ? "font-semibold" : v < 0.005 ? "text-ink-3" : ""}` };
+                }),
+              ],
+            }))}
+          />
         </Panel>
 
         <Panel title="인용 페이지 주제별 언급률" view={{ m: "mention", x: "topic" }}>

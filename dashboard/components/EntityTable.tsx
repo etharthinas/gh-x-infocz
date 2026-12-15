@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
+import { useSort } from "./Sort";
 import { EntityLink, DomainLink } from "@/components/EntityLink";
 import { Seg } from "@/components/ui";
 import type { EntityRow } from "@/lib/entity";
@@ -8,7 +9,9 @@ import { num, pct } from "@/lib/scope";
 
 type Role = "all" | "competitor" | "ecosystem" | "customer";
 
-// 업체 목록: 역할별로 거르고 이름으로 찾는다. 비율은 10월 측정(5개 엔진) 기준
+const isSelf = (r: EntityRow) => r.role === "self";
+
+// 업체 목록: 역할별로 거르고 이름으로 찾는다. 매일 측정 질문 150개, 비율은 가중
 export function EntityTable({ rows }: { rows: EntityRow[] }) {
   // 기본은 경쟁사와 비교 (파트너·고객사가 섞이면 순위가 경쟁 구도로 읽히지 않는다). 인포시즈는 늘 같이 보인다
   const [role, setRole] = useState<Role>("competitor");
@@ -18,6 +21,9 @@ export function EntityTable({ rows }: { rows: EntityRow[] }) {
     () => rows.filter((x) => (role === "all" || x.role === role || x.role === "self") && x.name.toLowerCase().includes(q.trim().toLowerCase())),
     [rows, role, q],
   );
+  const t = useSort(shown, {
+    name: (r) => r.name, role: (r) => ROLE_LABEL[r.role] ?? r.role, v: (r) => (r.k ? r.v : null), k: (r) => r.k, rank: (r) => r.rank, domain: (r) => r.domains[0],
+  }, null, isSelf);
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center gap-3">
@@ -26,13 +32,13 @@ export function EntityTable({ rows }: { rows: EntityRow[] }) {
       </div>
       <table className="tbl">
         <colgroup><col /><col className="w-[90px]" /><col className="w-[110px]" /><col className="w-[110px]" /><col className="w-[140px]" /><col className="hidden w-[220px] md:table-column" /></colgroup>
-        <thead><tr><th>업체</th><th>구분</th><th className="num">언급률</th><th className="num">언급 답변</th><th className="num">언급될 때 순위</th><th className="hidden md:table-cell">도메인</th></tr></thead>
+        <thead><tr>{t.th("name", "업체")}{t.th("role", "구분")}{t.th("v", "언급률", "num")}{t.th("k", "언급 답변", "num")}{t.th("rank", "언급될 때 순위", "num")}{t.th("domain", "도메인", "hidden md:table-cell")}</tr></thead>
         <tbody>
-          {shown.map((r) => (
+          {t.rows.map((r) => (
             <tr key={r.name} className={r.role === "self" ? "bg-accent-soft/70" : ""}>
               <td className="max-w-0"><EntityLink name={r.name} self={r.role === "self"} /></td>
               <td className="text-ink-2">{ROLE_LABEL[r.role] ?? r.role}</td>
-              <td className="num">{r.k ? pct(r.k / r.n) : "-"}</td>
+              <td className="num">{r.k ? pct(r.v) : "-"}</td>
               <td className="num">{num(r.k)}</td>
               <td className="num">{r.rank == null ? "-" : `${r.rank.toFixed(1)}번째`}</td>
               <td className="hidden max-w-0 md:table-cell">{r.domains[0] ? <DomainLink domain={r.domains[0]} /> : <span className="text-ink-3">-</span>}</td>

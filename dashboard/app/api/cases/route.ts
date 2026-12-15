@@ -9,7 +9,7 @@ export async function GET(req: NextRequest) {
   const f = parseFilters(sp.get("f"));
   const page = Math.max(0, Number(sp.get("page")) || 0);
   const q = new Q();
-  const where = q.where(f);
+  const where = q.where(f, [], { panel: sp.get("src") === "panel" });
   const grain = grainOf(Object.keys(f));
 
   const source = grain === "c"
