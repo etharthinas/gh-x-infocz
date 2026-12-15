@@ -100,3 +100,13 @@ Numbers and decisions for the Infocz GEO project. Claude keeps this file.
 - The panel was picked to reproduce full-set metrics (select_panel.py loss: mention/citation rate error + competitor share), not for marketer importance. No importance signal was used.
 - Neo4j appears in 28 of 150 queries (18.7%); 25 are in hit strata. kr_security vendor|hit: 12 of 13 queries are Neo4j. Weighted share of Neo4j queries: 7.6%.
 - Mix: kr_ax 68, kr_security 49, us_security 33 (us_security has 1 hit query). Stage: vendor 57, tech_detail 39, tech_name 28, problem 26.
+
+## Panel v2 (2026-12-16)
+
+- Jay: "Neo4j 좀 줄이고 … 다른 것들도 비슷할 수 있을거 같거든? 교체해줘. 다만 전체에서의 인포시즈 인용률을 대변한다는 건 바뀌지 않아야 해."
+- A family is the company/tool name in a query (Neo4j, Microsoft Sentinel, 팔란티어 …, from the entities table). Full set: Neo4j 149 of 1,601 (9.3%), the largest family. v1 had 28 Neo4j (18.7%), plus SK AX and 파수 at 4 each, all over 1.5× their full-set share.
+- Rule: no family gets more panel queries than its full-set share × 150 (min 2): Neo4j 14, 팔란티어 4, 닉스테크 3, SK AX/Cognite/솔트룩스 2. Where a hit cell needs more of a family, that family is its own sub-stratum (weight N/n), so the weighted rate still stands for all 1,601 queries. `scripts/panel/select_panel.py` (K=1,000 draws), files `data/panel/panel150.csv` (v2) and `panel150_v1.csv`.
+- v2: Neo4j 14, no family over 1.5× its share. Keeps 34 of the v1 queries; 116 are new. Markets 65/48/37 (v1 68/49/33). Stages problem 29, tech_name 32, tech_detail 38, vendor 51.
+- Representativeness (October data, weighted estimate vs all 1,601): Claude mention rate, all runs: full 1.85%, v1 2.10%, v2 1.94%. Claude citation 0.29% / 0.25% / 0.35%. All five engines mention 1.19% / 1.31% / 1.15%. Composite holdout loss (rates plus competitor share) is 0.512 for v2 vs 0.431 for v1; the stratified random median is 0.614.
+- Starts with batch `panel-2026-12-16`. The dashboard weights each panel day by the version that ran that day (`PANEL_VERSIONS` in lib/panel.ts, joins `using (query_id, batch)`). Past days are unchanged (checked in SQL, 12/2–12/15 identical). The baseline reference now uses the v2 queries: Claude 1.94% (v1 queries: 2.1%).
+- 2026-12-16: ran `analyze` on dash.response_fact and dash.citation_fact. The stale stats made Postgres guess 1 row for panel batches (see the 현황 speed fix, PR #39).

@@ -5,14 +5,15 @@ import { Daily, type DailyData } from "@/components/Daily";
 import { sql } from "@/lib/db";
 import { bsql } from "@/lib/blog/db";
 import type { SegRow, SegTopic } from "@/components/Segments";
-import { PANEL_WEIGHT } from "@/lib/panel";
+import { PANEL_WEIGHT, panelWeights } from "@/lib/panel";
 
 export const metadata = { title: "현황" };
 
 // 매일 측정(패널): 대표 질문 150개를 매일 Claude에 묻는다 (batch panel-YYYY-MM-DD, 크롤러 서버 data/run_panel.py).
 // 비교 기준은 같은 150개 질문의 10월 기준 측정(baseline-2026-10) Claude 답변.
 const P = "batch like 'panel-%'";
-const IDS = `query_id in (select distinct query_id from dash.response_fact where ${P})`;
+// 10월 기준선은 지금 패널의 질문으로 낸다
+const IDS = `query_id in (${Object.keys(PANEL_WEIGHT).map(Number).join(", ")})`;
 
 function run<T>(text: string) {
   return sql.unsafe(text) as unknown as Promise<T[]>;
@@ -24,14 +25,14 @@ async function load(): Promise<DailyData> {
   cacheLife({ stale: 300, revalidate: 1800, expire: 86400 });
   // 두 번에 나눠 돌린다 (풀 3개). 패널은 언급이 잦은 층을 일부러 많이 뽑았으므로 모든 비율(언급률·자사 인용률·순위·브랜드)을
   // 층 가중치로 환산해 전체 1,601개 질문 기준으로 낸다. 가중치 없이 내면 인포시즈가 부풀려진다 (12/14: 그대로 2위, 환산하면 14위)
-  const W = `w(query_id, w) as (values ${Object.entries(PANEL_WEIGHT).map(([id, w]) => `(${Number(id)}, ${Number(w)}::float8)`).join(", ")})`;
+  const W = panelWeights("w");
   const [days, baseRows, queries] = await Promise.all([
     run<DailyData["days"][number]>(`with ${W}
       select substr(batch, 7) as d, count(*)::int as n, count(distinct query_id)::int as q,
         sum(coalesce(w.w, 1) * mentioned::int) / nullif(sum(coalesce(w.w, 1)), 0) as v,
         sum(coalesce(w.w, 1) * own_cited::int) / nullif(sum(coalesce(w.w, 1)), 0) as own,
         sum(coalesce(w.w, 1) * infocz_rank) filter (where mentioned) / nullif(sum(coalesce(w.w, 1)) filter (where mentioned), 0) as rank
-      from dash.response_fact left join w using (query_id) where ${P} group by 1 order by 1`),
+      from dash.response_fact left join w using (query_id, batch) where ${P} group by 1 order by 1`),
     // 같은 150개 질문의 10월 Claude: 질문별 언급률과 답변 수 (단순·가중 기준선 둘 다 여기서 낸다)
     run<{ id: number; v: number; n: number }>(`select query_id::int as id, avg(mentioned::int)::float8 as v, count(*)::int as n
       from dash.response_fact where batch = 'baseline-2026-10' and engine = 'claude' and ${IDS} group by 1`),
@@ -50,7 +51,7 @@ async function load(): Promise<DailyData> {
   ]);
   const [brands, domains, cites] = await Promise.all([
     run<{ d: string; name: string; role: string; v: number }>(`with ${W},
-           r as (select response_id, substr(batch, 7) as d, coalesce(w.w, 1) as w from dash.response_fact left join w using (query_id) where ${P}),
+           r as (select response_id, substr(batch, 7) as d, coalesce(w.w, 1) as w from dash.response_fact left join w using (query_id, batch) where ${P}),
            m as (select distinct response_id, name, role from dash.brand_mention where response_id in (select response_id from r)),
            t as (select d, sum(w) as n from r group by 1),
            top as (select m.name from m join r using (response_id) group by m.name, m.role order by (m.role = 'self') desc, sum(r.w) desc limit 9)
@@ -76,10 +77,10 @@ async function load(): Promise<DailyData> {
     run<SegRow & { d: string }>(`with ${W}
       select market, stage, substr(batch, 7) as d, sum(coalesce(w.w, 1) * mentioned::int) as k,
         sum(coalesce(w.w, 1)) as w, sum(coalesce(w.w, 1) ^ 2) as w2
-      from dash.response_fact left join w using (query_id) where ${P} group by 1, 2, 3`),
+      from dash.response_fact left join w using (query_id, batch) where ${P} group by 1, 2, 3`),
     run<SegRow>(`with ${W}
       select market, stage, sum(coalesce(w.w, 1) * mentioned::int) as k, sum(coalesce(w.w, 1)) as w, sum(coalesce(w.w, 1) ^ 2) as w2
-      from dash.response_fact left join w using (query_id)
+      from dash.response_fact left join w using (query_id, batch)
       where batch = 'baseline-2026-10' and engine = 'claude' and ${IDS} group by 1, 2`),
   ]);
   const bn = baseRows.reduce((a, r) => a + r.n, 0);

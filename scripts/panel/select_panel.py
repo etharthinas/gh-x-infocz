@@ -8,6 +8,10 @@ Method
   per market + axis coverage.
 - Estimate = stratified weighted mean (weight N_h / n_h), so oversampled hit strata do not inflate rates.
 - Validation on the holdout half (even runs) vs plain proportional stratified-random panels of the same size.
+- Family cap (2026-12-16): a family is the competitor/ecosystem/customer name in the query (Neo4j, Microsoft Sentinel,
+  팔란티어 ...; fam.csv from export_features.py). No family gets more panel queries than its share of the full set
+  (min 2). Where a strata cell would need more, that family becomes its own sub-stratum (weight N/n), so the weighted
+  estimate still stands for all 1,601 queries.
 """
 import sys
 from collections import Counter
@@ -21,11 +25,14 @@ K = int(__import__("os").environ.get("K", 3000))
 MIN_PER = 3
 d = pd.read_csv(sys.argv[2] if len(sys.argv) > 2 else "qfeat2.csv")
 d["comps"] = d["comps"].fillna("")
+FAM = pd.read_csv(sys.argv[3] if len(sys.argv) > 3 and not sys.argv[3].startswith("-") else "fam.csv").set_index("id").fam.fillna("-")
 ENG = sorted(d.engine.unique())
 MKT = sorted(d.market.unique())
 
 meta = d.drop_duplicates("id").set_index("id")[["market", "industry", "stage", "anchor", "constraint", "template", "text"]]
 meta["template"] = meta["template"].fillna(pd.Series(meta.index.astype(str), index=meta.index))
+meta["fam"] = FAM.reindex(meta.index).fillna("-")
+CAP = {f: max(2, round(n / len(meta) * SIZE)) for f, n in meta.fam.value_counts().items() if f != "-"}
 
 
 def table(half):
@@ -49,22 +56,37 @@ def strata(tab):
 
 
 KEY, VIS = strata(SEL)
+# families whose share in a cell's pool would put more than CAP of them in the panel get their own sub-stratum
+_base = KEY.value_counts()
+_exp = meta.groupby([KEY, meta.fam]).size().div(_base, level=0)
+_hitn = _base[_base.index.str.endswith("|hit")]
+SPLIT = {f for f in CAP if sum(_exp.get((h, f), 0) * n for h, n in _hitn.items()) > CAP[f]}
+KEY = KEY + np.where(meta.fam.isin(SPLIT) & KEY.str.endswith("|hit"), "|" + meta.fam, "")  # only hit cells are over-sampled
 N_h = KEY.value_counts()
 
 
 def allocate(size):
     s = VIS.groupby(KEY).std().fillna(0) + 0.02  # small floor so zero-variance strata still get queries
     raw = N_h * s
-    alloc = np.maximum(MIN_PER, np.round(raw / raw.sum() * size)).astype(int)
+    floor = pd.Series(np.where([any(k.endswith("|" + f) for f in SPLIT) for k in raw.index], 1, MIN_PER), index=raw.index)
+    alloc = np.maximum(floor, np.round(raw / raw.sum() * size)).astype(int)
     alloc = np.minimum(alloc, N_h)
+    for f in SPLIT:  # a split family gets at most CAP queries in all
+        sub = [k for k in alloc.index if k.endswith("|" + f)]
+        while alloc[sub].sum() > CAP[f] and (alloc[sub] > 1).any():
+            i = alloc[sub].idxmax(); alloc[i] -= 1
+    while alloc.sum() < size:  # hand freed slots to the strata Neyman wants most, where room is left
+        room = (N_h - alloc)[[k for k in alloc.index if not any(k.endswith("|" + f) for f in SPLIT)]]
+        i = (raw[room.index] / alloc[room.index]).where(room > 0).idxmax(); alloc[i] += 1
     while alloc.sum() > size:  # trim the largest allocations back to the budget
-        i = (alloc - MIN_PER).idxmax(); alloc[i] -= 1
+        i = (alloc - floor).idxmax(); alloc[i] -= 1
     return alloc
 
 
-def metrics(ids, tab, weighted=True):
+def metrics(ids, tab, weighted=True, w=None):
     n, ment, cited, comps = tab
-    w = (N_h / pd.Series(ids).map(KEY).value_counts()).reindex(KEY[ids]).values if weighted else np.ones(len(ids))
+    if w is None:
+        w = (N_h / pd.Series(ids).map(KEY).value_counts()).reindex(KEY[ids]).values if weighted else np.ones(len(ids))
     w = pd.Series(w, index=ids)
     out = {}
     for m in MKT:
@@ -103,13 +125,25 @@ def coverage_penalty(ids):
 
 
 def draw(alloc):
-    ids = []
-    for h, k in alloc.items():
+    ids, used = [], Counter()
+    sub_cell = lambda h: any(h.endswith("|" + f) for f in SPLIT)
+    order = alloc.sample(frac=1, random_state=int(rng.integers(1e9)))
+    order = pd.concat([order[[sub_cell(h) for h in order.index]], order[[not sub_cell(h) for h in order.index]]])
+    for h, k in order.items():  # split sub-strata first: their counts are fixed by allocation
         pool = meta.loc[KEY[KEY == h].index].sample(frac=1, random_state=int(rng.integers(1e9)))
-        pick = pool.drop_duplicates("template").head(k)  # one query per template
-        if len(pick) < k:
-            pick = pd.concat([pick, pool.drop(pick.index).head(k - len(pick))])
-        ids += list(pick.index)
+        # one query per template; named families stay under CAP
+        free = lambda i: sub_cell(h) or meta.fam[i] == "-" or used[meta.fam[i]] < CAP[meta.fam[i]]
+        pick = []
+        for i in pool.drop_duplicates("template").index:
+            if len(pick) < k and free(i):
+                pick.append(i); used[meta.fam[i]] += 1
+        for i in pool.index:
+            if len(pick) < k and i not in pick and free(i):
+                pick.append(i); used[meta.fam[i]] += 1
+        for i in pool.index:  # the cell runs out of capped-family-free queries: fill anyway
+            if len(pick) < k and i not in pick:
+                pick.append(i); used[meta.fam[i]] += 1
+        ids += pick
     return ids
 
 
@@ -125,6 +159,7 @@ def random_panel(size):
 ALL = list(meta.index)
 T_SEL, T_HOLD = metrics(ALL, SEL), metrics(ALL, HOLD)
 alloc = allocate(SIZE)
+print("split families:", sorted(SPLIT), "caps:", {f: CAP[f] for f in sorted(SPLIT)})
 print(f"noise floor (all 1601 queries, odd vs even runs): {loss(T_SEL, T_HOLD):.3f}")
 best, best_l = None, 1e9
 for _ in range(K):
@@ -140,6 +175,14 @@ strat = [loss(metrics(r, HOLD), T_HOLD) for r in (draw(alloc) for _ in range(200
 print(f"size={len(best)} selection-loss={best_l:.3f} holdout-loss={hold_best:.3f} "
       f"| stratified+weighted random median={np.median(strat):.3f} | plain random median={np.median(base):.3f} "
       f"(p10={np.percentile(base,10):.3f})")
+
+if "--compare" in sys.argv:  # the panel in use, with its own weights
+    old = pd.read_csv(sys.argv[sys.argv.index("--compare") + 1]).set_index("id")
+    oids = [i for i in old.index if i in meta.index]
+    print(f"current panel holdout-loss={loss(metrics(oids, HOLD, w=old.weight[oids].values), T_HOLD):.3f}")
+    for name, ids in (("current", oids), ("new", best)):
+        print(name, "Neo4j", int((meta.fam[ids] == "Neo4j").sum()), "| over full share x1.5:",
+              {f: int(c) for f, c in meta.fam[ids].value_counts().items() if f != "-" and c > max(2, 1.5 * CAP.get(f, 0))})
 
 if "--write" in sys.argv:
     full = metrics(ALL, HOLD); est = metrics(best, HOLD)

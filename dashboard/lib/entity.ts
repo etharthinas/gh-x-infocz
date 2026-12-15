@@ -16,7 +16,7 @@ export type Named = { name: string; role: string; k: number };
 export async function loadEntities(): Promise<EntityRow[]> {
   "use cache: remote";
   cacheLife({ stale: 300, revalidate: 1800, expire: 86400 });
-  return plain(await all<EntityRow>(`with ${PW}, b as (select response_id, coalesce(pw.w, 1) w from dash.response_fact f left join pw using (query_id) where ${B}),
+  return plain(await all<EntityRow>(`with ${PW}, b as (select response_id, coalesce(pw.w, 1) w from dash.response_fact f left join pw using (query_id, batch) where ${B}),
       m as (select d.name, d.response_id, min(d.rank) rank from dash.mention_detail d where d.response_id in (select response_id from b) group by 1, 2),
       g as (select m.name, count(*)::int k, sum(b.w) kw, (sum(b.w * m.rank) filter (where m.rank is not null) / nullif(sum(b.w) filter (where m.rank is not null), 0))::float8 rank
             from m join b using (response_id) group by 1)
@@ -42,7 +42,7 @@ export async function loadEntity(name: string): Promise<Entity | null> {
   // 답변마다 가중치 w와 이 업체 언급 여부. 비율은 가중, 개수는 실제 답변 수
   const base = `with ${PW}, mine as materialized (${mine}),
       b as (select f.response_id, f.market, coalesce(pw.w, 1) w, (mine.response_id is not null) hit
-            from dash.response_fact f left join pw using (query_id) left join mine using (response_id) where ${B})`;
+            from dash.response_fact f left join pw using (query_id, batch) left join mine using (response_id) where ${B})`;
   const [[stat], markets] = await Promise.all([
     all<Entity["stat"]>(`${base},
         m as (select d.response_id, min(d.rank) rank, bool_or(d.sentiment = 'positive') pos from dash.mention_detail d join b using (response_id) where d.name = $1 group by 1)
@@ -72,7 +72,7 @@ export async function loadDomains(): Promise<DomainRow[]> {
   cacheLife({ stale: 300, revalidate: 1800, expire: 86400 });
   return plain(await all<DomainRow>(`with ${PW},
       c as (select f.domain, f.response_id, bool_or(f.mentioned) mentioned, count(*) k, max(coalesce(pw.w, 1)) w
-            from dash.citation_fact f left join pw using (query_id) where ${B} and f.domain is not null group by 1, 2)
+            from dash.citation_fact f left join pw using (query_id, batch) where ${B} and f.domain is not null group by 1, 2)
     select domain, sum(k)::int k, count(*)::int r, (sum(w) filter (where mentioned) / sum(w))::float8 v,
            (select e.name from dash.entity e where c.domain = any(e.domains) limit 1) owner
     from c group by 1 order by 2 desc limit 200`));
@@ -95,7 +95,7 @@ export async function loadDomain(domain: string): Promise<Domain | null> {
   const [[stat], markets, genres] = await Promise.all([
     all<Domain["stat"]>(`with ${PW} select count(*)::int k, count(distinct response_id)::int r, count(distinct query_id)::int q, avg(position)::float8 pos, avg((position <= 3)::int)::float8 top3,
       (select (sum(w) filter (where m) / nullif(sum(w), 0))::float8 from (select response_id, bool_or(mentioned) m, max(coalesce(pw.w, 1)) w
-         from dash.citation_fact f left join pw using (query_id) where ${B} and domain = $1 group by 1) x) v ${D}`, [domain]),
+         from dash.citation_fact f left join pw using (query_id, batch) where ${B} and domain = $1 group by 1) x) v ${D}`, [domain]),
     all<Domain["markets"][number]>(`select market, count(*)::int k ${D} group by 1 order by 2 desc`, [domain]),
     all<Domain["genres"][number]>(`select genre, count(*)::int k ${D} group by 1 order by 2 desc`, [domain]),
   ]);

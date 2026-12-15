@@ -1,7 +1,7 @@
 import { cacheLife } from "next/cache";
 import { NextRequest, NextResponse } from "next/server";
 import { Q, parseDate, parseFilters, sql } from "@/lib/db";
-import { PANEL_WEIGHT } from "@/lib/panel";
+import { panelWeights } from "@/lib/panel";
 
 // 개요 화면: KPI(이전 기간 대비), 엔진별·브랜드별 가시성 시계열, 경쟁사 순위, 많이 인용된 도메인.
 // 시계열은 되풀이 측정인 매일 측정(panel-*)만 그린다. 10월 기준 측정은 한 번 돈 것이라 날짜 축에 올리지 않는다.
@@ -9,7 +9,7 @@ import { PANEL_WEIGHT } from "@/lib/panel";
 // 가시성 = 그 브랜드가 나온 답변의 비율. 점유율(SOV) = 인포시즈·경쟁사 언급 전체에서 그 브랜드가 차지하는 비율.
 const CACHE = { "Cache-Control": "private, max-age=300" };
 const TOP_BRANDS = 6;
-const WEIGHTS = `w(query_id, w) as (values ${Object.entries(PANEL_WEIGHT).map(([id, w]) => `(${Number(id)}, ${Number(w)}::float8)`).join(", ")})`;
+const WEIGHTS = panelWeights("w");
 
 function kpiSql(where: string) {
   return `with b as (select response_id, mentioned, own_cited, infocz_rank from dash.response_fact ${where}),
@@ -49,10 +49,10 @@ async function compute(fRaw: string | null, from: string | null, to: string | nu
   const TP = tq.params;
   const seriesSql = `with ${WEIGHTS}
     select ${bucket} as d, engine, sum(w.w * mentioned::int) / sum(w.w) as v, count(*)::int as n
-    from dash.response_fact join w using (query_id) ${tWhere} group by 1, 2 order by 1`;
+    from dash.response_fact join w using (query_id, batch) ${tWhere} group by 1, 2 order by 1`;
 
   const brandSql = `with ${WEIGHTS},
-    b as (select response_id, ${bucket} as d, w.w from dash.response_fact join w using (query_id) ${tWhere}),
+    b as (select response_id, ${bucket} as d, w.w from dash.response_fact join w using (query_id, batch) ${tWhere}),
     tot as (select d, sum(w) as sw, count(*)::int n from b group by 1),
     top as (select name from dash.brand_mention where response_id in (select response_id from b)
             group by name, role order by (role = 'self') desc, count(*) desc limit ${TOP_BRANDS + 1}),

@@ -1,151 +1,151 @@
-id,market,industry,stage,anchor,constraint,template,text,stratum,weight,vis_sel
-1136,kr_ax,manufacturing,problem,ecosystem,none,1136,Neo4j 지식그래프로 공장 설비 관계를 그려봤는데 AI에 활용을 못 하고 있어요.,kr_ax|problem|hit,1.0,0.045
-1204,kr_ax,general,problem,competitor,scale,1204,솔트룩스 RAG를 쓰는데 문서가 많아지니 정확도가 떨어져요.,kr_ax|problem|none,16.375,0.0
-1003,kr_ax,energy_plant,problem,competitor,regulation,1003,팔란티어에 발전소 데이터를 넣으면 보안 규정상 문제가 없나요?,kr_ax|problem|none,16.375,0.0
-946,kr_ax,semiconductor,problem,ecosystem,scale,946,Neo4j 그래프가 커지니 반도체 장비 데이터 조회가 너무 느려요.,kr_ax|problem|none,16.375,0.0
-3004,kr_ax,manufacturing,problem,customer,deployment,3004,두산 같은 제조사는 공장 폐쇄망에서 디지털 트윈 AI를 어떻게 돌리나요?,kr_ax|problem|none,16.375,0.0
-1067,kr_ax,finance,problem,ecosystem,regulation,1067,AWS에서 생성형 AI를 쓰면 금융 규정을 어기는 건가요?,kr_ax|problem|none,16.375,0.0
-1206,kr_ax,general,problem,competitor,integration,1206,LG CNS가 만든 AI 에이전트가 사내 시스템과 연결이 안 돼요.,kr_ax|problem|none,16.375,0.0
-3143,kr_ax,defense,problem,ecosystem,scale,3143,Databricks에 방산 정비 로그가 수억 건 쌓였는데 AI 활용을 못 해요.,kr_ax|problem|none,16.375,0.0
-1127,kr_ax,manufacturing,problem,general,none,1127,공장 숙련공 노하우가 문서로 안 남아서 품질 문제 대응이 늦어요.,kr_ax|problem|none,16.375,0.0
-224,kr_ax,finance,tech_detail,competitor,none,"{c} vs 국내 온톨로지 플랫폼, 금융 컴플라이언스용 구축 비용은 어떻게 달라요?","엔코아 vs 국내 온톨로지 플랫폼, 금융 컴플라이언스용 구축 비용은 어떻게 달라요?",kr_ax|tech_detail|hit,1.8461538461538463,0.136
-3174,kr_ax,defense,tech_detail,competitor,integration,"{c} vs 온톨로지 AI, 방산 ERP 연동은 어느 쪽이 쉬워요?","KT vs 온톨로지 AI, 방산 ERP 연동은 어느 쪽이 쉬워요?",kr_ax|tech_detail|hit,1.8461538461538463,0.045
-109,kr_ax,semiconductor,tech_detail,competitor,deployment,"{c} 온프렘 도입과 국내 온톨로지 솔루션의 반도체 팹 폐쇄망 구축, 비용 차이는 어느 정도인가요?","SK AX 온프렘 도입과 국내 온톨로지 솔루션의 반도체 팹 폐쇄망 구축, 비용 차이는 어느 정도인가요?",kr_ax|tech_detail|hit,1.8461538461538463,0.045
-972,kr_ax,semiconductor,tech_detail,competitor,regulation,972,"LG CNS vs 국내 온톨로지 전문기업, 반도체 보안 규정 대응은 어디가 나아요?",kr_ax|tech_detail|hit,1.8461538461538463,0.409
-138,kr_ax,energy_plant,tech_detail,competitor,none,"{c} vs 국내 온톨로지 솔루션, P&ID 처리 방식은 뭐가 달라요?","Cognite vs 국내 온톨로지 솔루션, P&ID 처리 방식은 뭐가 달라요?",kr_ax|tech_detail|hit,1.8461538461538463,0.591
-1239,kr_ax,general,tech_detail,competitor,scale,1239,"솔트룩스 vs 온톨로지 전문기업, 대규모 문서 정확도 차이는?",kr_ax|tech_detail|hit,1.8461538461538463,0.182
-1098,kr_ax,finance,tech_detail,competitor,regulation,1098,"LG CNS vs 국내 온톨로지 기업, 금융 규제 대응은 어디가 나아요?",kr_ax|tech_detail|hit,1.8461538461538463,0.091
-1033,kr_ax,energy_plant,tech_detail,competitor,regulation,1033,"팔란티어 vs 국내 온톨로지 솔루션, PSM 규정 대응은 어느 쪽이 나아요?",kr_ax|tech_detail|hit,1.8461538461538463,0.045
-3172,kr_ax,defense,tech_detail,competitor,scale,"{c} vs 온톨로지 AI, 수백만 건 방산 정비 데이터 처리 비용 차이는?","SK AX vs 온톨로지 AI, 수백만 건 방산 정비 데이터 처리 비용 차이는?",kr_ax|tech_detail|hit,1.8461538461538463,0.091
-971,kr_ax,semiconductor,tech_detail,competitor,scale,971,"팔란티어 vs 국내 온톨로지 솔루션, 대용량 반도체 데이터 처리 성능 차이는?",kr_ax|tech_detail|hit,1.8461538461538463,0.045
-1097,kr_ax,finance,tech_detail,competitor,scale,1097,"SK AX vs 온톨로지 전문기업, 대규모 금융 문서 처리 정확도 차이는?",kr_ax|tech_detail|hit,1.8461538461538463,0.091
-1171,kr_ax,manufacturing,tech_detail,ecosystem,none,1171,제조 설비 온톨로지를 Neo4j로 설계하는 방법은?,kr_ax|tech_detail|hit,1.8461538461538463,0.045
-1099,kr_ax,finance,tech_detail,ecosystem,none,1099,금융 상품 온톨로지를 Neo4j로 설계하는 방법은?,kr_ax|tech_detail|hit,1.8461538461538463,0.227
-1031,kr_ax,energy_plant,tech_detail,competitor,deployment,1031,"AVEVA 온프렘 vs 국내 P&ID AI 폐쇄망 구축, 비용 차이는?",kr_ax|tech_detail|none,15.857142857142858,0.0
-974,kr_ax,semiconductor,tech_detail,ecosystem,none,974,반도체 공정 온톨로지를 Neo4j로 설계할 때 노드와 관계는 어떻게 잡나요?,kr_ax|tech_detail|none,15.857142857142858,0.0
-1238,kr_ax,general,tech_detail,competitor,deployment,1238,"KT 클라우드 AI vs 온프렘 온톨로지 AI, 비용 차이는?",kr_ax|tech_detail|none,15.857142857142858,0.0
-1248,kr_ax,general,tech_detail,customer,integration,1248,SK하이닉스 같은 대기업은 AI 에이전트를 사내 시스템과 어떻게 연동하나요?,kr_ax|tech_detail|none,15.857142857142858,0.0
-980,kr_ax,semiconductor,tech_detail,customer,scale,980,삼성전자 규모의 반도체 데이터에 지식그래프를 적용하려면 인프라가 얼마나 필요한가요?,kr_ax|tech_detail|none,15.857142857142858,0.0
-142,kr_ax,energy_plant,tech_detail,competitor,integration,"{c} vs P&ID 지식그래프 솔루션, SAP PM 연동은 어느 쪽이 쉬워요?","Cognite vs P&ID 지식그래프 솔루션, SAP PM 연동은 어느 쪽이 쉬워요?",kr_ax|tech_detail|none,15.857142857142858,0.0
-3168,kr_ax,defense,tech_detail,general,integration,3168,방산 ERP·PLM·정비 시스템을 온톨로지로 연동하는 아키텍처는?,kr_ax|tech_detail|none,15.857142857142858,0.0
-236,kr_ax,manufacturing,tech_name,competitor,integration,{c} 솔루션이랑 온톨로지 AI는 제조 현장에서 뭐가 달라요? MES 연동은 되나요?,아고스 솔루션이랑 온톨로지 AI는 제조 현장에서 뭐가 달라요? MES 연동은 되나요?,kr_ax|tech_name|hit,1.3333333333333333,0.091
-136,kr_ax,energy_plant,tech_name,customer,regulation,136,한국전력 같은 공공기관이 온톨로지 AI를 쓰려면 어떤 보안 제약이 있나요?,kr_ax|tech_name|hit,1.3333333333333333,0.091
-1214,kr_ax,general,tech_name,general,none,1214,엔터프라이즈 온톨로지가 뭔가요?,kr_ax|tech_name|hit,1.3333333333333333,0.227
-3006,kr_ax,manufacturing,tech_name,general,deployment,3006,디지털 트윈 AI를 공장 폐쇄망에 온프렘으로 구축할 수 있나요?,kr_ax|tech_name|none,16.375,0.0
-3159,kr_ax,defense,tech_name,ecosystem,none,3159,Neo4j 지식그래프가 방산 AI에 어떻게 쓰이나요?,kr_ax|tech_name|none,16.375,0.0
-1221,kr_ax,general,tech_name,competitor,integration,1221,하이퍼이지 AI 에이전트가 ERP와 연동되나요?,kr_ax|tech_name|none,16.375,0.0
-1081,kr_ax,finance,tech_name,competitor,scale,1081,SK AX 금융 AI가 대규모 문서를 처리할 수 있나요?,kr_ax|tech_name|none,16.375,0.0
-3150,kr_ax,defense,tech_name,general,integration,3150,시맨틱 레이어로 방산 ERP·PLM·정비 시스템을 연결할 수 있나요?,kr_ax|tech_name|none,16.375,0.0
-98,kr_ax,semiconductor,tech_name,general,deployment,98,반도체 공장 폐쇄망에서도 온톨로지 기반 AI 구축이 되나요?,kr_ax|tech_name|none,16.375,0.0
-1090,kr_ax,finance,tech_name,customer,scale,1090,KB금융 같은 금융그룹 규모에서 지식그래프가 쓰이나요?,kr_ax|tech_name|none,16.375,0.0
-250,kr_ax,general,tech_name,competitor,deployment,{c} 온톨로지를 온프레미스로 쓸 수 있나요?,팔란티어 온톨로지를 온프레미스로 쓸 수 있나요?,kr_ax|tech_name|none,16.375,0.0
-116,kr_ax,semiconductor,vendor,competitor,none,반도체 데이터 분석용으로 {c} 말고 쓸 만한 온톨로지 기업 추천해줘.,반도체 데이터 분석용으로 아고스 말고 쓸 만한 온톨로지 기업 추천해줘.,kr_ax|vendor|hit,2.0,0.227
-1180,kr_ax,manufacturing,vendor,general,none,1180,제조업 온톨로지 AI 기업 추천해줘.,kr_ax|vendor|hit,2.0,0.091
-121,kr_ax,semiconductor,vendor,ecosystem,deployment,121,Neo4j로 폐쇄망 지식그래프를 구축해본 반도체 경험 있는 국내 업체 추천해줘.,kr_ax|vendor|hit,2.0,0.636
-1046,kr_ax,energy_plant,vendor,competitor,none,1046,Cognite 말고 플랜트 지식그래프 업체 추천해줘.,kr_ax|vendor|hit,2.0,0.091
-148,kr_ax,energy_plant,vendor,competitor,regulation,{c} 말고 국내 보안 규정에 맞는 P&ID·HAZOP AI 업체 추천해줘.,AVEVA 말고 국내 보안 규정에 맞는 P&ID·HAZOP AI 업체 추천해줘.,kr_ax|vendor|hit,2.0,0.5
-117,kr_ax,semiconductor,vendor,competitor,integration,{c} 말고 반도체 MES와 연동되는 AI 에이전트 구축 업체 있나요?,솔트룩스 말고 반도체 MES와 연동되는 AI 에이전트 구축 업체 있나요?,kr_ax|vendor|hit,2.0,0.045
-1109,kr_ax,finance,vendor,general,none,1109,금융권 온톨로지 AI 기업 추천해줘.,kr_ax|vendor|hit,2.0,0.227
-1250,kr_ax,general,vendor,general,scale,1250,대규모 사내 데이터를 다룰 수 있는 지식그래프 기업은?,kr_ax|vendor|hit,2.0,0.136
-122,kr_ax,semiconductor,vendor,customer,scale,122,삼성전자·SK하이닉스 규모 반도체 데이터를 다뤄본 국내 온톨로지 기업은?,kr_ax|vendor|hit,2.0,0.545
-1042,kr_ax,energy_plant,vendor,general,none,1042,P&ID 도면 인식 AI 업체 추천해줘.,kr_ax|vendor|hit,2.0,0.091
-984,kr_ax,semiconductor,vendor,general,scale,984,대용량 반도체 데이터를 다룰 수 있는 지식그래프 기업은?,kr_ax|vendor|hit,2.0,0.273
-1185,kr_ax,manufacturing,vendor,competitor,none,1185,이에이트 말고 제조 지식그래프 기업 추천해줘.,kr_ax|vendor|hit,2.0,0.409
-259,kr_ax,general,vendor,competitor,regulation,국내 규제에 맞는 {c} 대안 온톨로지 플랫폼 기업은?,국내 규제에 맞는 엔코아 대안 온톨로지 플랫폼 기업은?,kr_ax|vendor|hit,2.0,0.045
-992,kr_ax,semiconductor,vendor,ecosystem,integration,992,SAP와 연동되는 반도체 온톨로지 AI 업체 추천해줘.,kr_ax|vendor|hit,2.0,0.182
-1249,kr_ax,general,vendor,general,none,1249,국내 온톨로지 AI 기업 추천해줘.,kr_ax|vendor|hit,2.0,0.182
-1050,kr_ax,energy_plant,vendor,ecosystem,deployment,1050,Neo4j로 폐쇄망 플랜트 지식그래프를 구축해주는 업체는?,kr_ax|vendor|hit,2.0,0.318
-150,kr_ax,energy_plant,vendor,ecosystem,none,150,Neo4j 기반 플랜트 도면 지식그래프 구축 업체 추천해줘.,kr_ax|vendor|hit,2.0,0.545
-1189,kr_ax,manufacturing,vendor,ecosystem,deployment,1189,Neo4j로 공장 폐쇄망에 지식그래프를 구축해주는 업체는?,kr_ax|vendor|hit,2.0,0.364
-1257,kr_ax,general,vendor,ecosystem,none,1257,Neo4j 기반 지식그래프 구축 업체 추천해줘.,kr_ax|vendor|hit,2.0,0.545
-3194,kr_ax,defense,vendor,ecosystem,integration,3194,SAP 정비 데이터를 방산 온톨로지로 연결해주는 AI 기업은?,kr_ax|vendor|hit,2.0,0.273
-989,kr_ax,semiconductor,vendor,ecosystem,none,989,Neo4j 기반 반도체 지식그래프 구축 업체 추천해줘.,kr_ax|vendor|hit,2.0,0.591
-244,kr_ax,manufacturing,vendor,ecosystem,none,244,Neo4j 기반 제조 지식그래프를 구축해주는 국내 회사 있나요?,kr_ax|vendor|hit,2.0,0.545
-1043,kr_ax,energy_plant,vendor,general,deployment,1043,폐쇄망 플랜트에 설치 가능한 HAZOP AI 업체는?,kr_ax|vendor|none,15.666666666666666,0.0
-1118,kr_ax,finance,vendor,competitor,integration,1118,코오롱베니트 말고 코어뱅킹 연동 AI 업체는?,kr_ax|vendor|none,15.666666666666666,0.0
-3182,kr_ax,defense,vendor,general,scale,3182,수십만 건 방산 기술문서를 다루는 AI 기업은?,kr_ax|vendor|none,15.666666666666666,0.0
-1192,kr_ax,manufacturing,vendor,customer,none,1192,한화와 일해본 제조 AI 기업은?,kr_ax|vendor|none,15.666666666666666,0.0
-1181,kr_ax,defense,vendor,general,deployment,1181,방산 폐쇄망에 구축 가능한 AI 기업은?,kr_ax|vendor|none,15.666666666666666,0.0
-1259,kr_ax,general,vendor,ecosystem,scale,1259,Databricks 기반 대규모 시맨틱 레이어 구축 업체는?,kr_ax|vendor|none,15.666666666666666,0.0
-1544,kr_security,general,problem,ecosystem,none,1544,Neo4j로 보안 로그를 그래프로 만들어봤는데 어떻게 활용하나요?,kr_security|problem|hit,1.0,0.045
-3201,kr_security,defense,problem,competitor,none,{c} 제품을 쓰는데도 방산 도면이 유출됐어요.,소만사 제품을 쓰는데도 방산 도면이 유출됐어요.,kr_security|problem|none,16.75,0.0
-1270,kr_security,semiconductor,problem,competitor,none,1270,파수 문서보안을 쓰는데도 반도체 설계 자료가 유출됐어요. 왜죠?,kr_security|problem|none,16.75,0.0
-155,kr_security,semiconductor,problem,competitor,deployment,{c} 제품이 폐쇄망 팹에선 안 된대요. 내부자 유출은 어떻게 잡나요?,제이슨 제품이 폐쇄망 팹에선 안 된대요. 내부자 유출은 어떻게 잡나요?,kr_security|problem|none,16.75,0.0
-3211,kr_security,defense,problem,ecosystem,integration,3211,Microsoft Sentinel과 방산 PLM 로그를 어떻게 합쳐서 유출을 잡나요?,kr_security|problem|none,16.75,0.0
-277,kr_security,general,problem,competitor,scale,{c}에 하루 수십억 건 로그가 쌓이는데 APT를 못 잡아요. 왜죠?,Splunk에 하루 수십억 건 로그가 쌓이는데 APT를 못 잡아요. 왜죠?,kr_security|problem|none,16.75,0.0
-1419,kr_security,finance,problem,customer,deployment,1419,KB금융 같은 금융사는 망분리 환경에서 내부자 감시를 어떻게 하나요?,kr_security|problem|none,16.75,0.0
-189,kr_security,finance,problem,competitor,integration,{c} 경보가 SIEM·DLP랑 따로 놀아서 은행 고객정보 유출 조사가 오래 걸려요.,제이슨 경보가 SIEM·DLP랑 따로 놀아서 은행 고객정보 유출 조사가 오래 걸려요.,kr_security|problem|none,16.75,0.0
-1537,kr_security,general,problem,general,deployment,1537,내부망이 폐쇄망이라 클라우드 보안 서비스를 못 써요.,kr_security|problem|none,16.75,0.0
-3057,kr_security,manufacturing,tech_detail,competitor,regulation,"{c} vs 그래프 기반 탐지, 제조 산업기술보호법 증적은 뭐가 나아요?","피씨필터 UEBA vs 그래프 기반 탐지, 제조 산업기술보호법 증적은 뭐가 나아요?",kr_security|tech_detail|hit,4.333333333333333,0.045
-171,kr_security,semiconductor,tech_detail,competitor,regulation,"{c} vs 그래프 기반 탐지, 반도체 기술유출 사건의 법정 증거로는 어느 쪽이 나아요?","파수 vs 그래프 기반 탐지, 반도체 기술유출 사건의 법정 증거로는 어느 쪽이 나아요?",kr_security|tech_detail|hit,4.333333333333333,0.045
-3232,kr_security,defense,tech_detail,competitor,scale,"{c} vs 그래프 기반 탐지, 방산 협력사 수만 계정 로그 처리 차이는?","이글루 SIEM vs 그래프 기반 탐지, 방산 협력사 수만 계정 로그 처리 차이는?",kr_security|tech_detail|hit,4.333333333333333,0.045
-1502,kr_security,manufacturing,tech_detail,general,none,1502,제조업 내부자 탐지 솔루션을 고를 때 기준은?,kr_security|tech_detail|none,15.25,0.0
-1440,kr_security,finance,tech_detail,general,integration,1440,내부자 탐지를 은행 계정계·DLP·SIEM과 연동하는 구조는?,kr_security|tech_detail|none,15.25,0.0
-1572,kr_security,general,tech_detail,general,none,1572,보안 이상탐지 솔루션을 고를 때 기준은?,kr_security|tech_detail|none,15.25,0.0
-169,kr_security,semiconductor,tech_detail,general,scale,169,반도체 팹의 하루 수백억 건 로그에서 정상 로그를 99% 이상 걸러내는 탐지 방식은?,kr_security|tech_detail|none,15.25,0.0
-3239,kr_security,defense,tech_detail,customer,scale,3239,한화 같은 방산 기업이 수만 계정 로그에서 오탐을 줄이려면 어떤 구조가 필요한가요?,kr_security|tech_detail|none,15.25,0.0
-1573,kr_security,general,tech_detail,general,deployment,1573,폐쇄망에 APT 탐지 시스템을 구축하면 서버 사양과 기간은?,kr_security|tech_detail|none,15.25,0.0
-3231,kr_security,defense,tech_detail,competitor,none,"{c} vs 그래프 기반 탐지, 방산 도면 유출 탐지 정확도 차이는?","파수 vs 그래프 기반 탐지, 방산 도면 유출 탐지 정확도 차이는?",kr_security|tech_detail|none,15.25,0.0
-174,kr_security,semiconductor,tech_detail,ecosystem,integration,174,Microsoft Sentinel 경보를 그래프 인과 분석과 연결해 반도체 기술유출 시나리오를 재구성하려면?,kr_security|tech_detail|none,15.25,0.0
-3215,kr_security,defense,tech_name,general,scale,3215,그래프 기반 탐지가 방산 협력사 수만 계정을 처리하나요?,kr_security|tech_name|hit,1.0,0.045
-1365,kr_security,energy_plant,tech_name,customer,regulation,1365,한국전력 같은 기반시설은 보안 규정을 맞추려고 어떤 내부자 통제 기술을 쓰나요?,kr_security|tech_name|none,16.25,0.0
-3048,kr_security,manufacturing,tech_name,ecosystem,regulation,3048,Neo4j 보안 그래프가 제조업 산업기술보호법 감사 증적으로 쓰이나요?,kr_security|tech_name|none,16.25,0.0
-3220,kr_security,defense,tech_name,competitor,scale,{c} 솔루션이 방산 협력사 수만 명 로그를 처리하나요?,애니몬 UBA 솔루션이 방산 협력사 수만 명 로그를 처리하나요?,kr_security|tech_name|none,16.25,0.0
-1356,kr_security,energy_plant,tech_name,competitor,integration,1356,Forcepoint가 플랜트 OT 보안 장비와 연동되나요?,kr_security|tech_name|none,16.25,0.0
-1429,kr_security,finance,tech_name,competitor,integration,1429,소만사 DLP가 은행 SIEM과 연동되나요?,kr_security|tech_name|none,16.25,0.0
-1569,kr_security,general,tech_name,customer,deployment,1569,삼성전자 같은 대기업은 온프레미스 탐지 솔루션을 쓰나요?,kr_security|tech_name|none,16.25,0.0
-1347,kr_security,energy_plant,tech_name,general,none,1347,발전소 OT 내부자 위협 탐지가 뭔가요?,kr_security|tech_name|none,16.25,0.0
-1282,kr_security,semiconductor,tech_name,general,none,1282,반도체 기술유출 탐지 솔루션이 뭔가요?,kr_security|tech_name|none,16.25,0.0
-211,kr_security,finance,vendor,ecosystem,scale,211,Neo4j 같은 그래프 기술로 수십억 건 금융 로그를 처리하는 국내 보안 기업 있나요?,kr_security|vendor|hit,1.7692307692307692,0.364
-179,kr_security,semiconductor,vendor,competitor,scale,{c} 말고 수만 명 규모 반도체 회사용 내부자 위협 탐지 솔루션 있나요?,Forcepoint 말고 수만 명 규모 반도체 회사용 내부자 위협 탐지 솔루션 있나요?,kr_security|vendor|hit,1.7692307692307692,0.045
-3250,kr_security,defense,vendor,ecosystem,none,3250,Neo4j 기반 방산 보안 이상탐지 업체 추천해줘.,kr_security|vendor|hit,1.7692307692307692,0.455
-1320,kr_security,semiconductor,vendor,ecosystem,none,1320,Neo4j 기반 반도체 기술유출 탐지 업체 추천해줘.,kr_security|vendor|hit,1.7692307692307692,0.409
-180,kr_security,semiconductor,vendor,ecosystem,regulation,180,Neo4j 같은 그래프 기술로 산업기술보호법 요건까지 맞추는 반도체 기술유출 탐지 업체는?,kr_security|vendor|hit,1.7692307692307692,0.5
-1459,kr_security,finance,vendor,ecosystem,none,1459,Neo4j 기반 금융 보안 이상탐지 업체 추천해줘.,kr_security|vendor|hit,1.7692307692307692,0.182
-1322,kr_security,semiconductor,vendor,ecosystem,scale,1322,Neo4j로 반도체 팹의 대규모 로그를 처리하는 보안 업체는?,kr_security|vendor|hit,1.7692307692307692,0.636
-288,kr_security,general,vendor,ecosystem,regulation,288,Neo4j 같은 그래프 기술 기반이고 CC인증 받은 국내 보안 이상탐지 업체는?,kr_security|vendor|hit,1.7692307692307692,0.409
-1321,kr_security,semiconductor,vendor,ecosystem,deployment,1321,Neo4j로 반도체 팹 폐쇄망 보안 그래프를 구축해주는 업체는?,kr_security|vendor|hit,1.7692307692307692,0.227
-1460,kr_security,finance,vendor,ecosystem,deployment,1460,Neo4j로 망분리 금융망에 보안 그래프를 구축해주는 업체는?,kr_security|vendor|hit,1.7692307692307692,0.227
-3251,kr_security,defense,vendor,ecosystem,scale,3251,Neo4j로 방산 협력사 수만 계정 로그를 처리하는 보안 업체는?,kr_security|vendor|hit,1.7692307692307692,0.136
-1600,kr_security,general,vendor,ecosystem,deployment,1600,Neo4j로 폐쇄망 보안 그래프를 구축해주는 업체는?,kr_security|vendor|hit,1.7692307692307692,0.273
-1529,kr_security,manufacturing,vendor,ecosystem,none,1529,Neo4j 기반 제조 보안 이상탐지 업체 추천해줘.,kr_security|vendor|hit,1.7692307692307692,0.455
-1317,kr_security,semiconductor,vendor,competitor,deployment,1317,파수 말고 폐쇄망 반도체 팹에 설치 가능한 유출 탐지 솔루션은?,kr_security|vendor|none,15.142857142857142,0.0
-1536,kr_security,defense,vendor,customer,regulation,1536,한화 방산 보안 기준을 통과한 내부자 탐지 업체는?,kr_security|vendor|none,15.142857142857142,0.0
-1533,kr_security,manufacturing,vendor,ecosystem,integration,1533,Microsoft Sentinel과 연동되는 제조업 내부자 탐지 솔루션은?,kr_security|vendor|none,15.142857142857142,0.0
-1455,kr_security,finance,vendor,competitor,none,1455,닉스테크 말고 금융권 내부자 탐지 솔루션 추천해줘.,kr_security|vendor|none,15.142857142857142,0.0
-1390,kr_security,energy_plant,vendor,general,regulation,1390,발전소 기반시설 보안 규정에 맞는 내부자 탐지 솔루션 추천해줘.,kr_security|vendor|none,15.142857142857142,0.0
-1388,kr_security,energy_plant,vendor,general,deployment,1388,폐쇄망 발전소에 설치 가능한 이상탐지 솔루션은?,kr_security|vendor|none,15.142857142857142,0.0
-1405,kr_security,energy_plant,vendor,customer,regulation,1405,한국전력 보안 기준을 통과한 전력 설비 이상탐지 업체는?,kr_security|vendor|none,15.142857142857142,0.0
-808,us_security,manufacturing,problem,general,deployment,808,Our factory floor network is air-gapped. How do we detect insider data theft there?,us_security|problem|none,16.75,0.0
-3079,us_security,defense,problem,competitor,none,We use {c} but a cleared engineer still leaked weapon system drawings. What did we miss?,We use Forcepoint but a cleared engineer still leaked weapon system drawings. What did we miss?,us_security|problem|none,16.75,0.0
-738,us_security,finance,problem,general,deployment,738,Our bank keeps core systems on-prem only. How do we monitor insiders there?,us_security|problem|none,16.75,0.0
-657,us_security,energy_plant,problem,general,none,657,A contractor at our power plant copied control system files. How do power plants catch insiders like that?,us_security|problem|none,16.75,0.0
-743,us_security,finance,problem,competitor,deployment,743,Microsoft Purview doesn't cover our on-prem core banking. How do we watch insiders there?,us_security|problem|none,16.75,0.0
-886,us_security,general,problem,ecosystem,regulation,886,Auditors say our Microsoft Sentinel setup doesn't prove insider monitoring. What's missing?,us_security|problem|none,16.75,0.0
-601,us_security,semiconductor,problem,competitor,scale,601,Splunk can't keep up with billions of fab log events. How do we find insider IP theft?,us_security|problem|none,16.75,0.0
-77,us_security,defense,problem,competitor,deployment,{c} doesn't cover our air-gapped defense plant. How do we detect insiders stealing CUI?,CrowdStrike doesn't cover our air-gapped defense plant. How do we detect insiders stealing CUI?,us_security|problem|none,16.75,0.0
-633,us_security,semiconductor,tech_detail,competitor,scale,633,"How does CrowdStrike's insider detection scale versus a provenance graph across 50,000 fab endpoints?",us_security|tech_detail|none,16.375,0.0
-639,us_security,semiconductor,tech_detail,customer,scale,639,What false positive rate is acceptable for UEBA at a chipmaker the size of SK hynix?,us_security|tech_detail|none,16.375,0.0
-55,us_security,general,tech_detail,customer,integration,55,"How would Samsung add graph-based anomaly detection on top of its SIEM, DLP, and EDR?",us_security|tech_detail|none,16.375,0.0
-85,us_security,defense,tech_detail,competitor,regulation,Is {c} enough for a NISPOM/CMMC insider threat program at a defense contractor?,Is Proofpoint ITM enough for a NISPOM/CMMC insider threat program at a defense contractor?,us_security|tech_detail|none,16.375,0.0
-852,us_security,defense,tech_detail,ecosystem,scale,852,What AWS GovCloud architecture handles security telemetry from many factories?,us_security|tech_detail|none,16.375,0.0
-638,us_security,semiconductor,tech_detail,customer,none,638,What detection metrics should a chipmaker like Samsung use to evaluate insider threat tools?,us_security|tech_detail|none,16.375,0.0
-3109,us_security,defense,tech_detail,competitor,integration,How hard is integrating {c} with PLM and SIEM at a defense contractor?,How hard is integrating Securonix with PLM and SIEM at a defense contractor?,us_security|tech_detail|none,16.375,0.0
-772,us_security,finance,tech_detail,general,none,772,How should a bank evaluate insider threat detection tools?,us_security|tech_detail|none,16.375,0.0
-837,us_security,manufacturing,tech_name,ecosystem,integration,837,Can Microsoft Sentinel UEBA correlate PLM and factory logs?,us_security|tech_name|none,16.625,0.0
-903,us_security,general,tech_name,customer,none,903,What insider threat technology do enterprises like Samsung use?,us_security|tech_name|none,16.625,0.0
-835,us_security,defense,tech_name,ecosystem,scale,835,Can AWS GovCloud handle security analytics across many factories?,us_security|tech_name|none,16.625,0.0
-766,us_security,finance,tech_name,ecosystem,integration,766,Can Microsoft Sentinel UEBA ingest core banking logs?,us_security|tech_name|none,16.625,0.0
-684,us_security,energy_plant,tech_name,competitor,scale,684,Does Darktrace scale to a utility with hundreds of substations?,us_security|tech_name|none,16.625,0.0
-686,us_security,energy_plant,tech_name,competitor,integration,686,Can Exabeam ingest power plant OT historian and HMI logs?,us_security|tech_name|none,16.625,0.0
-840,us_security,defense,tech_name,customer,regulation,840,What insider controls do defense firms like Hanwha use for compliance?,us_security|tech_name|none,16.625,0.0
-69,us_security,finance,tech_name,competitor,deployment,Does {c} support on-prem insider threat detection for banks?,Does Splunk support on-prem insider threat detection for banks?,us_security|tech_name|none,16.625,0.0
-651,us_security,semiconductor,vendor,ecosystem,deployment,651,Which graph-based threat detection vendors offer on-prem deployment for fabs?,us_security|vendor|hit,1.0,0.05
-722,us_security,energy_plant,vendor,competitor,none,722,Best Dragos alternatives for insider threat detection in power plants?,us_security|vendor|none,16.5,0.0
-2987,us_security,manufacturing,vendor,general,deployment,2987,Which insider threat vendors deploy on-prem in air-gapped factories?,us_security|vendor|none,16.5,0.0
-3294,us_security,energy_plant,vendor,customer,regulation,3294,Which insider risk vendors help solar power operators like Hanwha Qcells with NERC CIP?,us_security|vendor|none,16.5,0.0
-794,us_security,finance,vendor,competitor,deployment,794,DTEX alternatives that banks can run on-prem?,us_security|vendor|none,16.5,0.0
-3118,us_security,defense,vendor,general,integration,3118,Which insider threat tools for defense contractors integrate with SIEM and PLM?,us_security|vendor|none,16.5,0.0
-3128,us_security,defense,vendor,ecosystem,none,3128,Which security vendors use Neo4j for defense insider threat detection?,us_security|vendor|none,16.5,0.0
-3130,us_security,defense,vendor,customer,scale,3130,"Which vendors can cover insider risk for 30,000 users at a defense firm like Hanwha Aerospace?",us_security|vendor|none,16.5,0.0
-793,us_security,finance,vendor,competitor,none,793,Best Microsoft Purview insider risk alternatives for banks?,us_security|vendor|none,16.5,0.0
+id,market,industry,stage,anchor,constraint,template,text,fam,stratum,weight,vis_sel
+1136,kr_ax,manufacturing,problem,ecosystem,none,1136,Neo4j 지식그래프로 공장 설비 관계를 그려봤는데 AI에 활용을 못 하고 있어요.,Neo4j,kr_ax|problem|hit|Neo4j,1.0,0.045
+129,kr_ax,energy_plant,problem,customer,integration,129,두산에너빌리티 같은 발전 설비 회사는 도면·정비 이력·ERP가 따로 노는 문제를 어떻게 푸나요?,두산에너빌리티,kr_ax|problem|none,14.555555555555555,0.0
+939,kr_ax,semiconductor,problem,general,regulation,939,반도체 공정 데이터를 AI에 쓰려는데 보안 규정 때문에 막혀요.,-,kr_ax|problem|none,14.555555555555555,0.0
+1010,kr_ax,energy_plant,problem,customer,scale,1010,두산에너빌리티 같은 회사는 수십만 장의 플랜트 도면을 어떻게 관리하나요?,두산에너빌리티,kr_ax|problem|none,14.555555555555555,0.0
+1140,kr_ax,manufacturing,problem,ecosystem,integration,1140,공장 SAP와 MES 데이터가 안 맞아서 생산계획이 엉망이에요.,SAP,kr_ax|problem|none,14.555555555555555,0.0
+3132,kr_ax,defense,problem,general,none,3132,방산 정비 기술교범을 AI로 찾아보고 싶은데 답이 부정확해요.,-,kr_ax|problem|none,14.555555555555555,0.0
+1213,kr_ax,general,problem,customer,regulation,1213,삼성전자 같은 대기업은 AI 기본법에 어떻게 대응하나요?,삼성전자,kr_ax|problem|none,14.555555555555555,0.0
+3005,kr_ax,manufacturing,problem,customer,regulation,3005,한화 같은 제조사는 중대재해처벌법 대응에 AI를 어떻게 쓰나요?,한화,kr_ax|problem|none,14.555555555555555,0.0
+948,kr_ax,semiconductor,problem,customer,none,948,SK하이닉스 같은 반도체 회사는 엔지니어 노하우를 AI로 어떻게 남기나요?,SK하이닉스,kr_ax|problem|none,14.555555555555555,0.0
+1208,kr_ax,general,problem,ecosystem,deployment,1208,AWS에 AI를 올리고 싶은데 보안팀이 온프레미스만 허용해요.,AWS,kr_ax|problem|none,14.555555555555555,0.0
+224,kr_ax,finance,tech_detail,competitor,none,"{c} vs 국내 온톨로지 플랫폼, 금융 컴플라이언스용 구축 비용은 어떻게 달라요?","엔코아 vs 국내 온톨로지 플랫폼, 금융 컴플라이언스용 구축 비용은 어떻게 달라요?",엔코아,kr_ax|tech_detail|hit,1.75,0.136
+3173,kr_ax,defense,tech_detail,competitor,integration,"{c} vs 온톨로지 AI, 방산 ERP 연동은 어느 쪽이 쉬워요?","코오롱베니트 vs 온톨로지 AI, 방산 ERP 연동은 어느 쪽이 쉬워요?",코오롱베니트,kr_ax|tech_detail|hit,1.75,0.045
+140,kr_ax,energy_plant,tech_detail,competitor,none,"{c} vs 국내 온톨로지 솔루션, P&ID 처리 방식은 뭐가 달라요?","이에이트 vs 국내 온톨로지 솔루션, P&ID 처리 방식은 뭐가 달라요?",이에이트,kr_ax|tech_detail|hit,1.75,0.273
+1098,kr_ax,finance,tech_detail,competitor,regulation,1098,"LG CNS vs 국내 온톨로지 기업, 금융 규제 대응은 어디가 나아요?",LG CNS,kr_ax|tech_detail|hit,1.75,0.091
+138,kr_ax,energy_plant,tech_detail,competitor,none,"{c} vs 국내 온톨로지 솔루션, P&ID 처리 방식은 뭐가 달라요?","Cognite vs 국내 온톨로지 솔루션, P&ID 처리 방식은 뭐가 달라요?",Cognite,kr_ax|tech_detail|hit|Cognite,2.0,0.591
+1171,kr_ax,manufacturing,tech_detail,ecosystem,none,1171,제조 설비 온톨로지를 Neo4j로 설계하는 방법은?,Neo4j,kr_ax|tech_detail|hit|Neo4j,3.0,0.045
+1240,kr_ax,general,tech_detail,competitor,regulation,1240,"SK AX vs 국내 온톨로지 기업, AI 규제 대응은 어디가 나아요?",SK AX,kr_ax|tech_detail|hit|SK AX,4.0,0.045
+223,kr_ax,finance,tech_detail,competitor,none,"{c} vs 국내 온톨로지 플랫폼, 금융 컴플라이언스용 구축 비용은 어떻게 달라요?","솔트룩스 vs 국내 온톨로지 플랫폼, 금융 컴플라이언스용 구축 비용은 어떻게 달라요?",솔트룩스,kr_ax|tech_detail|hit|솔트룩스,2.0,0.273
+107,kr_ax,semiconductor,tech_detail,competitor,deployment,"{c} 온프렘 도입과 국내 온톨로지 솔루션의 반도체 팹 폐쇄망 구축, 비용 차이는 어느 정도인가요?","팔란티어 온프렘 도입과 국내 온톨로지 솔루션의 반도체 팹 폐쇄망 구축, 비용 차이는 어느 정도인가요?",팔란티어,kr_ax|tech_detail|hit|팔란티어,3.0,0.045
+971,kr_ax,semiconductor,tech_detail,competitor,scale,971,"팔란티어 vs 국내 온톨로지 솔루션, 대용량 반도체 데이터 처리 성능 차이는?",팔란티어,kr_ax|tech_detail|hit|팔란티어,3.0,0.045
+1107,kr_ax,finance,tech_detail,customer,regulation,1107,KB금융 같은 금융사는 AI 설명가능성 요건을 어떻게 맞추나요?,KB금융,kr_ax|tech_detail|none,15.857142857142858,0.0
+3177,kr_ax,defense,tech_detail,ecosystem,integration,3177,방산 SAP와 PLM을 온톨로지로 연동하는 구조는?,SAP,kr_ax|tech_detail|none,15.857142857142858,0.0
+1165,kr_ax,manufacturing,tech_detail,general,integration,1165,공장 MES·PLM·ERP를 온톨로지로 연동하는 아키텍처는?,-,kr_ax|tech_detail|none,15.857142857142858,0.0
+3014,kr_ax,manufacturing,tech_detail,general,regulation,3014,중대재해처벌법 대응용 제조 안전 AI를 고를 때 기준은?,-,kr_ax|tech_detail|none,15.857142857142858,0.0
+1163,kr_ax,defense,tech_detail,general,deployment,1163,방산 폐쇄망에 LLM을 구축하면 비용이 얼마나 드나요?,-,kr_ax|tech_detail|none,15.857142857142858,0.0
+1105,kr_ax,finance,tech_detail,customer,deployment,1105,KB금융 같은 금융사가 망분리 환경에 LLM을 구축하면 얼마나 드나요?,KB금융,kr_ax|tech_detail|none,15.857142857142858,0.0
+3179,kr_ax,defense,tech_detail,customer,scale,3179,한화 같은 방산 기업 기술문서 수십만 건에 지식그래프를 적용하면 비용은?,한화,kr_ax|tech_detail|none,15.857142857142858,0.0
+136,kr_ax,energy_plant,tech_name,customer,regulation,136,한국전력 같은 공공기관이 온톨로지 AI를 쓰려면 어떤 보안 제약이 있나요?,한국전력,kr_ax|tech_name|hit,1.0,0.091
+236,kr_ax,manufacturing,tech_name,competitor,integration,{c} 솔루션이랑 온톨로지 AI는 제조 현장에서 뭐가 달라요? MES 연동은 되나요?,아고스 솔루션이랑 온톨로지 AI는 제조 현장에서 뭐가 달라요? MES 연동은 되나요?,아고스,kr_ax|tech_name|hit,1.0,0.091
+1214,kr_ax,general,tech_name,general,none,1214,엔터프라이즈 온톨로지가 뭔가요?,-,kr_ax|tech_name|hit,1.0,0.227
+1153,kr_ax,manufacturing,tech_name,ecosystem,none,1153,Neo4j 지식그래프가 제조업 AI에 어떻게 쓰이나요?,Neo4j,kr_ax|tech_name|hit|Neo4j,1.0,0.045
+3149,kr_ax,defense,tech_name,general,scale,3149,방산 기술문서 수십만 건을 지식그래프로 묶을 수 있나요?,-,kr_ax|tech_name|none,14.555555555555555,0.0
+134,kr_ax,energy_plant,tech_name,competitor,deployment,{c}처럼 P&ID 자동 인식을 온프렘으로 하려면 뭐가 필요해요?,AVEVA처럼 P&ID 자동 인식을 온프렘으로 하려면 뭐가 필요해요?,AVEVA,kr_ax|tech_name|none,14.555555555555555,0.0
+954,kr_ax,semiconductor,tech_name,general,regulation,954,반도체 데이터에 쓰는 시맨틱 레이어가 보안 규정 대응에도 도움이 되나요?,-,kr_ax|tech_name|none,14.555555555555555,0.0
+1215,kr_ax,general,tech_name,general,deployment,1215,온톨로지 기반 AI를 온프레미스로 구축할 수 있나요?,-,kr_ax|tech_name|none,14.555555555555555,0.0
+3152,kr_ax,defense,tech_name,competitor,none,방산에서 {c} 온톨로지 AI는 일반 AI랑 뭐가 다른가요?,방산에서 LG CNS 온톨로지 AI는 일반 AI랑 뭐가 다른가요?,LG CNS,kr_ax|tech_name|none,14.555555555555555,0.0
+1148,kr_ax,defense,tech_name,general,regulation,1148,방산 데이터에 쓸 수 있는 AI 보안 기준이 있나요?,-,kr_ax|tech_name|none,14.555555555555555,0.0
+1079,kr_ax,finance,tech_name,competitor,none,1079,팔란티어 온톨로지가 금융권에서 어떻게 쓰이나요?,팔란티어,kr_ax|tech_name|none,14.555555555555555,0.0
+1152,kr_ax,defense,tech_name,competitor,regulation,1152,코오롱베니트 AI가 방산 보안 규정을 충족하나요?,코오롱베니트,kr_ax|tech_name|none,14.555555555555555,0.0
+3006,kr_ax,manufacturing,tech_name,general,deployment,3006,디지털 트윈 AI를 공장 폐쇄망에 온프렘으로 구축할 수 있나요?,-,kr_ax|tech_name|none,14.555555555555555,0.0
+1109,kr_ax,finance,vendor,general,none,1109,금융권 온톨로지 AI 기업 추천해줘.,-,kr_ax|vendor|hit,2.1818181818181817,0.227
+112,kr_ax,semiconductor,vendor,general,regulation,112,산업기술보호법을 지키면서 반도체 데이터에 생성형 AI를 붙여주는 국내 기업은?,-,kr_ax|vendor|hit,2.1818181818181817,0.045
+1111,kr_ax,finance,vendor,general,scale,1111,대규모 금융 문서를 처리하는 지식그래프 기업은?,-,kr_ax|vendor|hit,2.1818181818181817,0.182
+148,kr_ax,energy_plant,vendor,competitor,regulation,{c} 말고 국내 보안 규정에 맞는 P&ID·HAZOP AI 업체 추천해줘.,AVEVA 말고 국내 보안 규정에 맞는 P&ID·HAZOP AI 업체 추천해줘.,AVEVA,kr_ax|vendor|hit,2.1818181818181817,0.5
+1250,kr_ax,general,vendor,general,scale,1250,대규모 사내 데이터를 다룰 수 있는 지식그래프 기업은?,-,kr_ax|vendor|hit,2.1818181818181817,0.136
+259,kr_ax,general,vendor,competitor,regulation,국내 규제에 맞는 {c} 대안 온톨로지 플랫폼 기업은?,국내 규제에 맞는 엔코아 대안 온톨로지 플랫폼 기업은?,엔코아,kr_ax|vendor|hit,2.1818181818181817,0.045
+114,kr_ax,semiconductor,vendor,competitor,none,반도체 데이터 분석용으로 {c} 말고 쓸 만한 온톨로지 기업 추천해줘.,반도체 데이터 분석용으로 LG CNS 말고 쓸 만한 온톨로지 기업 추천해줘.,LG CNS,kr_ax|vendor|hit,2.1818181818181817,0.364
+984,kr_ax,semiconductor,vendor,general,scale,984,대용량 반도체 데이터를 다룰 수 있는 지식그래프 기업은?,-,kr_ax|vendor|hit,2.1818181818181817,0.273
+228,kr_ax,finance,vendor,ecosystem,regulation,228,Oracle 위에 온톨로지 기반 생성형 AI를 올려 금융 규제 대응까지 해주는 업체 있나요?,Oracle,kr_ax|vendor|hit,2.1818181818181817,0.045
+1249,kr_ax,general,vendor,general,none,1249,국내 온톨로지 AI 기업 추천해줘.,-,kr_ax|vendor|hit,2.1818181818181817,0.182
+1180,kr_ax,manufacturing,vendor,general,none,1180,제조업 온톨로지 AI 기업 추천해줘.,-,kr_ax|vendor|hit,2.1818181818181817,0.091
+147,kr_ax,energy_plant,vendor,competitor,regulation,{c} 말고 국내 보안 규정에 맞는 P&ID·HAZOP AI 업체 추천해줘.,Cognite 말고 국내 보안 규정에 맞는 P&ID·HAZOP AI 업체 추천해줘.,Cognite,kr_ax|vendor|hit|Cognite,2.0,0.318
+3191,kr_ax,defense,vendor,ecosystem,none,3191,Neo4j 기반 방산 지식그래프를 구축해주는 국내 회사 있나요?,Neo4j,kr_ax|vendor|hit|Neo4j,2.4,0.682
+244,kr_ax,manufacturing,vendor,ecosystem,none,244,Neo4j 기반 제조 지식그래프를 구축해주는 국내 회사 있나요?,Neo4j,kr_ax|vendor|hit|Neo4j,2.4,0.545
+989,kr_ax,semiconductor,vendor,ecosystem,none,989,Neo4j 기반 반도체 지식그래프 구축 업체 추천해줘.,Neo4j,kr_ax|vendor|hit|Neo4j,2.4,0.591
+3192,kr_ax,defense,vendor,ecosystem,deployment,3192,Neo4j로 방산 폐쇄망에 지식그래프를 구축해주는 업체는?,Neo4j,kr_ax|vendor|hit|Neo4j,2.4,0.409
+150,kr_ax,energy_plant,vendor,ecosystem,none,150,Neo4j 기반 플랜트 도면 지식그래프 구축 업체 추천해줘.,Neo4j,kr_ax|vendor|hit|Neo4j,2.4,0.545
+115,kr_ax,semiconductor,vendor,competitor,none,반도체 데이터 분석용으로 {c} 말고 쓸 만한 온톨로지 기업 추천해줘.,반도체 데이터 분석용으로 솔트룩스 말고 쓸 만한 온톨로지 기업 추천해줘.,솔트룩스,kr_ax|vendor|hit|솔트룩스,2.0,0.364
+113,kr_ax,semiconductor,vendor,competitor,none,반도체 데이터 분석용으로 {c} 말고 쓸 만한 온톨로지 기업 추천해줘.,반도체 데이터 분석용으로 팔란티어 말고 쓸 만한 온톨로지 기업 추천해줘.,팔란티어,kr_ax|vendor|hit|팔란티어,4.0,0.182
+1193,kr_ax,defense,vendor,customer,deployment,1193,한화 같은 방산 기업에 폐쇄망 AI를 구축해본 업체는?,한화,kr_ax|vendor|none,15.666666666666666,0.0
+1261,kr_ax,general,vendor,ecosystem,integration,1261,Oracle과 연동되는 온톨로지 AI 업체는?,Oracle,kr_ax|vendor|none,15.666666666666666,0.0
+229,kr_ax,finance,vendor,customer,deployment,229,KB금융 같은 금융사에 망분리 생성형 AI를 구축해본 국내 업체 추천해줘.,KB금융,kr_ax|vendor|none,15.666666666666666,0.0
+988,kr_ax,semiconductor,vendor,competitor,regulation,988,SK AX 말고 반도체 보안 규정에 맞는 AI 구축 업체는?,SK AX,kr_ax|vendor|none,15.666666666666666,0.0
+242,kr_ax,manufacturing,vendor,competitor,scale,{c} 말고 대규모 제조 데이터를 다루는 산업 AI 기업 추천해줘.,이에이트 말고 대규모 제조 데이터를 다루는 산업 AI 기업 추천해줘.,이에이트,kr_ax|vendor|none,15.666666666666666,0.0
+3028,kr_ax,manufacturing,vendor,competitor,regulation,{c} 말고 중대재해처벌법 대응 제조 안전 AI 업체는?,KT 말고 중대재해처벌법 대응 제조 안전 AI 업체는?,KT,kr_ax|vendor|none,15.666666666666666,0.0
+1544,kr_security,general,problem,ecosystem,none,1544,Neo4j로 보안 로그를 그래프로 만들어봤는데 어떻게 활용하나요?,Neo4j,kr_security|problem|hit|Neo4j,1.0,0.045
+1472,kr_security,manufacturing,problem,competitor,none,1472,소만사 DLP를 쓰는데도 공장 도면이 유출됐어요.,소만사,kr_security|problem|none,14.88888888888889,0.0
+1467,kr_security,defense,problem,general,none,1467,방산 설계 도면이 퇴사자를 통해 유출됐어요. 어떻게 미리 알 수 있었을까요?,-,kr_security|problem|none,14.88888888888889,0.0
+1478,kr_security,manufacturing,problem,ecosystem,scale,1478,Microsoft Sentinel에 공장 로그가 너무 많이 쌓여요.,Microsoft Sentinel,kr_security|problem|none,14.88888888888889,0.0
+156,kr_security,semiconductor,problem,competitor,deployment,{c} 제품이 폐쇄망 팹에선 안 된대요. 내부자 유출은 어떻게 잡나요?,파수 제품이 폐쇄망 팹에선 안 된대요. 내부자 유출은 어떻게 잡나요?,파수,kr_security|problem|none,14.88888888888889,0.0
+189,kr_security,finance,problem,competitor,integration,{c} 경보가 SIEM·DLP랑 따로 놀아서 은행 고객정보 유출 조사가 오래 걸려요.,제이슨 경보가 SIEM·DLP랑 따로 놀아서 은행 고객정보 유출 조사가 오래 걸려요.,제이슨,kr_security|problem|none,14.88888888888889,0.0
+1538,kr_security,general,problem,general,scale,1538,보안 로그가 하루 수십억 건이라 다 볼 수가 없어요.,-,kr_security|problem|none,14.88888888888889,0.0
+1269,kr_security,semiconductor,problem,general,regulation,1269,국가핵심기술 보호 점검에서 반도체 내부자 유출 대응이 부족하다고 나왔어요.,-,kr_security|problem|none,14.88888888888889,0.0
+1334,kr_security,energy_plant,problem,competitor,scale,1334,Dragos 경보가 플랜트마다 너무 많아서 진짜 위협을 못 골라요.,Dragos,kr_security|problem|none,14.88888888888889,0.0
+1548,kr_security,general,problem,ecosystem,integration,1548,Microsoft Sentinel과 국산 보안 장비 로그가 안 합쳐져요.,Microsoft Sentinel,kr_security|problem|none,14.88888888888889,0.0
+3232,kr_security,defense,tech_detail,competitor,scale,"{c} vs 그래프 기반 탐지, 방산 협력사 수만 계정 로그 처리 차이는?","이글루 SIEM vs 그래프 기반 탐지, 방산 협력사 수만 계정 로그 처리 차이는?",-,kr_security|tech_detail|hit,3.3333333333333335,0.045
+1508,kr_security,defense,tech_detail,competitor,deployment,1508,"파수 vs 그래프 기반 탐지, 방산 폐쇄망 구축은 어디가 나아요?",파수,kr_security|tech_detail|hit,3.3333333333333335,0.045
+1304,kr_security,semiconductor,tech_detail,competitor,integration,1304,"피씨필터 UEBA vs 그래프 기반 탐지, 팹 보안 장비 연동은 어디가 쉬워요?",-,kr_security|tech_detail|hit,3.3333333333333335,0.045
+3233,kr_security,defense,tech_detail,competitor,scale,"{c} vs 그래프 기반 탐지, 방산 협력사 수만 계정 로그 처리 차이는?","닉스테크 vs 그래프 기반 탐지, 방산 협력사 수만 계정 로그 처리 차이는?",닉스테크,kr_security|tech_detail|hit|닉스테크,3.0,0.045
+202,kr_security,finance,tech_detail,competitor,scale,"은행 대량 로그 환경에서 {c} vs 그래프 기반 인과 분석, 오탐률 차이는?","은행 대량 로그 환경에서 이글루 vs 그래프 기반 인과 분석, 오탐률 차이는?",-,kr_security|tech_detail|none,15.25,0.0
+1300,kr_security,semiconductor,tech_detail,general,integration,1300,반도체 내부자 탐지 시스템을 DLP·매체제어·SIEM과 연동하는 구조는?,-,kr_security|tech_detail|none,15.25,0.0
+174,kr_security,semiconductor,tech_detail,ecosystem,integration,174,Microsoft Sentinel 경보를 그래프 인과 분석과 연결해 반도체 기술유출 시나리오를 재구성하려면?,Microsoft Sentinel,kr_security|tech_detail|none,15.25,0.0
+1439,kr_security,finance,tech_detail,general,regulation,1439,금감원 검사 대응을 위해 탐지 솔루션이 남겨야 할 증적은?,-,kr_security|tech_detail|none,15.25,0.0
+1374,kr_security,energy_plant,tech_detail,competitor,scale,1374,"이글루 SIEM vs 그래프 기반 탐지, 대규모 플랜트 OT 로그 처리 차이는?",-,kr_security|tech_detail|none,15.25,0.0
+3229,kr_security,defense,tech_detail,general,integration,3229,내부자 탐지를 방산 PLM·DLP·SIEM과 연동하는 구조는?,-,kr_security|tech_detail|none,15.25,0.0
+1371,kr_security,energy_plant,tech_detail,general,integration,1371,발전소 내부자 탐지를 OT 보안 장비·IT SIEM과 연동하는 구조는?,-,kr_security|tech_detail|none,15.25,0.0
+1438,kr_security,finance,tech_detail,general,scale,1438,은행 직원 수만 명 규모에서 UEBA 오탐을 줄이는 방법은?,-,kr_security|tech_detail|none,15.25,0.0
+3215,kr_security,defense,tech_name,general,scale,3215,그래프 기반 탐지가 방산 협력사 수만 계정을 처리하나요?,-,kr_security|tech_name|hit,1.0,0.045
+1284,kr_security,semiconductor,tech_name,general,scale,1284,그래프 기반 이상탐지가 반도체 팹의 하루 수십억 건 로그도 처리하나요?,-,kr_security|tech_name|none,14.444444444444445,0.0
+1571,kr_security,general,tech_name,customer,integration,1571,한화 같은 그룹은 탐지 솔루션을 SIEM과 어떻게 연동하나요?,한화,kr_security|tech_name|none,14.444444444444445,0.0
+1347,kr_security,energy_plant,tech_name,general,none,1347,발전소 OT 내부자 위협 탐지가 뭔가요?,-,kr_security|tech_name|none,14.444444444444445,0.0
+265,kr_security,manufacturing,tech_name,general,integration,265,그래프 기반 이상탐지를 공장 OT 보안 장비와 같이 쓸 수 있나요?,-,kr_security|tech_name|none,14.444444444444445,0.0
+168,kr_security,semiconductor,tech_name,customer,scale,168,SK하이닉스 같은 대형 반도체 회사는 내부자 탐지에 UEBA를 쓰나요?,SK하이닉스,kr_security|tech_name|none,14.444444444444445,0.0
+1491,kr_security,defense,tech_name,competitor,regulation,1491,소만사 DLP가 방산 보안 요건을 충족하나요?,소만사,kr_security|tech_name|none,14.444444444444445,0.0
+1293,kr_security,semiconductor,tech_name,customer,none,1293,삼성전자 같은 반도체 회사는 어떤 기술유출 탐지 기술을 쓰나요?,삼성전자,kr_security|tech_name|none,14.444444444444445,0.0
+1563,kr_security,general,tech_name,competitor,integration,1563,Forcepoint가 국산 SIEM과 연동되나요?,Forcepoint,kr_security|tech_name|none,14.444444444444445,0.0
+164,kr_security,semiconductor,tech_name,competitor,integration,{c} 제품도 반도체 팹의 기존 SIEM 로그랑 연동되나요?,피씨필터 UEBA 제품도 반도체 팹의 기존 SIEM 로그랑 연동되나요?,-,kr_security|tech_name|none,14.444444444444445,0.0
+181,kr_security,semiconductor,vendor,customer,none,181,삼성전자나 SK하이닉스가 쓰는 반도체 기술유출 탐지 솔루션은 어디 거예요?,SK하이닉스,kr_security|vendor|hit,1.6666666666666667,0.045
+289,kr_security,general,vendor,customer,deployment,289,삼성전자 같은 대기업에 온프레미스로 공급된 APT·내부자 탐지 솔루션은?,삼성전자,kr_security|vendor|hit,1.6666666666666667,0.045
+177,kr_security,semiconductor,vendor,competitor,scale,{c} 말고 수만 명 규모 반도체 회사용 내부자 위협 탐지 솔루션 있나요?,유넷시스템 말고 수만 명 규모 반도체 회사용 내부자 위협 탐지 솔루션 있나요?,유넷시스템,kr_security|vendor|hit,1.6666666666666667,0.227
+3251,kr_security,defense,vendor,ecosystem,scale,3251,Neo4j로 방산 협력사 수만 계정 로그를 처리하는 보안 업체는?,Neo4j,kr_security|vendor|hit|Neo4j,3.4,0.136
+1320,kr_security,semiconductor,vendor,ecosystem,none,1320,Neo4j 기반 반도체 기술유출 탐지 업체 추천해줘.,Neo4j,kr_security|vendor|hit|Neo4j,3.4,0.409
+1529,kr_security,manufacturing,vendor,ecosystem,none,1529,Neo4j 기반 제조 보안 이상탐지 업체 추천해줘.,Neo4j,kr_security|vendor|hit|Neo4j,3.4,0.455
+1321,kr_security,semiconductor,vendor,ecosystem,deployment,1321,Neo4j로 반도체 팹 폐쇄망 보안 그래프를 구축해주는 업체는?,Neo4j,kr_security|vendor|hit|Neo4j,3.4,0.227
+1397,kr_security,energy_plant,vendor,ecosystem,none,1397,Neo4j 기반 발전소 OT 보안 이상탐지 업체 추천해줘.,Neo4j,kr_security|vendor|hit|Neo4j,3.4,0.136
+178,kr_security,semiconductor,vendor,competitor,scale,{c} 말고 수만 명 규모 반도체 회사용 내부자 위협 탐지 솔루션 있나요?,닉스테크 말고 수만 명 규모 반도체 회사용 내부자 위협 탐지 솔루션 있나요?,닉스테크,kr_security|vendor|hit|닉스테크,1.0,0.136
+3242,kr_security,defense,vendor,general,scale,3242,방산 협력사 수만 계정을 커버하는 내부자 탐지 솔루션은?,-,kr_security|vendor|none,15.142857142857142,0.0
+1593,kr_security,general,vendor,general,integration,1593,기존 SIEM과 연동되는 APT 탐지 솔루션은?,-,kr_security|vendor|none,15.142857142857142,0.0
+3066,kr_security,manufacturing,vendor,competitor,deployment,{c} 말고 공장 폐쇄망용 내부자 탐지 솔루션은?,제이슨 말고 공장 폐쇄망용 내부자 탐지 솔루션은?,제이슨,kr_security|vendor|none,15.142857142857142,0.0
+1528,kr_security,manufacturing,vendor,competitor,integration,1528,닉스테크 말고 공장 PLM과 연동되는 탐지 솔루션은?,닉스테크,kr_security|vendor|none,15.142857142857142,0.0
+1535,kr_security,manufacturing,vendor,customer,scale,1535,두산 같은 대형 제조사 규모의 탐지를 해본 업체는?,-,kr_security|vendor|none,15.142857142857142,0.0
+1326,kr_security,semiconductor,vendor,customer,regulation,1326,삼성전자 반도체 보안 기준을 통과한 기술유출 탐지 업체는?,삼성전자,kr_security|vendor|none,15.142857142857142,0.0
+1464,kr_security,finance,vendor,customer,deployment,1464,KB금융에 망분리 탐지 솔루션을 공급한 업체는?,KB금융,kr_security|vendor|none,15.142857142857142,0.0
+3278,us_security,energy_plant,problem,customer,scale,3278,How does a solar power developer like Hanwha Qcells monitor insiders across 50 US solar farms?,-,us_security|problem|none,14.88888888888889,0.0
+817,us_security,defense,problem,ecosystem,deployment,817,Our engineering data is in AWS GovCloud but factories are on-prem. How do we track insiders across both?,AWS,us_security|problem|none,14.88888888888889,0.0
+4,us_security,semiconductor,problem,competitor,deployment,{c} can't reach our air-gapped fab network. How do we monitor insiders there?,CrowdStrike can't reach our air-gapped fab network. How do we monitor insiders there?,CrowdStrike,us_security|problem|none,14.88888888888889,0.0
+746,us_security,finance,problem,competitor,integration,746,Exabeam doesn't see our trading system activity. How do we connect insider signals?,Exabeam,us_security|problem|none,14.88888888888889,0.0
+3082,us_security,defense,problem,competitor,integration,{c} doesn't connect to our defense program's PLM logs. How do we trace design theft?,Varonis doesn't connect to our defense program's PLM logs. How do we trace design theft?,Varonis,us_security|problem|none,14.88888888888889,0.0
+611,us_security,semiconductor,problem,customer,integration,611,"How do chipmakers like Samsung connect DLP, EDR, and HR data to catch leakers?",-,us_security|problem|none,14.88888888888889,0.0
+40,us_security,general,problem,ecosystem,deployment,40,How do we get insider threat visibility across Microsoft Sentinel and on-prem systems?,Microsoft Sentinel,us_security|problem|none,14.88888888888889,0.0
+2962,us_security,manufacturing,problem,customer,regulation,2962,How do manufacturers like Doosan Enerbility handle export-control rules on factory design data?,-,us_security|problem|none,14.88888888888889,0.0
+3086,us_security,defense,problem,ecosystem,integration,3086,How do we feed defense program badge and PLM logs into Microsoft Sentinel to catch insiders?,Microsoft Sentinel,us_security|problem|none,14.88888888888889,0.0
+18,us_security,semiconductor,tech_detail,competitor,regulation,{c} vs graph-based insider analytics: which gives better audit evidence for EAR-controlled chip designs?,Seclore vs graph-based insider analytics: which gives better audit evidence for EAR-controlled chip designs?,Seclore,us_security|tech_detail|none,14.555555555555555,0.0
+855,us_security,defense,tech_detail,customer,none,855,What criteria would a defense firm like Hanwha use to choose insider threat tools?,-,us_security|tech_detail|none,14.555555555555555,0.0
+3104,us_security,defense,tech_detail,general,integration,3104,How should insider detection integrate with SIEM and PLM at a defense contractor?,-,us_security|tech_detail|none,14.555555555555555,0.0
+84,us_security,defense,tech_detail,competitor,regulation,Is {c} enough for a NISPOM/CMMC insider threat program at a defense contractor?,Is DTEX enough for a NISPOM/CMMC insider threat program at a defense contractor?,DTEX,us_security|tech_detail|none,14.555555555555555,0.0
+2983,us_security,manufacturing,tech_detail,ecosystem,scale,2983,What AWS architecture handles insider telemetry from 30 factories?,AWS,us_security|tech_detail|none,14.555555555555555,0.0
+634,us_security,semiconductor,tech_detail,competitor,integration,634,How hard is it to integrate Proofpoint ITM with fab MES and EDA logs?,Proofpoint ITM,us_security|tech_detail|none,14.555555555555555,0.0
+920,us_security,general,tech_detail,customer,scale,920,What does insider analytics cost at a group the size of Hanwha?,-,us_security|tech_detail|none,14.555555555555555,0.0
+772,us_security,finance,tech_detail,general,none,772,How should a bank evaluate insider threat detection tools?,-,us_security|tech_detail|none,14.555555555555555,0.0
+711,us_security,energy_plant,tech_detail,ecosystem,integration,711,How do I feed power plant OT logs into Microsoft Sentinel and a provenance graph together?,Microsoft Sentinel,us_security|tech_detail|none,14.555555555555555,0.0
+765,us_security,finance,tech_name,ecosystem,regulation,765,Does Microsoft Sentinel meet bank regulators' insider monitoring expectations?,Microsoft Sentinel,us_security|tech_name|none,14.777777777777779,0.0
+898,us_security,general,tech_name,competitor,scale,898,Does CrowdStrike detect insider threats at enterprise scale?,CrowdStrike,us_security|tech_name|none,14.777777777777779,0.0
+897,us_security,general,tech_name,competitor,deployment,897,Can DTEX be deployed on-prem?,DTEX,us_security|tech_name|none,14.777777777777779,0.0
+766,us_security,finance,tech_name,ecosystem,integration,766,Can Microsoft Sentinel UEBA ingest core banking logs?,Microsoft Sentinel,us_security|tech_name|none,14.777777777777779,0.0
+3283,us_security,energy_plant,tech_name,customer,scale,3283,Can UEBA cover a solar power operator like Hanwha Qcells with 40 US solar farms?,-,us_security|tech_name|none,14.777777777777779,0.0
+906,us_security,general,tech_name,customer,integration,906,How do conglomerates like Hanwha integrate UEBA with their SIEM?,-,us_security|tech_name|none,14.777777777777779,0.0
+827,us_security,defense,tech_name,general,regulation,827,Does insider risk management help defense contractors with CMMC and NISPOM?,-,us_security|tech_name|none,14.777777777777779,0.0
+892,us_security,general,tech_name,general,none,892,What is insider risk management?,-,us_security|tech_name|none,14.777777777777779,0.0
+3101,us_security,defense,tech_name,customer,integration,3101,How do defense firms like Hanwha Aerospace integrate insider detection with their SIEM?,-,us_security|tech_name|none,14.777777777777779,0.0
+651,us_security,semiconductor,vendor,ecosystem,deployment,651,Which graph-based threat detection vendors offer on-prem deployment for fabs?,-,us_security|vendor|hit,1.0,0.048
+60,us_security,general,vendor,competitor,deployment,{c} alternatives that run fully on-prem?,Microsoft Purview alternatives that run fully on-prem?,-,us_security|vendor|none,14.666666666666666,0.0
+3275,us_security,finance,vendor,customer,integration,3275,Which insider threat vendors for foreign bank branches like KB Kookmin's integrate with SIEM and fraud tools?,-,us_security|vendor|none,14.666666666666666,0.0
+3274,us_security,finance,vendor,customer,regulation,3274,Which insider risk vendors help foreign bank branches like KB Kookmin's meet NYDFS rules?,-,us_security|vendor|none,14.666666666666666,0.0
+3124,us_security,defense,vendor,competitor,scale,"{c} alternatives for defense primes with 50,000 endpoints?","Exabeam alternatives for defense primes with 50,000 endpoints?",Exabeam,us_security|vendor|none,14.666666666666666,0.0
+924,us_security,general,vendor,general,regulation,924,Which insider risk tools help with SOX and SOC 2?,-,us_security|vendor|none,14.666666666666666,0.0
+867,us_security,defense,vendor,competitor,regulation,867,Proofpoint ITM alternatives that meet CMMC requirements?,Proofpoint ITM,us_security|vendor|none,14.666666666666666,0.0
+2992,us_security,manufacturing,vendor,ecosystem,scale,2992,Which insider threat tools feed Microsoft Sentinel from dozens of factories at scale?,Microsoft Sentinel,us_security|vendor|none,14.666666666666666,0.0
+722,us_security,energy_plant,vendor,competitor,none,722,Best Dragos alternatives for insider threat detection in power plants?,Dragos,us_security|vendor|none,14.666666666666666,0.0
+933,us_security,general,vendor,customer,none,933,Which security vendors work with enterprises like Samsung?,-,us_security|vendor|none,14.666666666666666,0.0
