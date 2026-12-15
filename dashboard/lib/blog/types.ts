@@ -49,12 +49,13 @@ export const CHANNEL_LABEL: Record<Channel, string> = {
   blog_ko: "블로그 원본", blog_en: "영문 원본", naver: "네이버 블로그", linkedin: "LinkedIn",
 };
 
-// GEO 공백: 인용은 많은데 인포시즈 언급이 적은 질문군 (gaps.ts가 채운다)
+// GEO 공백: 인포시즈가 빠진 답변이 많은 질문군 (gaps.ts가 매일 측정 최근 7일에서 채운다)
 export type Gap = {
   market: string; stage: string; topic: string;
-  responses: number; mention_rate: number;
+  responses: number; mention_rate: number; // 실제 답변 수, 패널 가중치로 환산한 언급률
+  missed?: number; queries?: number;       // 인포시즈가 빠진 실제 답변 수, 질문 수
   top_domains: string[]; sample_queries: string[];
-  keywords?: Candidate[]; // 팬아웃·인용 페이지 근거로 고른 후보 (dash.gap_term)
+  keywords?: Candidate[]; // 팬아웃·인용 페이지 근거로 고른 후보 (dash.gap_term_daily)
 };
 export type GapKey = Pick<Gap, "market" | "stage" | "topic">;
 export const sameGap = (a: GapKey, b: GapKey) => a.market === b.market && a.stage === b.stage && a.topic === b.topic;

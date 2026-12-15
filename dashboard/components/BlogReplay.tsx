@@ -263,7 +263,7 @@ function Geo({ d, c, kws }: { d: ReplayData; c: Ctx; kws: RKeyword[] }) {
         className={`rp-tile rp-in ${top && r === undefined ? "dim" : ""} ${top && r !== undefined ? "hot" : ""} ${isMine ? "mine rp-pulse" : ""} ${pick && !isMine ? "dim" : ""}`}
         style={{ flexGrow: x.responses, flexBasis: `${38 + Math.sqrt(x.responses) * 2}px`, background: `color-mix(in oklab, var(--accent) ${tint}%, var(--surface-2))`, color: tint > 48 ? "#fff" : undefined, ...delay(j * 7) }}>
         <span className="truncate">{TP[x.topic] ?? x.topic}</span>
-        {x.responses >= 400 && <span className="shrink-0 tabular-nums opacity-70">{n0(x.responses)}</span>}
+        {x.responses >= 40 && <span className="shrink-0 tabular-nums opacity-70">{n0(x.responses)}</span>}
         {scan && r !== undefined && <i className="rp-rank rp-pop" style={delay(r * (c.ms("scan") * 0.75) / d.gaps.length)}>{r + 1}</i>}
       </div>
     );
@@ -283,8 +283,8 @@ function Geo({ d, c, kws }: { d: ReplayData; c: Ctx; kws: RKeyword[] }) {
           </div>
           {scan && g0 && (
             <p className="rp-in mt-3 rounded-lg bg-[var(--rp-gap-soft)] px-3 py-2 text-[13px] text-ink">
-              <b className="font-semibold">빈자리 점수 = 답변 수 × (1 − 언급률)</b>
-              <span className="ml-2 text-ink-2">1위 {MK[g0.market]}, {ST[g0.stage]}, {TP[g0.topic]}: {n0(g0.responses)} × (1 − {pct(g0.mention_rate)}) = {n0(Math.round(g0.responses * (1 - g0.mention_rate)))}</span>
+              <b className="font-semibold">빈자리 순위 = 최근 7일 매일 측정에서 인포시즈가 빠진 답변 수</b>
+              <span className="ml-2 text-ink-2">1위 {MK[g0.market]}, {ST[g0.stage]}, {TP[g0.topic]}: 답변 {n0(g0.responses)}개 중 {n0(g0.missed ?? Math.round(g0.responses * (1 - g0.mention_rate)))}개</span>
             </p>
           )}
           <div className="mt-4 space-y-5">

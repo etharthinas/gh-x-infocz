@@ -7,6 +7,9 @@
 
 create schema if not exists dash;
 
+drop materialized view if exists dash.gap_daily;
+drop materialized view if exists dash.citation_daily;
+drop view if exists dash.panel_recent;
 drop materialized view if exists dash.gap;
 drop view if exists dash.response_detail, dash.citation_detail, dash.mention_detail, dash.brand_mention, dash.query_dim, dash.response_search;
 drop materialized view if exists dash.citation_fact;
@@ -122,15 +125,7 @@ select s.*,
 from seg s order by s.responses * (1 - s.mention_rate) desc;
 create unique index on dash.gap (market, stage, topic);
 
-create or replace function dash.refresh() returns void language sql as $$
-    refresh materialized view concurrently dash.response_fact;
-    refresh materialized view concurrently dash.citation_fact;
-    refresh materialized view concurrently dash.gap;
-    -- 새로 고침은 자동 analyze 기준(행의 10%)에 못 미쳐 통계가 낡는다. 12/16: 통계에 매일 측정(panel-*)이 없어
-    -- 플래너가 패널 행을 1행으로 잡고 중첩 루프를 골라 현황 쿼리가 1~3초 걸렸다
-    analyze dash.response_fact;
-    analyze dash.citation_fact;
-$$;
+-- dash.refresh()는 아래 매일 측정 질문군을 만든 뒤에 정의한다
 
 -- 수집 점검(변화 추적 화면): 답변마다 엔진이 날린 하위 검색어 수. 0이 이어지면 검색 결과를 못 읽고 있다는 뜻
 create or replace view dash.response_search as
@@ -251,6 +246,180 @@ do $$ begin
         perform cron.schedule('dash-gap-term', '37 3 * * *', 'set statement_timeout = 0; select dash.refresh_gap_term()');
     end if;
 end $$;
+
+-- 매일 측정 기준 기회 찾기·주제 제안 (2026-12-16, Jay: "추천 주제는 매일 측정 기준으로").
+-- db/panel.sql(dash.panel_w) 다음에 적용한다. 창은 다 모은 최근 7일(그날 패널 질문의 90% 이상 답한 날), Claude만.
+-- 비율은 패널 가중치(dash.panel_w)로 1,601개 전체 질문 기준으로 환산하고, 개수(답변·놓친 답변)는 실제 개수다.
+--   dash.panel_recent    최근 7일 배치 목록 (뷰, 읽을 때 계산)
+--   dash.citation_daily  그 7일 Claude 답변의 인용 1행. 패널 인용은 페이지 수집·라벨 전이라 page_id가 비어 있어
+--                        주소로 pages를 찾아(끝 / 차이 허용) 페이지 주제를 붙이고, 못 찾으면 도메인의 주된 주제
+--                        (라벨된 페이지 3개 이상, 한 주제가 50% 이상)를 쓴다. 12/9~12/15: 인용 5,037개 중 3,250개(65%)에 주제.
+--   dash.gap_daily       질문군(시장 × 단계 × 인용 페이지 주제): 답변 14개(질문 2개 × 7일) 이상, 질문 2개 이상
+--   dash.gap_term_daily  질문군별 키워드 후보. dash.gap_term과 같은 방식으로 이 7일 답변의 팬아웃 검색어에서 뽑는다 (dash.refresh()가 같이 새로 고침)
+create view dash.panel_recent as
+with n as (select batch, count(*) as n from dash.panel_w where batch like 'panel-%' group by 1)
+select f.batch from dash.response_fact f join n using (batch)
+where f.batch like 'panel-%' and f.engine = 'claude'
+group by f.batch, n.n having count(distinct f.query_id) >= 0.9 * n.n
+order by 1 desc limit 7;
+
+create materialized view dash.citation_daily as
+with r as (
+    select f.response_id, f.batch, f.query_id, f.market, f.stage, f.mentioned, coalesce(w.w, 1) as w
+    from dash.response_fact f join dash.panel_recent using (batch) left join dash.panel_w w using (query_id, batch)
+    where f.engine = 'claude'),
+dt as (
+    select domain, topic from (
+        select p.domain, l.topic, count(*) as n, count(*)::float8 / sum(count(*)) over (partition by p.domain) as share,
+               row_number() over (partition by p.domain order by count(*) desc, l.topic) as rk
+        from public.pages p join analysis.page_label l on l.page_id = p.id where l.topic is not null group by 1, 2) x
+    where rk = 1 and n >= 3 and share >= 0.5)
+select ci.id as citation_id, r.*, ci.url, ci.domain, ci.fanout_query_id, pg.page_id,
+       coalesce(l.topic, dt.topic) as topic, l.topic_keywords,
+       coalesce(case when ci.is_infocz then 'self' end,
+                (select e.role::text from public.entities e where e.id = ci.entity_id),
+                (select e.role::text from public.entities e where exists (
+                    select 1 from unnest(e.domains) d(d) where ci.domain = lower(d.d) or ci.domain like '%.' || lower(d.d)) order by e.id limit 1),
+                dl.brand_role, 'none') as brand_role
+from r join public.citations ci on ci.response_id = r.response_id
+left join lateral (select p.id as page_id from public.pages p where p.url in (ci.url, ci.url || '/', rtrim(ci.url, '/')) limit 1) pg on true
+left join analysis.page_label l on l.page_id = pg.page_id
+left join dt on dt.domain = ci.domain
+left join analysis.domain_label dl on dl.domain = ci.domain;
+create unique index on dash.citation_daily (citation_id);
+
+create materialized view dash.gap_daily as
+with r as (
+    select distinct response_id, query_id, market, stage, topic, mentioned, w
+    from dash.citation_daily where topic is not null and topic not in ('brand', 'other')),
+seg as (
+    select market, stage, topic, count(*)::int as responses, (count(*) filter (where not mentioned))::int as missed,
+           count(distinct query_id)::int as queries,
+           coalesce(sum(w) filter (where mentioned), 0) / sum(w) as mention_rate
+    from r group by 1, 2, 3 having count(*) >= 14 and count(distinct query_id) >= 2),
+dom as (
+    select market, stage, topic, domain, row_number() over (partition by market, stage, topic order by count(*) desc, domain) as rk
+    from dash.citation_daily join seg using (market, stage, topic) where brand_role <> 'self' group by 1, 2, 3, 4),
+qry as (
+    select r.market, r.stage, r.topic, q.query_text,
+           row_number() over (partition by r.market, r.stage, r.topic
+                              order by count(*) filter (where not r.mentioned) desc, count(*) desc, q.query_text) as rk
+    from r join seg using (market, stage, topic) join public.queries q on q.id = r.query_id group by 1, 2, 3, 4)
+select s.*,
+  (select array_agg(domain order by rk) from dom where (dom.market, dom.stage, dom.topic) = (s.market, s.stage, s.topic) and rk <= 5) as top_domains,
+  (select array_agg(query_text order by rk) from qry where (qry.market, qry.stage, qry.topic) = (s.market, s.stage, s.topic) and rk <= 4) as sample_queries
+from seg s order by s.missed desc, s.responses desc;
+create unique index on dash.gap_daily (market, stage, topic);
+
+-- 키워드 후보: refresh_gap_term과 같은 계산을 이 7일 답변에만. 패널은 analysis.fanout_result가 없어
+-- 경쟁사/인포시즈 노출은 팬아웃에 연결된 인용(citations.fanout_query_id)의 업체 역할로 센다
+create table if not exists dash.gap_term_daily (like dash.gap_term including all);
+
+create or replace function dash.refresh_gap_term_daily() returns void language plpgsql as $$
+begin
+    drop table if exists pg_temp.gd_seed, pg_temp.gd_fu, pg_temp.gd_term, pg_temp.gd_fr, pg_temp.gd_agg, pg_temp.gd_tk, pg_temp.gd_pk;
+    create temp table gd_seed on commit drop as
+    with qt as (
+        select market, stage, query_id, topic, count(*)::float8 / sum(count(*)) over (partition by query_id) as share
+        from dash.citation_daily where topic is not null and topic not in ('brand', 'other')
+        group by 1, 2, 3, 4)
+    select market, stage, topic, query_id from qt where share >= 0.3;
+
+    create temp table gd_fu on commit drop as
+    select u.seed_id as query_id, u.response_id, u.fanout_id, u.fanout_text, lower(q.query_text) as seed_text,
+           regexp_split_to_array(lower(u.fanout_text), '[[:space:],?·/()"“”:]+') as w
+    from analysis.v_fanout_use u join public.queries q on q.id = u.seed_id
+    where u.response_id in (select response_id from dash.response_fact join dash.panel_recent using (batch) where engine = 'claude');
+
+    create temp table gd_term on commit drop as
+    select distinct fu.query_id, fu.response_id, fu.fanout_id, fu.fanout_text, x.term
+    from gd_fu fu, lateral (
+        select fu.w[i] as term from generate_subscripts(fu.w, 1) i where position(fu.w[i] in fu.seed_text) = 0
+        union all
+        select fu.w[i] || ' ' || fu.w[i + 1] from generate_subscripts(fu.w, 1) i
+        where i < cardinality(fu.w) and length(fu.w[i]) > 1 and length(fu.w[i + 1]) > 1
+          and (position(fu.w[i] in fu.seed_text) = 0 or position(fu.w[i + 1] in fu.seed_text) = 0)) x
+    where length(x.term) > 1 and x.term ~ '[[:alnum:]]';
+
+    create temp table gd_fr on commit drop as
+    select response_id, fanout_query_id as fanout_id, bool_or(brand_role = 'competitor') as comp, bool_or(brand_role = 'self') as self
+    from dash.citation_daily where fanout_query_id is not null group by 1, 2;
+
+    create temp table gd_agg on commit drop as
+    select s.market, s.stage, s.topic, t.term,
+           count(distinct t.query_id)::int as seeds, count(distinct t.response_id)::int as responses,
+           count(distinct t.fanout_id)::int as fanouts, mode() within group (order by t.fanout_text) as example,
+           (count(*) filter (where fr.comp))::int as comp_searches, (count(*) filter (where fr.self))::int as self_searches
+    from gd_seed s join gd_term t using (query_id) left join gd_fr fr using (response_id, fanout_id)
+    group by 1, 2, 3, 4 having count(distinct t.query_id) >= 2;
+
+    create temp table gd_tk on commit drop as
+    select distinct on (a.term) a.term, al.keyword_id from (select distinct term from gd_agg) a
+    join analysis.keyword_alias al on al.alias_key = analysis.keyword_key(a.term) order by a.term;
+
+    create temp table gd_pk on commit drop as
+    select c.market, c.stage, c.topic, x.keyword_id, x.raw as variant, x.raw ~ '[가-힣]' as hangul,
+           count(distinct c.page_id)::int as pages, count(*)::int as citations
+    from dash.citation_daily c
+    cross join lateral (select k.raw, al.keyword_id from unnest(c.topic_keywords) k(raw)
+                        join analysis.keyword_alias al on al.alias_key = analysis.keyword_key(k.raw)
+                        where al.keyword_id in (select keyword_id from gd_tk)) x
+    where c.topic is not null
+    group by 1, 2, 3, 4, 5;
+
+    truncate dash.gap_term_daily;
+    insert into dash.gap_term_daily
+    with gs as (
+        select s.market, s.stage, s.topic, count(distinct s.query_id)::int as gap_seeds, count(distinct fu.response_id)::int as gap_responses
+        from gd_seed s join gd_fu fu using (query_id) group by 1, 2, 3),
+    gp as (
+        select market, stage, topic, count(distinct coalesce(page_id::text, url))::int as gap_pages
+        from dash.citation_daily where topic is not null group by 1, 2, 3),
+    pkv as (
+        select distinct on (market, stage, topic, keyword_id, hangul) market, stage, topic, keyword_id, hangul, variant,
+               (sum(pages) over w)::int as kw_pages, round(citations::numeric / sum(citations) over w, 3) as variant_share
+        from gd_pk window w as (partition by market, stage, topic, keyword_id, hangul)
+        order by market, stage, topic, keyword_id, hangul, citations desc),
+    brand as (
+        select analysis.keyword_key(n) as key, bool_or(e.role = 'self') as self
+        from public.entities e, lateral unnest(array_append(e.aliases, e.name)) n0(n0),
+             lateral unnest(array[n0, split_part(n0, ' ', 1)]) n(n)
+        where e.role in ('self', 'competitor') group by 1
+        union
+        select key, false from analysis.v_vendor_candidates where queries >= 3
+          and key not in (select analysis.keyword_key(n) from public.entities e, unnest(array_append(e.aliases, e.name)) n where e.role = 'self')),
+    tb as (
+        select t.term, case when bool_or(b.self) then 'self' else 'competitor' end as brand
+        from (select distinct term from gd_agg) t
+        cross join lateral unnest(string_to_array(t.term, ' ')) w(w)
+        join brand b on b.key = analysis.keyword_key(w.w) group by 1)
+    select a.market, a.stage, a.topic, a.term, a.seeds, a.responses, a.fanouts, a.example, a.comp_searches, a.self_searches,
+           gs.gap_seeds, gs.gap_responses, gp.gap_pages, v.kw_pages, v.variant, v.variant_share,
+           coalesce(tb.brand, case bv.self when true then 'self' when false then 'competitor' end) as brand
+    from gd_agg a
+    join gs using (market, stage, topic)
+    join gp using (market, stage, topic)
+    left join gd_tk k using (term)
+    left join pkv v on (v.market, v.stage, v.topic, v.keyword_id) = (a.market, a.stage, a.topic, k.keyword_id) and v.hangul = (a.term ~ '[가-힣]')
+    left join tb using (term)
+    left join lateral (select bool_or(b.self) as self from brand b where b.key = analysis.keyword_key(v.variant)) bv on true;
+end $$;
+
+select dash.refresh_gap_term_daily();
+
+create or replace function dash.refresh() returns void language sql as $$
+    refresh materialized view concurrently dash.response_fact;
+    refresh materialized view concurrently dash.citation_fact;
+    refresh materialized view concurrently dash.gap;
+    -- 매일 측정 기회 찾기: 최근 7일 인용 → 질문군 → 키워드 후보 (12/16 약 10초)
+    refresh materialized view concurrently dash.citation_daily;
+    refresh materialized view concurrently dash.gap_daily;
+    select dash.refresh_gap_term_daily();
+    -- 새로 고침은 자동 analyze 기준(행의 10%)에 못 미쳐 통계가 낡는다. 12/16: 통계에 매일 측정(panel-*)이 없어
+    -- 플래너가 패널 행을 1행으로 잡고 중첩 루프를 골라 현황 쿼리가 1~3초 걸렸다
+    analyze dash.response_fact;
+    analyze dash.citation_fact;
+$$;
 
 -- 업체 페이지: 엔티티 목록(이름·역할·도메인·메모). 대시보드 계정은 public.entities를 직접 못 읽어서 dash에 뷰로 연다
 create or replace view dash.entity as
