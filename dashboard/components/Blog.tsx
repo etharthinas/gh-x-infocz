@@ -25,16 +25,16 @@ const ERR = "text-red-600 dark:text-red-400";
 // 목록에서 보는 상태: 발행 주소가 하나라도 있으면 발행됨
 const stateOf = (t: Topic) => (t.published.length && t.status !== "archived" ? "published" : t.status);
 const STATE_LABEL: Record<string, string> = { ...STATUS, published: "발행됨" };
-const STATE_ORDER = ["failed", "proposed", "writing", "approved", "drafted", "published", "rejected", "archived"];
+const STATE_ORDER = ["proposed", "writing", "drafted", "approved", "published", "failed", "rejected", "archived"];
 
-// 할 일 순서: 검토할 초안 → 발행 대기 → 고를 주제. 현황의 할 일과 같은 이름을 쓴다
+// 탭은 글이 만들어지는 순서대로: 고를 주제 → 작성 중 → 검토할 초안 → 발행 대기 → 발행됨. 처음 열 때는 할 일이 있는 탭을 연다
 // 보관·거절한 주제는 목록에 두지 않는다 (API의 보관 동작은 그대로)
 type TabKey = "all" | "proposed" | "writing" | "drafted" | "approved" | "published" | "failed";
 const TABS: { key: TabKey; label: string; has: (s: string) => boolean }[] = [
-  { key: "drafted", label: "검토할 초안", has: (s) => s === "drafted" },
-  { key: "approved", label: "발행 대기", has: (s) => s === "approved" },
   { key: "proposed", label: "고를 주제", has: (s) => s === "proposed" },
   { key: "writing", label: "작성 중", has: (s) => s === "writing" },
+  { key: "drafted", label: "검토할 초안", has: (s) => s === "drafted" },
+  { key: "approved", label: "발행 대기", has: (s) => s === "approved" },
   { key: "published", label: "발행됨", has: (s) => s === "published" },
   { key: "failed", label: "실패", has: (s) => s === "failed" },
   { key: "all", label: "전체", has: (s) => s !== "archived" && s !== "rejected" },
@@ -151,7 +151,7 @@ export function Blog() {
       {err && <p role="alert" className={`mt-4 text-[14px] ${ERR}`}>{err}</p>}
 
       <div className="mt-8">
-        <UnderTabs value={tab} onChange={(v) => { setTab(v); setSel(new Set()); }} items={TABS.map((x) => ({ key: x.key, label: x.label, count: topics ? counts[x.key] : undefined }))} />
+        <UnderTabs value={tab} onChange={(v) => { setTab(v); setSel(new Set()); }} items={TABS.filter((x) => x.key !== "failed" || counts.failed > 0 || tab === "failed").map((x) => ({ key: x.key, label: x.label, count: topics ? counts[x.key] : undefined }))} />
       </div>
 
       <div className="mt-4 flex min-h-[38px] flex-wrap items-center gap-2">
