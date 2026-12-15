@@ -5,8 +5,8 @@ export type SectionKey = "status" | "blog" | "analysis" | "settings";
 export type Section = { key: SectionKey; href: string; label: string; tabs: Tab[] };
 
 export const SECTIONS: Section[] = [
-  // 매일 측정(Claude)이 지금 상태, 기회 찾기는 10월 측정의 질문군별 빈 곳, 10월 측정(5개 엔진)은 한 번 돈 기준점
-  { key: "status", href: "/", label: "현황", tabs: [{ href: "/", label: "매일 측정" }, { href: "/insights", label: "기회 찾기" }, { href: "/baseline", label: "10월 측정" }] },
+  // 매일 측정(Claude)이 지금 상태, 기회 찾기는 베이스라인 측정의 질문군별 빈 곳, 베이스라인 측정(10월, 5개 엔진)은 한 번 돈 기준점
+  { key: "status", href: "/", label: "현황", tabs: [{ href: "/", label: "매일 측정" }, { href: "/insights", label: "기회 찾기" }, { href: "/baseline", label: "베이스라인 측정" }] },
   { key: "blog", href: "/blog", label: "글 작업", tabs: [{ href: "/blog", label: "글" }, { href: "/blog/posts", label: "발행된 글" }] },
   { key: "analysis", href: "/prompts", label: "분석", tabs: [{ href: "/prompts", label: "질문별" }, { href: "/entities", label: "업체" }, { href: "/domains", label: "출처" }, { href: "/explore", label: "항목별" }] },
 ];

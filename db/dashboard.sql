@@ -126,6 +126,10 @@ create or replace function dash.refresh() returns void language sql as $$
     refresh materialized view concurrently dash.response_fact;
     refresh materialized view concurrently dash.citation_fact;
     refresh materialized view concurrently dash.gap;
+    -- 새로 고침은 자동 analyze 기준(행의 10%)에 못 미쳐 통계가 낡는다. 12/16: 통계에 매일 측정(panel-*)이 없어
+    -- 플래너가 패널 행을 1행으로 잡고 중첩 루프를 골라 현황 쿼리가 1~3초 걸렸다
+    analyze dash.response_fact;
+    analyze dash.citation_fact;
 $$;
 
 -- 수집 점검(변화 추적 화면): 답변마다 엔진이 날린 하위 검색어 수. 0이 이어지면 검색 결과를 못 읽고 있다는 뜻

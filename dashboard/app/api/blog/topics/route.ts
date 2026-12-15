@@ -54,7 +54,7 @@ export async function POST(req: NextRequest) {
       bsql<{ title: string }[]>`select spec->>'title' as title from blog.topics where status <> 'rejected'`,
     ]);
     const gaps = body?.gap ? all.filter((g) => sameGap(g, body.gap as GapKey)) : all;
-    if (!gaps.length) return NextResponse.json({ error: seg ? "이 구간은 10월 측정 답변이 없어요" : "이 질문군은 목록에서 빠졌어요. 새로 고쳐 주세요" }, { status: 400 });
+    if (!gaps.length) return NextResponse.json({ error: seg ? "이 구간은 베이스라인 측정 답변이 없어요" : "이 질문군은 목록에서 빠졌어요. 새로 고쳐 주세요" }, { status: 400 });
     const topics = await proposeTopics(await systemPrompt(), topicsPrompt(gaps, existing.map((r) => r.title), body?.gap || seg ? 2 : 5), { phase: "propose" });
     const ids: number[] = [];
     for (const s of topics) {

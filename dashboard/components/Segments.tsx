@@ -2,11 +2,10 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { useSort } from "./Sort";
 import { valueLabel } from "@/lib/axes";
 import { pct, scopeQuery } from "@/lib/scope";
 
-// 현황의 "구간별": 언급률 변화를 시장 × 단계로 뜯어보고, 구간마다 할 일을 붙인다.
+// 현황의 "구간별": 언급률 변화를 시장 × 단계 표로 보여 주고, 칸을 누르면 그 구간의 할 일을 연다.
 // 떨어진 곳과 언급이 거의 없는 곳은 글을 내게 하고(초안 검토, 주제 고르기, 주제 받기), 오른 곳은 발행한 글의 성과나 오른 질문을 보게 한다.
 
 export type SegRow = { market: string; stage: string; k: number; w: number; w2: number };
@@ -42,15 +41,17 @@ export function segments(days: (SegRow & { d: string })[], oct: SegRow[], recent
 }
 
 const kindOf = (s: Seg): Kind => (s.z <= -Z ? "down" : s.z >= Z ? "up" : s.now < LOW ? "low" : "flat");
-const GROUPS: { kind: Kind; label: string }[] = [
-  { kind: "down", label: "떨어진 곳" },
-  { kind: "up", label: "오른 곳" },
-  { kind: "low", label: "언급 1% 미만" },
-  { kind: "flat", label: "그대로" },
-];
+// 칸 색은 상태 하나만 말한다. 연한 바탕 + 진한 글씨, 숫자 색은 오르내림에만. 상태 이름도 칸 안에 같이 쓴다(색만으로 구분하지 않게)
+const KINDS: Record<Kind, { label: string; cell: string; swatch: string; rate: string }> = {
+  down: { label: "떨어진 곳", cell: "seg-down", swatch: "seg-down", rate: "text-[var(--bad)]" },
+  up: { label: "오른 곳", cell: "seg-up", swatch: "seg-up", rate: "text-[var(--good)]" },
+  low: { label: "언급 1% 미만", cell: "seg-low", swatch: "seg-low", rate: "" },
+  flat: { label: "그대로", cell: "seg-flat", swatch: "seg-flat", rate: "" },
+};
+const ORDER: Kind[] = ["down", "up", "low", "flat"];
 
 function Spark({ values }: { values: (number | undefined)[] }) {
-  const w = 96, h = 24, max = Math.max(0.05, ...values.map((v) => v ?? 0));
+  const w = 120, h = 28, max = Math.max(0.05, ...values.map((v) => v ?? 0));
   let d = "", pen = false;
   values.forEach((v, i) => {
     if (v == null) return;
@@ -97,38 +98,77 @@ function Todo({ s, kind, topics }: { s: Seg; kind: Kind; topics: SegTopic[] }) {
   );
 }
 
+const name = (s: { market: string; stage: string }) => `${valueLabel("market", s.market)} ${valueLabel("stage", s.stage)}`;
+const pp = (d: number) => `${d > 0 ? "+" : d < 0 ? "−" : ""}${(Math.abs(d) * 100).toFixed(1)}%p`;
+
+// 시장 × 인지 단계 표. 칸은 상태 색 + 최근 7일 언급률, 누르면 아래에 그 구간의 숫자와 할 일이 열린다
 export function Segments({ segs, topics }: { segs: Seg[]; topics: SegTopic[] }) {
-  // 기본은 묶음 안에서 변화가 큰 순. 머리글을 누르면 묶음은 그대로 두고 묶음 안에서 정렬한다
-  const base = [...segs].sort((a, b) => (kindOf(a) === "up" ? b.z - a.z : a.z - b.z));
-  const t = useSort(base, { name: (s) => `${valueLabel("market", s.market)} ${valueLabel("stage", s.stage)}`, before: (s) => s.before, now: (s) => s.now, trend: (s) => s.now - s.before });
-  const groups = GROUPS.map((g) => ({ ...g, rows: t.rows.filter((s) => kindOf(s) === g.kind) })).filter((g) => g.rows.length);
+  const [open, setOpen] = useState<string | null>(null);
+  const at = (m: string, st: string) => segs.find((s) => s.market === m && s.stage === st);
+  const sel = segs.find((s) => s.market + s.stage === open);
+  const count = (k: Kind) => segs.filter((s) => kindOf(s) === k).length;
+  const toggle = (key: string) => setOpen((o) => (o === key ? null : key));
+
   return (
-    <div className="overflow-x-auto">
-      <table className="tbl text-[14px]">
-        <thead>
-          <tr>
-            {t.th("name", "구간")}
-            {t.th("before", "10월", "num")}
-            {t.th("now", "최근 7일", "num")}
-            {t.th("trend", "추세", "hidden md:table-cell", "10월 대비 변화 순")}
-            <th className="num">할 일</th>
-          </tr>
-        </thead>
-        {groups.map((g) => (
-          <tbody key={g.kind}>
-            <tr><td colSpan={5} className="pt-6 text-[13px] font-semibold text-ink-2">{g.label} <span className="ml-1 tabular-nums font-normal text-ink-3">{g.rows.length}</span></td></tr>
-            {g.rows.map((s) => (
-              <tr key={s.market + s.stage}>
-                <td className="whitespace-nowrap font-medium">{valueLabel("market", s.market)} {valueLabel("stage", s.stage)}</td>
-                <td className="num text-ink-3">{pct(s.before)}</td>
-                <td className={`num font-semibold ${g.kind === "up" ? "text-[var(--good)]" : g.kind === "down" ? "text-[var(--bad)]" : ""}`}>{pct(s.now)}</td>
-                <td className="hidden md:table-cell"><Spark values={s.line} /></td>
-                <td className="num"><Todo s={s} kind={g.kind} topics={topics} /></td>
-              </tr>
-            ))}
-          </tbody>
+    <div onKeyDown={(e) => { if (e.key === "Escape") setOpen(null); }}>
+      <div role="table" aria-label="시장, 인지 단계별 최근 7일 언급률" className="grid grid-cols-[56px_repeat(4,minmax(0,1fr))] gap-1 sm:gap-1.5 md:grid-cols-[112px_repeat(4,minmax(0,1fr))]">
+        <div role="row" className="contents">
+          <span role="columnheader" aria-label="시장" />
+          {STAGES.map((st) => <span key={st} role="columnheader" className="px-2 pb-1 text-[12px] text-ink-3 sm:px-3">{valueLabel("stage", st)}</span>)}
+        </div>
+        {MARKETS.map((m) => (
+          <div key={m} role="row" className="contents">
+            <span role="rowheader" className="self-center text-[12px] font-medium text-ink-2 sm:text-[13px]">{valueLabel("market", m)}</span>
+            {STAGES.map((st) => {
+              const s = at(m, st);
+              if (!s) return <span key={st} role="cell" className="grid h-16 place-items-center rounded-lg text-[13px] text-ink-3 ring-1 ring-inset ring-line">-</span>;
+              const k = KINDS[kindOf(s)], key = m + st, on = open === key;
+              return (
+                <span key={st} role="cell" className="min-w-0">
+                  <button type="button" onClick={() => toggle(key)} aria-expanded={on} aria-controls="seg-detail"
+                    aria-label={`${name(s)} 최근 7일 ${pct(s.now)}, ${k.label}`}
+                    className={`seg-cell ${k.cell} flex h-16 w-full flex-col items-start justify-center gap-1 rounded-lg px-2 text-left sm:px-3 ${on ? "seg-on" : ""}`}>
+                    <span className={`text-[14px] font-semibold leading-none tabular-nums sm:text-[17px] ${k.rate}`}>{pct(s.now)}</span>
+                    <span className="hidden max-w-full truncate text-[12px] leading-none text-ink-2 sm:block">{k.label}</span>
+                  </button>
+                </span>
+              );
+            })}
+          </div>
         ))}
-      </table>
+      </div>
+
+      <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-[12px] text-ink-2 md:pl-[118px]" aria-label="범례">
+        {ORDER.map((k) => (
+          <li key={k} className="inline-flex items-center gap-1.5">
+            <span aria-hidden className={`seg-swatch ${KINDS[k].swatch} size-3 rounded-[3px] ring-1 ring-inset ring-line`} />
+            {KINDS[k].label}<span className="tabular-nums text-ink-3">{count(k)}</span>
+          </li>
+        ))}
+      </ul>
+
+      <div id="seg-detail" aria-live="polite">
+        {sel && <Detail key={open} s={sel} topics={topics} />}
+      </div>
+    </div>
+  );
+}
+
+function Detail({ s, topics }: { s: Seg; topics: SegTopic[] }) {
+  const kind = kindOf(s), k = KINDS[kind];
+  return (
+    <div className="fade-in mt-6 flex flex-wrap items-center gap-x-10 gap-y-4 border-t border-line pt-6">
+      <div className="min-w-[160px]">
+        <p className="text-[15px] font-semibold">{name(s)}</p>
+        <p className="mt-1 inline-flex items-center gap-1.5 text-[12px] text-ink-2"><span aria-hidden className={`seg-swatch ${k.swatch} size-2.5 rounded-[3px] ring-1 ring-inset ring-line`} />{k.label}</p>
+      </div>
+      <dl className="flex gap-8 text-[12px] text-ink-3">
+        <div><dt>베이스라인</dt><dd className="mt-1 text-[17px] font-medium tabular-nums text-ink-2">{pct(s.before)}</dd></div>
+        <div><dt>최근 7일</dt><dd className={`mt-1 text-[17px] font-semibold tabular-nums ${k.rate || "text-ink"}`}>{pct(s.now)}</dd></div>
+        <div><dt>변화</dt><dd className={`mt-1 text-[17px] font-medium tabular-nums ${k.rate || "text-ink-2"}`}>{pp(s.now - s.before)}</dd></div>
+      </dl>
+      <Spark values={s.line} />
+      <div className="ml-auto"><Todo s={s} kind={kind} topics={topics} /></div>
     </div>
   );
 }

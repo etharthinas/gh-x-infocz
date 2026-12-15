@@ -1,5 +1,5 @@
 "use client";
-import { CaretDown, CaretUp, MagnifyingGlass } from "@phosphor-icons/react";
+import { MagnifyingGlass } from "@phosphor-icons/react";
 import { useEffect, useMemo, useState } from "react";
 import { valueLabel } from "@/lib/axes";
 import { num, pct, scopeQuery } from "@/lib/scope";
@@ -79,14 +79,7 @@ export function Prompts() {
             <thead>
               <tr>
                 <SortTh label="질문" on={sort.key === "query_text" ? sort.desc : null} onClick={() => onSort("query_text")} />
-                {COLS.map((c) => (
-                  <th key={c.key} className="num" title={c.hint}>
-                    <button onClick={() => onSort(c.key)} className={`inline-flex items-center gap-0.5 hover:text-ink ${sort.key === c.key ? "font-medium text-ink" : ""}`}>
-                      {c.label}
-                      {sort.key === c.key && (sort.desc ? <CaretDown size={11} weight="bold" /> : <CaretUp size={11} weight="bold" />)}
-                    </button>
-                  </th>
-                ))}
+                {COLS.map((c) => <SortTh key={c.key} label={c.label} className="num" title={c.hint} on={sort.key === c.key ? sort.desc : null} onClick={() => onSort(c.key)} />)}
                 <SortTh label="가장 많이 나온 경쟁사" on={sort.key === "top_competitor" ? sort.desc : null} onClick={() => onSort("top_competitor")} />
               </tr>
             </thead>

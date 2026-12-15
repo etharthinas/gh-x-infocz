@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import { Overview } from "@/components/Overview";
 
-export const metadata = { title: "10월 측정" };
+export const metadata = { title: "베이스라인 측정" };
 
 export default function Page() {
   return (

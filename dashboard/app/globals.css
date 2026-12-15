@@ -96,7 +96,20 @@
   .tbl tr:last-child td { border-bottom: 0; }
   .tbl :is(th, td):first-child { padding-left: 0; }
   .tbl :is(th, td):last-child { padding-right: 0; }
-  .tbl .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .tbl .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  /* 숫자 칸은 내용 폭만 잡고(글자 칸이 남는 폭을 가져간다) 옆 칸과 넉넉히 띄운다. 머리글도 같은 쪽으로 붙는다 */
+  .tbl:not(:has(colgroup)):not(.table-fixed) .num { width: 1%; }
+  .tbl :is(th, td).num:not(:first-child) { padding-left: 24px; }
+  .tbl th > button { display: flex; width: 100%; align-items: center; gap: 2px; }
+  .tbl th.num > button { justify-content: flex-end; }
+  /* 현황 구간별 표: 상태마다 연한 바탕 하나 (떨어짐 빨강, 오름 초록, 1% 미만 노랑, 그대로 회색) */
+  .seg-down { background: color-mix(in srgb, var(--bad) 10%, var(--canvas)); }
+  .seg-up { background: color-mix(in srgb, var(--good) 12%, var(--canvas)); }
+  .seg-low { background: color-mix(in srgb, #fbb315 16%, var(--canvas)); }
+  .seg-flat { background: var(--surface-2); }
+  .seg-cell { transition: box-shadow .2s cubic-bezier(.32,.72,0,1); outline: none; }
+  .seg-cell:hover { box-shadow: inset 0 0 0 1px var(--ink-3); }
+  .seg-cell:focus-visible, .seg-cell.seg-on { box-shadow: inset 0 0 0 2px var(--ink); }
   .h-section { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); }
 }
 

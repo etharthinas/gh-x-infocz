@@ -28,6 +28,11 @@ Numbers and decisions for the Infocz GEO project. Claude keeps this file.
   - 현황 > 10월 측정 and 기회 찾기 still use the October run, and so do the guide's 근거 charts (pivot without `src=panel`).
   - Every data table sorts by its columns: click a header once for that column, again to reverse. Numbers start high-first, text in 가나다 order, and blanks always go last. 인포시즈 stays pinned on 업체.
   - Not sortable: action columns (할 일), thumbnails and checkboxes.
+- 2026-12-16 (Jay asked for 5 changes; PR feat/hyunhwang-matrix):
+  - 구간별 is now a 시장 × 인지 단계 matrix (3 × 4). Same data and same 95% test as the list it replaces; each cell shows the last-7-day rate and its state (떨어진 곳 / 오른 곳 / 언급 1% 미만 / 그대로) as a light tint plus the state word. Clicking a cell opens its 베이스라인, 최근 7일, 변화 and the same to-dos under the matrix. 12/9–12/15: 8 under 1%, 4 steady, none rising or falling.
+  - User-facing "10월" is now "베이스라인" (tab 베이스라인 측정, column headers, chart band, 대비 labels). Batch names and `/baseline` stay.
+  - 글 list: the 보관 tab and the 보관/보관 해제 buttons are gone; archived and rejected topics are simply not listed. The API keeps its archive action.
+  - Speed: `dash.response_fact` statistics predate the daily panel, so the planner took `batch like 'panel-%'` (2,034 rows) as 1 row and picked nested loops. Panel-only queries now run with nested loops off in a transaction. Execution: 현황 질문 목록 1.5 s → 0.09 s, 브랜드 3.1 s → 0.1 s, 업체 2.4 s → 0.1 s. Root fix (needs the DB owner): `analyze` at the end of `dash.refresh()` (db/dashboard.sql).
 - 2026-12-14 (Jay: "그럽시다. 다만 편집은 용이하게 해야 해. b도 진행해서 배포해"): sidebar is now 현황, 글 작업, 분석, with 설정 pinned at the bottom.
   - 설정 holds 작성 가이드 and 팩트 시트, which used to be tabs under 글 작업. The URLs stay the same, so links from drafts still work.
   - Editing is easier: hover a ## heading and click 수정 to edit only that section in place. Clicking outside or ⌘S saves, Esc cancels. Each save is a new version, with the note "<heading> 수정". 전체 수정 is still available. Checked on a prod build with the save intercepted: only the edited line changed.
