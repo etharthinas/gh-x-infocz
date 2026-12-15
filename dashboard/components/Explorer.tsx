@@ -66,7 +66,7 @@ export function Explorer() {
   const qs = viewToQuery({ m: view.m, x: view.x, s: view.s, f: view.f });
   useEffect(() => {
     const ac = new AbortController();
-    fetch(`/api/pivot?${qs}`, { signal: ac.signal })
+    fetch(`/api/pivot?${qs}&src=panel`, { signal: ac.signal })
       .then((r) => (r.ok ? r.json() : Promise.reject(r.statusText)))
       .then((d) => setData({ key: qs, ...d }))
       .catch((e) => { if (!ac.signal.aborted) setFailed({ key: qs, msg: String(e) }); });
@@ -110,10 +110,10 @@ export function Explorer() {
   return (
     <main className="mx-auto max-w-[1400px] px-4 pb-24 pt-0 md:px-8">
       <StatRow>
-        <Stat label="수집한 AI 답변" value={k ? `${k.responses.toLocaleString("ko-KR")}건` : null}>{Object.keys(view.f).length ? "필터 적용됨" : "10월 5개 엔진 측정"}</Stat>
+        <Stat label="수집한 AI 답변" value={k ? `${k.responses.toLocaleString("ko-KR")}건` : null}>{Object.keys(view.f).length ? "필터 적용됨" : "매일 측정 질문 150개"}</Stat>
         <Stat label="언급률" value={k ? fmt("mention", k.mention) : null}>{k?.mention ? `AI 답변 ${Math.round(1 / k.mention).toLocaleString("ko-KR")}개 중 1개에 인포시즈 등장` : null}</Stat>
         <Stat label="자사 페이지 인용률" value={k ? fmt("own", k.own) : null}>{k?.own ? `AI 답변 ${Math.round(1 / k.own).toLocaleString("ko-KR")}개 중 1개가 인포시즈 페이지 인용` : null}</Stat>
-        <Stat label="최근 수집" value={k ? (k.last ? new Date(k.last).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "-") : null}>매시 7분에 갱신</Stat>
+        <Stat label="최근 수집" value={k ? (k.last ? new Date(k.last).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "-") : null}>매일 오전 9시 측정</Stat>
       </StatRow>
 
       <section className="mt-8 border-b border-line pb-6">
@@ -191,7 +191,7 @@ export function Explorer() {
         )}
       </section>
 
-      {drawer && <CaseDrawer key={JSON.stringify(drawer.filters)} title={drawer.title} filters={drawer.filters} onClose={() => setDrawer(null)} />}
+      {drawer && <CaseDrawer panel key={JSON.stringify(drawer.filters)} title={drawer.title} filters={drawer.filters} onClose={() => setDrawer(null)} />}
     </main>
   );
 }

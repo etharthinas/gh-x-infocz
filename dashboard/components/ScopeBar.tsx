@@ -21,7 +21,8 @@ export function useScope() {
   return { scope, set };
 }
 
-export function ScopeBar({ scope, set }: { scope: Scope; set: (p: Partial<Scope>) => void }) {
+// engines=false: 엔진이 하나뿐인 화면(매일 측정)에서는 엔진 버튼을 숨긴다
+export function ScopeBar({ scope, set, engines: showEngines = true }: { scope: Scope; set: (p: Partial<Scope>) => void; engines?: boolean }) {
   const engines = scope.f.engine ?? [];
   const toggle = (e: string) => {
     const next = engines.includes(e) ? engines.filter((x) => x !== e) : [...engines, e];
@@ -35,7 +36,7 @@ export function ScopeBar({ scope, set }: { scope: Scope; set: (p: Partial<Scope>
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <div className="flex flex-wrap gap-1.5">
+        {showEngines && <div className="flex flex-wrap gap-1.5">
           {ENGINES.map((e) => {
             const on = engines.includes(e);
             return (
@@ -52,7 +53,7 @@ export function ScopeBar({ scope, set }: { scope: Scope; set: (p: Partial<Scope>
               </button>
             );
           })}
-        </div>
+        </div>}
         <div className="ml-auto flex flex-wrap items-center gap-2">
           <div className="seg">
             {PRESETS.map((p) => (

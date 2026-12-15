@@ -1,7 +1,8 @@
 import type { Filters } from "./axes";
 
 export type View = { m: string; x: string; s: string; v: "bar" | "heat"; f: Filters };
-export const DEFAULT_VIEW: View = { m: "mention", x: "engine", s: "", v: "bar", f: {} };
+// 항목별 분석은 매일 측정(Claude 하나)을 본다: 엔진이 아니라 단계 × 시장으로 시작한다
+export const DEFAULT_VIEW: View = { m: "mention", x: "stage", s: "market", v: "bar", f: {} };
 
 export function viewToQuery(v: Partial<View>) {
   const p = new URLSearchParams();
@@ -29,10 +30,10 @@ export function queryToView(p: URLSearchParams): View {
 const KR = { market: ["kr_ax", "kr_security"] };
 
 export const PRESETS: { label: string; view: Partial<View> }[] = [
-  { label: "어느 AI가 인포시즈를 가장 많이 언급하나?", view: { m: "mention", x: "engine" } },
-  { label: "엔진 × 시장 언급률 한눈에", view: { m: "mention", x: "engine", s: "market", v: "heat" } },
   { label: "업체를 찾는 단계일수록 더 언급되나?", view: { m: "mention", x: "stage", s: "market", v: "bar" } },
-  { label: "AI는 어떤 형식의 페이지를 출처로 쓰나?", view: { m: "share", x: "engine", s: "format", v: "bar" } },
+  { label: "어떤 산업 질문에서 인포시즈가 나오나?", view: { m: "mention", x: "industry" } },
+  { label: "날짜별 언급률", view: { m: "mention", x: "batch" } },
+  { label: "AI는 어떤 형식의 페이지를 출처로 쓰나?", view: { m: "share", x: "market", s: "format", v: "bar" } },
   { label: "인포시즈가 나온 답변은 어디를 인용했나?", view: { m: "citations", x: "domain", f: { mentioned: ["true"] } } },
   { label: "국내 시장, 단계별 출처 형식", view: { m: "share", x: "stage", s: "format", v: "bar", f: KR } },
 ];

@@ -6,6 +6,7 @@ import { Section, Stat, StatRow } from "@/components/ui";
 import { valueLabel } from "@/lib/axes";
 import { loadDomain } from "@/lib/entity";
 import { logoSrc } from "@/lib/links";
+import { SortTable } from "@/components/Sort";
 import { num, pct } from "@/lib/scope";
 
 export async function generateMetadata({ params }: PageProps<"/domains/[domain]">) {
@@ -31,7 +32,7 @@ async function Body({ params }: { params: PageProps<"/domains/[domain]">["params
   const domain = decodeURIComponent((await params).domain);
   const d = await loadDomain(domain);
   if (!d) notFound();
-  const { owner, stat, engines, genres, pages, co } = d;
+  const { owner, stat, markets, genres, pages, co } = d;
   return (
     <>
       <header className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -50,7 +51,7 @@ async function Body({ params }: { params: PageProps<"/domains/[domain]">["params
       </StatRow>
 
       <div className="mt-10 grid gap-x-12 gap-y-10 lg:grid-cols-3">
-        <Section title="엔진별 인용"><Bars rows={engines.map((x) => ({ label: valueLabel("engine", x.engine), k: x.k }))} /></Section>
+        <Section title="시장별 인용"><Bars rows={markets.map((x) => ({ label: valueLabel("market", x.market), k: x.k }))} /></Section>
         <Section title="글 장르"><Bars rows={genres.slice(0, 8).map((x) => ({ label: valueLabel("genre", x.genre ?? "__null"), k: x.k }))} /></Section>
         <Section title="같이 언급된 업체">
           {co.length ? (
@@ -67,21 +68,17 @@ async function Body({ params }: { params: PageProps<"/domains/[domain]">["params
       </div>
 
       <Section title="많이 인용된 페이지" className="mt-10">
-        <table className="tbl">
-          <colgroup><col /><col className="w-[90px]" /></colgroup>
-          <thead><tr><th>페이지</th><th className="num">인용</th></tr></thead>
-          <tbody>
-            {pages.map((p) => (
-              <tr key={p.url}>
-                <td className="max-w-0">
-                  <a href={p.url} target="_blank" rel="noreferrer" className="block truncate text-ink hover:underline" title={p.url}>{p.title || p.url}</a>
-                  <span className="block truncate text-[12px] text-ink-3">{p.url.replace(/^https?:\/\//, "")}</span>
-                </td>
-                <td className="num">{num(p.k)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <SortTable
+          colgroup={<colgroup><col /><col className="w-[90px]" /></colgroup>}
+          head={[{ label: "페이지" }, { label: "인용", className: "num" }]}
+          rows={pages.map((p) => ({ key: p.url, cells: [
+            { v: p.title || p.url, className: "max-w-0", c: <>
+              <a href={p.url} target="_blank" rel="noreferrer" className="block truncate text-ink hover:underline" title={p.url}>{p.title || p.url}</a>
+              <span className="block truncate text-[12px] text-ink-3">{p.url.replace(/^https?:\/\//, "")}</span>
+            </> },
+            { v: p.k, c: num(p.k), className: "num" },
+          ] }))}
+        />
       </Section>
     </>
   );

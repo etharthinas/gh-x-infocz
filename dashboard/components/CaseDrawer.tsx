@@ -32,7 +32,7 @@ function Tag({ children, tone = "plain" }: { children: React.ReactNode; tone?: "
   );
 }
 
-export function CaseDrawer({ title, filters, onClose }: { title: string; filters: Filters; onClose: () => void }) {
+export function CaseDrawer({ title, filters, onClose, panel }: { title: string; filters: Filters; onClose: () => void; panel?: boolean }) {
   const [onlyMentioned, setOnlyMentioned] = useState(false);
   const [rows, setRows] = useState<Case[]>([]);
   const [total, setTotal] = useState(0);
@@ -48,7 +48,7 @@ export function CaseDrawer({ title, filters, onClose }: { title: string; filters
   const loading = loadedKey !== reqKey;
   useEffect(() => {
     const ac = new AbortController();
-    fetch(`/api/cases?f=${encodeURIComponent(fKey)}&page=${page}`, { signal: ac.signal })
+    fetch(`/api/cases?f=${encodeURIComponent(fKey)}&page=${page}${panel ? "&src=panel" : ""}`, { signal: ac.signal })
       .then((r) => r.json())
       .then((d) => {
         setRows((prev) => (page === 0 ? d.rows : [...prev, ...d.rows]));

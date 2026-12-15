@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
+import { useSort } from "./Sort";
 import { valueLabel } from "@/lib/axes";
 import type { Gap } from "@/lib/blog/types";
 import type { TopicSpec } from "@/lib/blog/types";
@@ -37,6 +38,10 @@ export function Opportunities({ gaps }: { gaps: Gap[] }) {
   // 공백 표시가 없는 예전 주제는 근거 질의가 이 공백의 예시 질의와 같으면 묶는다
   const of = (g: Gap) => live.filter((t) => (t.spec.gap ? key(t.spec.gap) === key(g) : t.spec.queries?.some((q) => g.sample_queries?.includes(q))));
 
+  const t = useSort(gaps.map((g, i) => ({ g, i })), {
+    i: (r) => r.i, name: (r) => `${valueLabel("topic", r.g.topic)} ${valueLabel("market", r.g.market)} ${valueLabel("stage", r.g.stage)}`,
+    n: (r) => r.g.responses, v: (r) => r.g.mention_rate, dom: (r) => r.g.top_domains?.[0],
+  });
   return (
     <section className="mt-10">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -53,16 +58,16 @@ export function Opportunities({ gaps }: { gaps: Gap[] }) {
         <table className="tbl min-w-[900px] table-fixed">
           <thead>
             <tr>
-              <th className="w-10">#</th>
-              <th className="w-[34%]">질문군</th>
-              <th className="num w-20">답변</th>
-              <th className="num w-20">언급률</th>
-              <th className="w-44">대신 인용된 곳</th>
+              {t.th("i", "#", "w-10")}
+              {t.th("name", "질문군", "w-[34%]")}
+              {t.th("n", "답변", "num w-20")}
+              {t.th("v", "언급률", "num w-20")}
+              {t.th("dom", "대신 인용된 곳", "w-44")}
               <th className="num w-56">할 일</th>
             </tr>
           </thead>
           <tbody>
-            {gaps.map((g, i) => {
+            {t.rows.map(({ g, i }) => {
               const mine = of(g), k = key(g);
               return (
                 <tr key={k} className="align-top [&>td]:align-top [&>td]:py-3.5">

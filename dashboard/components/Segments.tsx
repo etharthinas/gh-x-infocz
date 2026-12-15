@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { useSort } from "./Sort";
 import { valueLabel } from "@/lib/axes";
 import { pct, scopeQuery } from "@/lib/scope";
 
@@ -97,16 +98,19 @@ function Todo({ s, kind, topics }: { s: Seg; kind: Kind; topics: SegTopic[] }) {
 }
 
 export function Segments({ segs, topics }: { segs: Seg[]; topics: SegTopic[] }) {
-  const groups = GROUPS.map((g) => ({ ...g, rows: segs.filter((s) => kindOf(s) === g.kind).sort((a, b) => (g.kind === "up" ? b.z - a.z : a.z - b.z)) })).filter((g) => g.rows.length);
+  // 기본은 묶음 안에서 변화가 큰 순. 머리글을 누르면 묶음은 그대로 두고 묶음 안에서 정렬한다
+  const base = [...segs].sort((a, b) => (kindOf(a) === "up" ? b.z - a.z : a.z - b.z));
+  const t = useSort(base, { name: (s) => `${valueLabel("market", s.market)} ${valueLabel("stage", s.stage)}`, before: (s) => s.before, now: (s) => s.now, trend: (s) => s.now - s.before });
+  const groups = GROUPS.map((g) => ({ ...g, rows: t.rows.filter((s) => kindOf(s) === g.kind) })).filter((g) => g.rows.length);
   return (
     <div className="overflow-x-auto">
       <table className="tbl text-[14px]">
         <thead>
           <tr>
-            <th>구간</th>
-            <th className="num">10월</th>
-            <th className="num">최근 7일</th>
-            <th className="hidden md:table-cell">추세</th>
+            {t.th("name", "구간")}
+            {t.th("before", "10월", "num")}
+            {t.th("now", "최근 7일", "num")}
+            {t.th("trend", "추세", "hidden md:table-cell", "10월 대비 변화 순")}
             <th className="num">할 일</th>
           </tr>
         </thead>

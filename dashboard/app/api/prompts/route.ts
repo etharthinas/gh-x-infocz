@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 import { Q, parseDate, parseFilters, run } from "@/lib/db";
 
-// 프롬프트(질문)별 성과: 가시성, 평균 순위, 자사 링크율, 출처 링크 수, 엔진별 가시성. 1,600개 남짓이라 전부 돌려주고 정렬·검색은 화면에서.
+// 질문별 성과: 매일 측정 질문 150개(Claude)의 기간 내 답변. 10월 측정 1,601개는 다시 돌리지 않으므로 보지 않는다. 정렬·검색은 화면에서.
 export async function GET(req: NextRequest) {
   const sp = req.nextUrl.searchParams;
   const f = parseFilters(sp.get("f"));
   delete f.query_id;
   const q = new Q();
-  const where = q.where(f, q.dates(parseDate(sp.get("from")), parseDate(sp.get("to"))));
+  const where = q.where(f, q.dates(parseDate(sp.get("from")), parseDate(sp.get("to"))), { panel: true });
 
   // 질문별로 한 번씩만 집계해서 붙인다 (행마다 서브쿼리를 돌리면 1,600번 스캔해서 몇 분 걸린다)
   const sql = `with b as (select * from dash.response_fact ${where}),
