@@ -3,7 +3,7 @@ import { getDoc, getGuide } from "./guide";
 import { numberedGuide } from "./guide-items";
 import type { Gap } from "./gaps";
 import type { Post } from "./links";
-import { CHANNEL_LABEL, deriveLang, type Channel, type TopicSpec } from "./types";
+import { CHANNEL_LABEL, deriveLang, TOPIC_LABEL, type Channel, type TopicSpec } from "./types";
 
 
 // 가이드는 DB의 최신 버전, 팩트 시트는 배포 고정. 둘 다 system에 두고 캐시한다
@@ -70,8 +70,27 @@ export function relatedBlock(posts: Post[] | undefined, channel: Channel) {
     "- 아래 <related_posts>에서 이 글의 흐름과 실제로 이어지는 글 1~3개를 골라, 그 내용을 언급하는 본문 문장 안에 [글 제목 또는 자연스러운 구절](URL)로 건다. 참고 자료 섹션이 아니라 본문에 건다.",
     "- URL은 목록에 있는 그대로 쓴다. 목록에 없는 blog.infocz.ai 주소나 글을 지어내지 않는다. 맞는 글이 없으면 링크를 걸지 않는다.",
     "- 링크 문장은 그 글을 읽을 이유를 한 구절로 준다(예: '도입 사례는 ~에서 자세히 다뤘다'). '관련 글:' 목록으로 몰아 붙이지 않는다.",
-    "<related_posts>\n" + posts.map((p) => `- ${p.title} | ${p.url}${p.category ? ` | ${p.category}` : ""}${p.summary ? ` | ${p.summary}` : ""}`).join("\n") + "\n</related_posts>",
+    "<related_posts>\n" + posts.map((p) => `- ${p.title} | ${p.url}${p.category ? ` | ${p.category}` : ""}${about(p)}`).join("\n") + "\n</related_posts>",
   ].join("\n");
+}
+
+// 요점 요약이 있으면 그것을, 없으면(아직 안 만든 글·우리 초안) RSS 요약을 준다
+const about = (p: Post) =>
+  p.digest ? ` | 요점: ${p.digest.points.join(" / ")} | 링크하기 좋은 때: ${p.digest.link_when}` : p.summary ? ` | ${p.summary}` : "";
+
+// 사이트 글 요점 요약 (lib/blog/posts.ts syncSite)
+export function digestPrompt(title: string, body: string) {
+  return {
+    system: [
+      "인포시즈 블로그 글 하나를 읽고, 나중에 다른 글을 쓰는 사람이 이 글로 링크할지 판단할 수 있게 요약한다.",
+      "- points: 글이 실제로 말하는 내용만 쓴다. 글에 없는 사실을 보태지 않는다. 보도자료면 누가·무엇을·언제·수치를 살린다.",
+      "- link_when: '~을 설명할 때', '~사례를 들 때'처럼 링크가 자연스러운 상황을 구체적으로 쓴다.",
+      `- topic 코드: ${Object.entries(TOPIC_LABEL).map(([k, v]) => `${k}=${v}`).join(", ")}. 회사 소식·채용·문화 글은 brand.`,
+      "- market 코드: kr_ax=국내 기업 AI 전환, kr_security=국내 보안, us_security=미국 보안.",
+      "- stage 코드: problem=문제를 막 인지, tech_name=기술 이름을 알아봄, tech_detail=기술을 깊이 비교, vendor=업체를 고름.",
+    ].join("\n"),
+    user: `<title>${title}</title>\n<body>\n${body}\n</body>`,
+  };
 }
 
 const notesBlock = (notes: string) => "<research_notes>\n" + notes + "\n</research_notes>";

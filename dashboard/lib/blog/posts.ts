@@ -1,39 +1,79 @@
 import "server-only";
+import { createHash } from "node:crypto";
+import { digestPost } from "./claude";
+import { extractBody, jsonLd, mapLimit, postUrls, SITE } from "./crawl";
 import { bsql } from "./db";
-import { titleAndSummary, type Post } from "./links";
+import { normUrl, titleAndSummary, type Post } from "./links";
+import { digestPrompt } from "./prompts";
 import { parseRss } from "./rss";
 import type { Channel } from "./types";
 
-const RSS = "https://blog.infocz.ai/rss";
-const STALE_MS = 6 * 3600_000;
+// 한 번에 요약하는 글 수. 첫 실행(전체 요약)도 함수 제한 시간(300초) 안에 끝나게 하고, 남은 글은 다음 실행에서 한다
+const DIGEST_PER_RUN = 15;
 
-// blog.infocz.ai RSS를 받아 site 글을 덮어쓴다. 사이트에서 내려간 글은 지운다
+const get = async (url: string) => {
+  const r = await fetch(encodeURI(url), { cache: "no-store", signal: AbortSignal.timeout(15_000) });
+  if (!r.ok) throw new Error(`${url} ${r.status}`);
+  return r.text();
+};
+
+// blog.infocz.ai 글 전체(사이트맵)를 받아 본문까지 저장한다. 카테고리·요약·이미지는 RSS에서, RSS에 없는 글은 페이지 JSON-LD에서.
+// 본문이 바뀐 글은 요점 요약을 다시 만든다. 주 1회 cron(vercel.json)과 '사이트에서 다시 가져오기' 버튼이 부른다
 export async function syncSite() {
-  const r = await fetch(RSS, { cache: "no-store", signal: AbortSignal.timeout(15_000) });
-  if (!r.ok) throw new Error(`RSS ${r.status}`);
-  const items = parseRss(await r.text());
-  if (!items.length) throw new Error("RSS에 글이 없습니다");
-  await bsql.begin(async (tx) => {
-    for (const p of items) {
-      await tx`insert into blog.posts (url, title, summary, category, image, lang, published_at, source, synced_at)
-        values (${p.url}, ${p.title}, ${p.summary}, ${p.category}, ${p.image}, 'ko', ${p.published_at ? new Date(p.published_at) : null}, 'site', now())
-        on conflict (url) do update set title = excluded.title, summary = excluded.summary, category = excluded.category,
-          image = excluded.image, published_at = excluded.published_at, synced_at = now()
-        where blog.posts.source = 'site'`;
-    }
-    await tx`delete from blog.posts where source = 'site' and url <> all(${items.map((p) => p.url)}::text[])`;
+  const [sitemap, rss] = await Promise.all([get(SITE + "/sitemap.xml"), get(SITE + "/rss").catch((e) => (console.error("RSS failed:", e), ""))]);
+  const urls = postUrls(sitemap);
+  if (!urls.length) throw new Error("사이트맵에 글이 없습니다");
+  const feed = new Map(parseRss(rss).map((p) => [normUrl(p.url), p]));
+  const pages = await mapLimit(urls, 4, async (url) => {
+    const html = await get(url).catch((e) => (console.error("crawl failed:", e), null));
+    const f = feed.get(normUrl(url)), ld = html ? jsonLd(html) : null, body = html ? extractBody(html) : null;
+    if (html && !body) console.error("crawl: no div.tiptap (page layout changed?)", url);
+    const title = f?.title || ld?.title || "";
+    return { url: f?.url ?? url, title, summary: f?.summary ?? ld?.summary ?? null, category: f?.category ?? null, image: f?.image ?? ld?.image ?? null,
+      published_at: f?.published_at ?? ld?.published_at ?? null, lang: /[가-힣]/.test(title) ? "ko" : "en", body };
   });
-  return items.length;
+
+  await bsql.begin(async (tx) => {
+    for (const p of pages) {
+      if (p.title) await tx`insert into blog.posts (url, title, summary, category, image, lang, published_at, source, synced_at)
+        values (${p.url}, ${p.title}, ${p.summary}, ${p.category}, ${p.image}, ${p.lang}, ${p.published_at ? new Date(p.published_at) : null}, 'site', now())
+        on conflict (url) do update set title = excluded.title, summary = excluded.summary, category = excluded.category,
+          image = excluded.image, lang = excluded.lang, published_at = excluded.published_at, synced_at = now()
+        where blog.posts.source = 'site'`;
+      // 본문은 우리가 발행한 글(ours)에도 채운다. 받지 못한 글은 있던 본문을 그대로 둔다
+      if (!p.body) continue;
+      const hash = createHash("sha256").update(p.body).digest("hex");
+      await tx`update blog.posts set digest = case when body_hash is distinct from ${hash} then null else digest end,
+        body_md = ${p.body}, body_hash = ${hash} where url = ${p.url}`;
+    }
+    // 사이트에서 내려간 글은 지운다. 사이트맵이 덜 받아진 것 같으면(기존의 절반 미만) 지우지 않는다
+    const site = await tx<{ url: string }[]>`select url from blog.posts where source = 'site'`;
+    const live = new Set(pages.map((p) => normUrl(p.url)));
+    const gone = site.filter((r) => !live.has(normUrl(r.url))).map((r) => r.url);
+    if (gone.length && live.size >= site.length / 2) await tx`delete from blog.posts where url = any(${gone}::text[])`;
+  });
+
+  // body_hash 조건: 요약하는 사이에 본문이 또 바뀌었으면 저장하지 않는다(다음 실행에서 다시)
+  const todo = await bsql<{ id: number; title: string; body_md: string; body_hash: string }[]>`
+    select id, title, body_md, body_hash from blog.posts where body_md is not null and digest is null
+    order by published_at desc nulls last limit ${DIGEST_PER_RUN}`;
+  const ok = await mapLimit(todo, 5, async (p) => {
+    try {
+      const d = await digestPost(digestPrompt(p.title, p.body_md), { phase: "digest" });
+      await bsql`update blog.posts set digest = ${bsql.json(d)} where id = ${p.id} and body_hash = ${p.body_hash}`;
+      return true;
+    } catch (e) {
+      console.error("digest failed:", p.id, e);
+      return false;
+    }
+  });
+  return { posts: pages.length, digested: ok.filter(Boolean).length };
 }
 
-// 링크 후보 목록. 6시간 넘게 안 받았으면 먼저 받는다(실패해도 있는 목록으로 간다)
+// 링크 후보 목록 (사이트 글은 주 1회 syncSite로 갱신)
 export async function library(opts: { lang?: "ko" | "en"; excludeTopic?: number } = {}): Promise<Post[]> {
-  const [last] = await bsql<{ at: Date | null }[]>`select max(synced_at) at from blog.posts where source = 'site'`;
-  if (!last?.at || Date.now() - new Date(last.at).getTime() > STALE_MS) {
-    try { await syncSite(); } catch (e) { console.error("blog posts sync failed:", e); }
-  }
   // 같은 주제의 다른 버전(자기 자신)은 후보에서 뺀다
-  return bsql<Post[]>`select p.url, p.title, p.summary, p.category, p.lang, p.source from blog.posts p
+  return bsql<Post[]>`select p.url, p.title, p.summary, p.category, p.lang, p.source, p.digest from blog.posts p
     left join blog.drafts d on d.id = p.draft_id
     where (${opts.lang ?? null}::text is null or p.lang = ${opts.lang ?? null})
       and (${opts.excludeTopic ?? null}::bigint is null or d.topic_id is distinct from ${opts.excludeTopic ?? null})
