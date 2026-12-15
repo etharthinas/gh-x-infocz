@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { valueLabel } from "@/lib/axes";
+import { blogHref } from "@/lib/links";
 import { pct, scopeQuery } from "@/lib/scope";
 
 // 현황의 "구간별": 언급률 변화를 시장 × 단계 표로 보여 주고, 칸을 누르면 그 구간의 할 일을 연다.
@@ -61,28 +62,43 @@ function Spark({ values }: { values: (number | undefined)[] }) {
   return <svg width={w} height={h} className="shrink-0 overflow-visible text-ink-3" aria-hidden><path d={d} fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" /></svg>;
 }
 
+// 구간의 글: 추천 주제(고를 주제) → 초안(작성 중, 검토할 초안, 발행 대기) → 발행
+function chainOf(s: { market: string; stage: string }, topics: SegTopic[]) {
+  const mine = topics.filter((t) => t.market === s.market && t.stage === s.stage);
+  const drafts = mine.filter((t) => !t.published && ["drafted", "approved", "writing"].includes(t.status));
+  return {
+    proposed: mine.filter((t) => t.status === "proposed"),
+    drafts,
+    published: mine.filter((t) => t.published),
+    // 초안이 있는 탭: 검토할 초안 → 발행 대기 → 작성 중
+    draftTab: (["drafted", "approved", "writing"] as const).find((st) => drafts.some((t) => t.status === st)) ?? "drafted",
+  };
+}
+
+// 발행한 글이 하나면 그 글(성과가 보인다), 여럿이면 이 구간의 발행됨 목록
+const publishedHref = (s: { market: string; stage: string }, published: SegTopic[]) =>
+  published.length === 1 ? `/blog/${published[0].id}` : blogHref({ market: s.market, stage: s.stage, tab: "published" });
+
 function Todo({ s, kind, topics }: { s: Seg; kind: Kind; topics: SegTopic[] }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const mine = topics.filter((t) => t.market === s.market && t.stage === s.stage);
-  const published = mine.filter((t) => t.published);
-  const drafts = mine.filter((t) => !t.published && ["drafted", "approved", "writing"].includes(t.status));
-  const proposed = mine.filter((t) => t.status === "proposed");
+  const { published, drafts, proposed } = chainOf(s, topics);
 
+  // 주제를 받으면 글 작업의 고를 주제로 간다 (이 구간만, 방금 받은 주제 표시)
   async function propose() {
     setBusy(true); setErr(null);
     try {
       const r = await fetch("/api/blog/topics", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ segment: { market: s.market, stage: s.stage } }) });
-      if (!r.ok) setErr(((await r.json().catch(() => null)) as { error?: string } | null)?.error ?? "주제를 받지 못했어요");
-      else router.refresh();
-    } catch { setErr("네트워크 오류"); }
-    setBusy(false);
+      const j = (await r.json().catch(() => null)) as { error?: string; ids?: number[] } | null;
+      if (!r.ok) { setErr(j?.error ?? "주제를 받지 못했어요"); setBusy(false); return; }
+      router.push(blogHref({ market: s.market, stage: s.stage, tab: "proposed" }) + (j?.ids?.length ? `&new=${j.ids.join(",")}` : ""));
+    } catch { setErr("네트워크 오류"); setBusy(false); }
   }
 
   // 오른 곳, 그대로: 발행한 글이 있으면 그 성과, 없으면 이 구간 질문
   if (kind === "up" || kind === "flat") {
-    if (published.length) return <Link href={`/blog/${published[0].id}`} className={`btn btn-sm ${kind === "up" ? "btn-primary" : "btn-line"}`}>발행한 글 {published.length} 성과</Link>;
+    if (published.length) return <Link href={publishedHref(s, published)} className={`btn btn-sm ${kind === "up" ? "btn-primary" : "btn-line"}`}>발행한 글 {published.length} 성과</Link>;
     return <Link href={`/prompts?${scopeQuery({ f: { market: [s.market], stage: [s.stage] } })}`} className="btn-text">질문 보기</Link>;
   }
   // 떨어진 곳, 1% 미만: 글을 낸다
@@ -90,7 +106,7 @@ function Todo({ s, kind, topics }: { s: Seg; kind: Kind; topics: SegTopic[] }) {
     <span className="flex flex-wrap items-center justify-end gap-2">
       {err && <span className="text-[12px] text-[var(--bad)]">{err}</span>}
       {drafts.length > 0 && <Link href={`/blog/${drafts[0].id}`} className="btn btn-primary btn-sm">초안 {drafts.length} 검토</Link>}
-      {proposed.length > 0 && <Link href="/blog" className="btn btn-line btn-sm">주제 {proposed.length} 고르기</Link>}
+      {proposed.length > 0 && <Link href={blogHref({ market: s.market, stage: s.stage, tab: "proposed" })} className="btn btn-line btn-sm">주제 {proposed.length} 고르기</Link>}
       {!drafts.length && !proposed.length && (
         <button onClick={propose} disabled={busy} className="btn btn-line btn-sm">{busy ? "받는 중" : "주제 받기"}</button>
       )}
@@ -103,14 +119,20 @@ const pp = (d: number) => `${d > 0 ? "+" : d < 0 ? "−" : ""}${(Math.abs(d) * 1
 
 // 시장 × 인지 단계 표. 칸은 상태 색 + 최근 7일 언급률, 누르면 아래에 그 구간의 숫자와 할 일이 열린다
 export function Segments({ segs, topics }: { segs: Seg[]; topics: SegTopic[] }) {
-  const [open, setOpen] = useState<string | null>(null);
+  // ?seg=시장.단계: 글 상세에서 "어디서 나온 주제인지"를 누르면 그 칸을 연 채로 온다
+  const params = useSearchParams();
+  const [open, setOpen] = useState<string | null>(() => params.get("seg")?.replace(".", "") ?? null);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (params.get("seg")) box.current?.scrollIntoView({ block: "start" });
+  }, [params]);
   const at = (m: string, st: string) => segs.find((s) => s.market === m && s.stage === st);
   const sel = segs.find((s) => s.market + s.stage === open);
   const count = (k: Kind) => segs.filter((s) => kindOf(s) === k).length;
   const toggle = (key: string) => setOpen((o) => (o === key ? null : key));
 
   return (
-    <div onKeyDown={(e) => { if (e.key === "Escape") setOpen(null); }}>
+    <div ref={box} className="scroll-mt-24" onKeyDown={(e) => { if (e.key === "Escape") setOpen(null); }}>
       <div role="table" aria-label="시장, 인지 단계별 최근 7일 언급률" className="grid grid-cols-[56px_repeat(4,minmax(0,1fr))] gap-1 sm:gap-1.5 md:grid-cols-[112px_repeat(4,minmax(0,1fr))]">
         <div role="row" className="contents">
           <span role="columnheader" aria-label="시장" />
@@ -169,6 +191,29 @@ function Detail({ s, topics }: { s: Seg; topics: SegTopic[] }) {
       </dl>
       <Spark values={s.line} />
       <div className="ml-auto"><Todo s={s} kind={kind} topics={topics} /></div>
+      <Chain s={s} topics={topics} />
     </div>
+  );
+}
+
+// 이 구간의 글 흐름: 추천 주제 n → 초안 n → 발행 n. 숫자를 누르면 글 작업이 이 구간, 그 탭으로 열린다
+function Chain({ s, topics }: { s: Seg; topics: SegTopic[] }) {
+  const c = chainOf(s, topics);
+  const steps: { label: string; n: number; href: string }[] = [
+    { label: "추천 주제", n: c.proposed.length, href: blogHref({ market: s.market, stage: s.stage, tab: "proposed" }) },
+    { label: "초안", n: c.drafts.length, href: blogHref({ market: s.market, stage: s.stage, tab: c.draftTab }) },
+    { label: "발행", n: c.published.length, href: publishedHref(s, c.published) },
+  ];
+  return (
+    <p className="flex basis-full flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink-3" aria-label="이 구간의 글">
+      {steps.map((x, i) => (
+        <Fragment key={x.label}>
+          {i > 0 && <span aria-hidden>→</span>}
+          {x.n > 0
+            ? <Link href={x.href} className="text-ink-2 hover:text-ink hover:underline">{x.label} <span className="font-semibold tabular-nums text-ink">{x.n}</span></Link>
+            : <span>{x.label} <span className="tabular-nums">0</span></span>}
+        </Fragment>
+      ))}
+    </p>
   );
 }

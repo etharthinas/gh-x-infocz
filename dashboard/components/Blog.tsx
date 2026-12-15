@@ -1,11 +1,13 @@
 "use client";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChannelIcon } from "@/components/ChannelIcon";
 import { SortTh } from "@/components/Sort";
 import { UnderTabs } from "@/components/ui";
 import { valueLabel } from "@/lib/axes";
-import type { TopicSpec } from "@/lib/blog/types";
+import { STAGES, type TopicSpec } from "@/lib/blog/types";
+import { blogHref } from "@/lib/links";
 import { BlogUpload } from "./BlogUpload";
 import { HeaderActions } from "./SectionHeader";
 
@@ -53,14 +55,18 @@ const day = (s: string) => {
   return d.getFullYear() === new Date().getFullYear() ? `${d.getMonth() + 1}/${d.getDate()}` : d.toLocaleDateString("ko-KR");
 };
 
+// 주소의 ?market=&stage=&tab=로 구간과 탭을 골라 연다 (현황, 기회 찾기에서 넘어올 때). ?new=1,2는 방금 받은 주제를 표시한다
 export function Blog() {
+  const params = useSearchParams();
   const [topics, setTopics] = useState<Topic[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [chosen, setTab] = useState<TabKey | null>(null);
+  const [chosen, setTab] = useState<TabKey | null>(() => (TABS.find((x) => x.key === params.get("tab"))?.key ?? null));
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<{ q: string; m: Map<string, string | null> } | null>(null);
-  const [market, setMarket] = useState("");
+  const [market, setMarket] = useState(() => (params.get("market") && MARKET[params.get("market")!] ? params.get("market")! : ""));
+  const [stage, setStage] = useState(() => ((STAGES as readonly string[]).includes(params.get("stage") ?? "") ? params.get("stage")! : ""));
+  const [fresh] = useState(() => new Set((params.get("new") ?? "").split(",").filter(Boolean)));
   const [type, setType] = useState("");
   const [channel, setChannel] = useState("");
   const [sort, setSort] = useState<{ k: SortKey; desc: boolean }>({ k: "touched", desc: true });
@@ -79,6 +85,12 @@ export function Blog() {
     const h = setInterval(load, 5000);
     return () => clearInterval(h);
   }, [topics, load]);
+
+  // 고른 구간과 탭을 주소에 남긴다 (새로 고침, 뒤로 가기, 링크 공유)
+  useEffect(() => {
+    const href = blogHref({ market, stage, tab: chosen ?? undefined });
+    if (href !== location.pathname + location.search) history.replaceState(null, "", href);
+  }, [market, stage, chosen]);
 
   // 본문 검색은 서버에서 (입력이 멈추고 0.3초 뒤)
   const term = q.trim();
@@ -119,10 +131,10 @@ export function Blog() {
     const local = (t: Topic) => [t.spec.title, t.spec.question, t.spec.rationale, ...(t.spec.keywords ?? []).map((k) => k.term)].some((x) => x?.toLowerCase().includes(low));
     return all.filter((t) => local(t) || (hits?.q === term && hits.m.has(t.id)));
   }, [all, term, hits]);
-  const filtered = searched.filter((t) => (!market || t.spec.market === market) && (!type || t.spec.type === type) && (!channel || t.channels.includes(channel)));
+  const filtered = searched.filter((t) => (!market || t.spec.market === market) && (!stage || t.spec.stage === stage) && (!type || t.spec.type === type) && (!channel || t.channels.includes(channel)));
   const counts = Object.fromEntries(TABS.map((x) => [x.key, filtered.filter((t) => x.has(stateOf(t))).length]));
   // 고르기 전에는 할 일이 있는 첫 탭 (검토할 초안 → 발행 대기 → 고를 주제), 없으면 전체
-  const tab: TabKey = chosen ?? (["drafted", "approved", "proposed"] as TabKey[]).find((k) => all.some((t) => TABS.find((x) => x.key === k)!.has(stateOf(t)))) ?? "all";
+  const tab: TabKey = chosen ?? (["drafted", "approved", "proposed"] as TabKey[]).find((k) => filtered.some((t) => TABS.find((x) => x.key === k)!.has(stateOf(t)))) ?? "all";
   const tabDef = TABS.find((x) => x.key === tab)!;
   const rows = filtered.filter((t) => tabDef.has(stateOf(t))).sort((a, b) => {
     const v = sort.k === "title" ? a.spec.title.localeCompare(b.spec.title, "ko")
@@ -167,7 +179,11 @@ export function Blog() {
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="제목, 설명, 본문 검색" className="field min-w-[220px] flex-1" />
             <select value={market} onChange={(e) => setMarket(e.target.value)} className="field pr-8" aria-label="시장">
               <option value="">시장 전체</option>
-              {opts(MARKET, all.map((t) => t.spec.market)).map((v) => <option key={v} value={v}>{MARKET[v]}</option>)}
+              {opts(MARKET, [market, ...all.map((t) => t.spec.market)]).map((v) => <option key={v} value={v}>{MARKET[v]}</option>)}
+            </select>
+            <select value={stage} onChange={(e) => setStage(e.target.value)} className="field pr-8" aria-label="인지 단계">
+              <option value="">단계 전체</option>
+              {STAGES.filter((v) => v === stage || all.some((t) => t.spec.stage === v)).map((v) => <option key={v} value={v}>{valueLabel("stage", v)}</option>)}
             </select>
             <select value={type} onChange={(e) => setType(e.target.value)} className="field pr-8" aria-label="유형">
               <option value="">유형 전체</option>
@@ -204,7 +220,7 @@ export function Blog() {
               const st = stateOf(t);
               const snippet = term && hits?.q === term ? hits.m.get(t.id) : null;
               return (
-                <tr key={t.id} className={sel.has(t.id) ? "bg-accent-soft/60" : ""}>
+                <tr key={t.id} className={sel.has(t.id) ? "bg-accent-soft/60" : fresh.has(t.id) ? "bg-accent-soft/30" : ""}>
                   <td><input type="checkbox" aria-label={`${t.spec.title} 선택`} checked={sel.has(t.id)} onChange={() => toggle(t.id)} /></td>
                   <td className="max-w-0">
                     <Link href={`/blog/${t.id}`} className="block truncate font-medium text-ink hover:text-accent dark:hover:text-link" title={t.spec.title}>{t.spec.title}</Link>

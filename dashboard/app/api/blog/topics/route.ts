@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { connection } from "next/server";
 import { proposeTopics, topicFromUpload, type UploadImage } from "@/lib/blog/claude";
 import { bsql } from "@/lib/blog/db";
-import { findGaps, gapsForSegment } from "@/lib/blog/gaps";
+import { findGaps, gapByKey, gapsForSegment } from "@/lib/blog/gaps";
 import { groundKeywords } from "@/lib/blog/keywords";
 import { gapOf, sameGap, type GapKey } from "@/lib/blog/types";
 import { systemPrompt, topicsPrompt, uploadPrompt } from "@/lib/blog/prompts";
@@ -42,20 +42,22 @@ export async function GET(req: NextRequest) {
   return NextResponse.json(rows);
 }
 
-// 본문 없음: GEO 공백 전체에서 주제 5개. JSON {gap}: 그 공백 하나에서 주제 2개. JSON {segment: {market, stage}}: 현황의 구간 하나에서 2개.
+// 근거는 매일 측정 최근 7일 (lib/blog/gaps.ts).
+// 본문 없음: 놓친 답변이 많은 질문군 15개에서 주제 5개. JSON {gap}: 그 질문군 하나에서 주제 2개. JSON {segment: {market, stage}}: 현황의 구간 하나에서 2개.
 // 그 밖의 JSON: 직접 올린 이미지·메모로 주제 1개.
 export async function POST(req: NextRequest) {
   const body = req.headers.get("content-type")?.includes("application/json") ? await req.json().catch(() => null) : null;
   const seg = body?.segment as { market?: string; stage?: string } | undefined;
   if (body && !body.gap && !seg) return fromUpload(body);
   try {
+    const key = body?.gap as GapKey | undefined;
     const [all, existing] = await Promise.all([
-      seg ? gapsForSegment(String(seg.market), String(seg.stage)) : findGaps(),
+      seg ? gapsForSegment(String(seg.market), String(seg.stage)) : key ? gapByKey({ market: String(key.market), stage: String(key.stage), topic: String(key.topic) }) : findGaps(),
       bsql<{ title: string }[]>`select spec->>'title' as title from blog.topics where status <> 'rejected'`,
     ]);
-    const gaps = body?.gap ? all.filter((g) => sameGap(g, body.gap as GapKey)) : all;
-    if (!gaps.length) return NextResponse.json({ error: seg ? "이 구간은 베이스라인 측정 답변이 없어요" : "이 질문군은 목록에서 빠졌어요. 새로 고쳐 주세요" }, { status: 400 });
-    const topics = await proposeTopics(await systemPrompt(), topicsPrompt(gaps, existing.map((r) => r.title), body?.gap || seg ? 2 : 5), { phase: "propose" });
+    const gaps = key ? all.filter((g) => sameGap(g, key)) : all;
+    if (!gaps.length) return NextResponse.json({ error: seg ? "이 구간은 최근 7일 매일 측정 답변이 없어요" : "이 질문군은 목록에서 빠졌어요. 새로 고쳐 주세요" }, { status: 400 });
+    const topics = await proposeTopics(await systemPrompt(), topicsPrompt(gaps, existing.map((r) => r.title), key || seg ? 2 : 5), { phase: "propose" });
     const ids: number[] = [];
     for (const s of topics) {
       // 키워드는 같은 시장·단계 질문군의 근거 후보 안에서만, 근거 수치는 데이터에서 붙인다

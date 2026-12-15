@@ -8,7 +8,7 @@ import { kwChecks, topicKeywords } from "./replay-keywords.ts";
 
 // 작성 과정 재생: DB에 남은 기록(주제·초안·조사 메모·추적)만으로 단계를 다시 보여 준다. 모델 호출 없음.
 export type Seg = { market: string; stage: string; topic: string; responses: number; mention_rate: number };
-export type GapRow = Seg & { top_domains: string[] | null; sample_queries: string[] | null };
+export type GapRow = Seg & { missed?: number; top_domains: string[] | null; sample_queries: string[] | null };
 export type RDraft = {
   id: string; channel: Channel; version: number; parent_id: string | null; body_md: string | null; notes: string | null;
   sources: Source[]; trace: Trace | null; fixed: boolean; review?: Review | null; status: string; created_at: string; updated_at: string;

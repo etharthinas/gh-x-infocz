@@ -19,6 +19,8 @@ import { CHANNEL_LABEL, REVIEW_LABEL, type Channel, type Review, type TopicSpec 
 
 const DERIVE_LABEL: Record<Channel, string> = { blog_en: "영문으로", blog_ko: "국문으로", naver: "네이버 블로그용", linkedin: "LinkedIn용" };
 import { pct } from "@/lib/scope";
+import { valueLabel } from "@/lib/axes";
+import { segmentHref } from "@/lib/links";
 import { TYPE } from "./Blog";
 
 type Draft = {
@@ -27,7 +29,7 @@ type Draft = {
   status: "writing" | "ready" | "approved" | "failed"; error: string | null; created_at: string; updated_at: string;
   trace: Trace | null; fixed: boolean; review: Review | null; manual: boolean; published_url: string | null; published_at: string | null;
 };
-type Data = { topic: { id: string; status: string; spec: TopicSpec; error: string | null }; drafts: Draft[] };
+type Data = { topic: { id: string; status: string; spec: TopicSpec; error: string | null }; drafts: Draft[]; segment: { rate: number; n: number } | null };
 const ORDER: Channel[] = ["blog_ko", "blog_en", "naver", "linkedin"];
 const DSTATUS = { writing: "작성 중", ready: "검토할 초안", approved: "발행 대기", failed: "실패" };
 
@@ -148,6 +150,12 @@ export function BlogTopic({ id }: { id: string }) {
           <div className={panel}>
             <p className="text-[12px] text-ink-3">주제</p>
             <h1 className="mt-1 text-[15px] font-semibold leading-snug">{s.title}</h1>
+            {/* 어디서 나온 주제인지: 현황의 그 구간 칸을 연 채로 */}
+            {s.market && s.stage && (
+              <Link href={segmentHref(s.market, s.stage)} className="mt-1.5 block text-[12px] text-ink-2 hover:text-ink hover:underline">
+                {valueLabel("market", s.market)} {valueLabel("stage", s.stage)} 구간{data.segment && <>, 매일 측정 언급 <span className="tabular-nums">{pct(data.segment.rate)}</span></>}
+              </Link>
+            )}
             <p className="mt-2 text-ink-2">{s.rationale}</p>
             <Link href={`/blog/${id}/process`} className="mt-3 inline-block font-medium text-accent hover:underline">작성 과정 보기 →</Link>
             <details className="mt-3 text-ink-2">
