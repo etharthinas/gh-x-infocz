@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AXES } from "../axes.ts";
 import type { Candidate, Keyword } from "./keywords";
 
 export const MARKETS = ["kr_ax", "kr_security", "us_security"] as const;
@@ -83,6 +84,18 @@ export const ReviewSchema = z.object({
   })).describe("고칠 가치가 있는 문제만. 없으면 빈 배열. 최대 8개"),
 });
 export type Review = z.infer<typeof ReviewSchema> & { applied: boolean; error?: string };
+
+// 사이트 글의 요점 요약: 새 글을 쓸 때 이 글로 링크할지 판단하는 재료. topic·market·stage는 측정 쪽 코드와 같다
+export const TOPIC_LABEL = AXES.find((a) => a.key === "topic")!.values!;
+export const DigestSchema = z.object({
+  points: z.array(z.string()).describe("이 글이 실제로 말하는 내용 3~5개. 한 문장씩, 수치·고유명사를 살려서"),
+  link_when: z.string().describe("다른 글이 무엇을 다룰 때 이 글로 링크하면 좋은지 한 문장"),
+  topic: z.enum(Object.keys(TOPIC_LABEL) as [string, ...string[]]),
+  market: z.array(z.enum(MARKETS)).describe("이 글이 겨냥하는 시장. 해당 없으면 빈 배열"),
+  stage: z.array(z.enum(STAGES)).describe("이 글이 답하는 독자의 인지 단계"),
+  names: z.array(z.string()).describe("글에 나오는 회사·제품·기관·행사 이름"),
+});
+export type Digest = z.infer<typeof DigestSchema>;
 
 // 기존 초안을 바뀐 작성 기준으로 다시 쓰는 버전의 feedback 값 (runDraft가 이 값으로 알아본다)
 export const REFRESH_NOTE = "새 작성 기준 반영";

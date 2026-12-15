@@ -23,6 +23,14 @@
 | `BLOG_DATABASE_URL` | `postgres://blog_rw.<ref>:<pw>@aws-0-ap-southeast-2.pooler.supabase.com:6543/postgres` (블로그 쓰기 계정, `blog` 스키마만) |
 | `ANTHROPIC_API_KEY` | 블로그 주제·초안 생성용 |
 | `BLOG_INTERNAL_SECRET` | 초안 생성 단계(조사 → 집필)를 잇는 서버 자기 호출용 비밀값. `python -c 'import secrets; print(secrets.token_urlsafe(32))'` |
+| `CRON_SECRET` | 주 1회 블로그 수집 cron(`vercel.json`, 월요일 03:00 KST)의 인증값. Vercel이 `Authorization: Bearer …`로 보낸다. 만드는 법은 위와 같다 |
+
+## 블로그 글 수집
+
+`syncSite()`(`lib/blog/posts.ts`)가 blog.infocz.ai 사이트맵의 글을 모두 받아 `blog.posts`에 본문(`body_md`)을 저장하고, 본문이 바뀐 글만 Sonnet으로 요점 요약(`digest`)을 다시 만든다(한 번에 15개, 남은 글은 다음 실행). 새 초안의 링크 후보에는 이 요점이 들어간다.
+
+- 자동: 주 1회 cron → `/api/blog/internal/crawl`
+- 수동: 발행된 글 화면의 "사이트에서 다시 가져오기"
 
 `dash_ro`는 `dash` 스키마 읽기 권한만 있다. 비밀번호는 루트 `.env`의 `dash_ro_password`.
 

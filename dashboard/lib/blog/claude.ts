@@ -4,7 +4,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod";
 import { extractSources, finalText } from "./sources";
 import type { TraceBlock } from "./guide-items";
-import { ReviewSchema, TopicSpecSchema, UploadTopicSchema, type TopicSpec } from "./types";
+import { DigestSchema, ReviewSchema, TopicSpecSchema, UploadTopicSchema, type Digest, type TopicSpec } from "./types";
 import { bsql } from "./db";
 import { addUsage, costUsd, ZERO, type Usage } from "./usage";
 
@@ -116,6 +116,20 @@ export async function topicFromUpload(system: string, user: string, images: Uplo
     ] }],
   }, { signal: AbortSignal.timeout(270_000) });
   await record(tag, OPUS, addUsage(ZERO, res.usage));
+  if (!res.parsed_output) throw new Error(`no parsed output (stop_reason: ${res.stop_reason})`);
+  return res.parsed_output;
+}
+
+// 사이트 글 요점 요약 (prompts.ts digestPrompt)
+export async function digestPost(p: { system: string; user: string }, tag?: UsageTag): Promise<Digest> {
+  const res = await client.messages.parse({
+    model: SONNET,
+    max_tokens: 4000,
+    output_config: { effort: "low", format: zodOutputFormat(DigestSchema) },
+    system: [{ type: "text", text: p.system, cache_control: { type: "ephemeral" } }],
+    messages: [{ role: "user", content: p.user }],
+  }, { signal: AbortSignal.timeout(120_000) });
+  await record(tag, SONNET, addUsage(ZERO, res.usage));
   if (!res.parsed_output) throw new Error(`no parsed output (stop_reason: ${res.stop_reason})`);
   return res.parsed_output;
 }

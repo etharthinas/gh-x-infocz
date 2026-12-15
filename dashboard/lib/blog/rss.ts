@@ -1,5 +1,5 @@
 // blog.infocz.ai RSS 파서 (server-only가 아니라 시험할 수 있게 따로 둔다)
-const unxml = (s: string) =>
+export const unxml = (s: string) =>
   s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&(#39|apos);/g, "'").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n))).replace(/&amp;/g, "&").trim();
 const tag = (item: string, name: string) => {
   const m = item.match(new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${name}>`));

@@ -103,3 +103,8 @@ end $$;
 
 -- 편집 검토: 초안 뒤 구성·흐름 자가 점검 결과 {summary, issues, applied, error?} (lib/blog/types.ts Review)
 alter table blog.drafts add column if not exists review jsonb;
+
+-- 사이트 글 본문(div.tiptap → 마크다운)과 요점 요약. 본문이 바뀌면(body_hash) digest를 비워 다시 만든다 (lib/blog/posts.ts syncSite)
+alter table blog.posts add column if not exists body_md   text;
+alter table blog.posts add column if not exists body_hash text;
+alter table blog.posts add column if not exists digest    jsonb;   -- lib/blog/types.ts Digest

@@ -1,6 +1,7 @@
 // 블로그 글끼리의 링크. 서버(점검·프롬프트)와 화면(편집기)이 같이 쓴다
+import type { Digest } from "./types";
 
-export type Post = { url: string; title: string; summary: string | null; category: string | null; lang: "ko" | "en"; source: "site" | "ours" };
+export type Post = { url: string; title: string; summary: string | null; category: string | null; lang: "ko" | "en"; source: "site" | "ours"; digest?: Digest | null };
 
 export const SITE_HOST = "blog.infocz.ai";
 
