@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
     ? `with ${[PW, ...ctes].join(", ")}
       select x, s, (sum(w) filter (where hit) / nullif(sum(w), 0))::float8 as v, count(*)::int as n
       from (select ${xs.expr} as x, ${ss ? ss.expr : "'all'"} as s, response_id, bool_or(${rate}) hit, max(coalesce(pw.w, 1)) w
-            from ${T} left join pw using (query_id) ${where} group by 1, 2, 3) t
+            from ${T} left join pw using (query_id, batch) ${where} group by 1, 2, 3) t
       group by x, s`
     : `${ctes.length ? `with ${ctes.join(", ")}` : ""}
     select x, s, ${metricExpr(m, grain, !!s)} as v, ${grain === "r" ? "count(*)" : "count(distinct response_id)"}::int as n
@@ -46,7 +46,7 @@ export async function GET(req: NextRequest) {
   const kGrain = grainOf(Object.keys(f));
   const kpiSql = panel
     ? `with ${PW}, t as (select response_id, bool_or(mentioned) m, bool_or(own_cited) o, count(*) c, max(coalesce(pw.w, 1)) w
-         from ${TABLE[kGrain]} left join pw using (query_id) ${kWhere} group by 1)
+         from ${TABLE[kGrain]} left join pw using (query_id, batch) ${kWhere} group by 1)
        select count(*)::int responses, (sum(w) filter (where m) / sum(w))::float8 mention, (sum(w) filter (where o) / sum(w))::float8 own,
               ${kGrain === "c" ? "sum(c)::int" : "null::int"} citations from t`
     : kGrain === "r"
