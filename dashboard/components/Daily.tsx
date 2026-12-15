@@ -3,7 +3,6 @@ import { ArrowDown, ArrowUp, CaretDown, WarningCircle } from "@phosphor-icons/re
 import { useState } from "react";
 import { useSort } from "./Sort";
 import { valueLabel } from "@/lib/axes";
-import { PANEL, PANEL_WEIGHT } from "@/lib/panel";
 import { pct } from "@/lib/scope";
 import { LineChart, type Point, type Series } from "./LineChart";
 import { HeaderActions } from "./SectionHeader";
@@ -12,6 +11,7 @@ import { Section, Stat, StatRow } from "./ui";
 import { DomainLink, EntityLink } from "@/components/EntityLink";
 
 export type DailyData = {
+  weights: number[]; // 지금 패널의 질문별 가중치
   days: { d: string; n: number; q: number; v: number; own: number; rank: number | null }[];
   base: { v: number; n: number } | undefined;
   queries: { id: number; text: string; market: string; stage: string; hits: Record<string, number>; base: number | null }[];
@@ -36,8 +36,8 @@ function allDates(first: string, last: string) {
 }
 
 // 150개 질문 하루치 언급률이 우연만으로 흔들리는 폭 (95%). 가중 평균이라 유효 표본 수 (Σw)²/Σw²로 잰다
-const ws = Object.values(PANEL_WEIGHT);
-const N_EFF = ws.reduce((a, w) => a + w, 0) ** 2 / ws.reduce((a, w) => a + w * w, 0);
+// 유효 표본 수: 가중치가 고르지 않으면 실제 질문 수보다 작다
+const nEff = (ws: number[]) => ws.reduce((a, w) => a + w, 0) ** 2 / (ws.reduce((a, w) => a + w * w, 0) || 1);
 const noise = (p: number, n: number) => 1.96 * Math.sqrt((p * (1 - p)) / Math.max(1, n));
 
 function Delta({ now, before, label }: { now: number; before: number | undefined; label: string }) {
@@ -125,6 +125,7 @@ function Dots({ q, shown }: { q: Q; shown: string[] }) {
 }
 
 export function Daily({ data, topics }: { data: DailyData; topics: SegTopic[] }) {
+  const PANEL = data.weights.length, N_EFF = nEff(data.weights);
   const { days, base, queries, brands, domains, citesByDay, searchByDay, segDays, segOct } = data;
   const [allOpen, setAllOpen] = useState(false);
   if (!days.length) return <p className="text-ink-2">아직 측정 데이터가 없어요.</p>;

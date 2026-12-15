@@ -5,7 +5,7 @@ import { Daily, type DailyData } from "@/components/Daily";
 import { sql } from "@/lib/db";
 import { bsql } from "@/lib/blog/db";
 import type { SegRow, SegTopic } from "@/components/Segments";
-import { PANEL_WEIGHT, panelWeights } from "@/lib/panel";
+import { PANEL_IDS, panelWeights } from "@/lib/panel";
 
 export const metadata = { title: "현황" };
 
@@ -13,7 +13,7 @@ export const metadata = { title: "현황" };
 // 비교 기준은 같은 150개 질문의 10월 기준 측정(baseline-2026-10) Claude 답변.
 const P = "batch like 'panel-%'";
 // 10월 기준선은 지금 패널의 질문으로 낸다
-const IDS = `query_id in (${Object.keys(PANEL_WEIGHT).map(Number).join(", ")})`;
+const IDS = PANEL_IDS;
 
 function run<T>(text: string) {
   return sql.unsafe(text) as unknown as Promise<T[]>;
@@ -26,6 +26,8 @@ async function load(): Promise<DailyData> {
   // 두 번에 나눠 돌린다 (풀 3개). 패널은 언급이 잦은 층을 일부러 많이 뽑았으므로 모든 비율(언급률·자사 인용률·순위·브랜드)을
   // 층 가중치로 환산해 전체 1,601개 질문 기준으로 낸다. 가중치 없이 내면 인포시즈가 부풀려진다 (12/14: 그대로 2위, 환산하면 14위)
   const W = panelWeights("w");
+  const weights = await run<{ id: number; w: number }>(`select query_id::int as id, w from dash.panel_w where batch = 'baseline-2026-10'`);
+  const W8: Record<number, number> = Object.fromEntries(weights.map((r) => [r.id, r.w]));
   const [days, baseRows, queries] = await Promise.all([
     run<DailyData["days"][number]>(`with ${W}
       select substr(batch, 7) as d, count(*)::int as n, count(distinct query_id)::int as q,
@@ -85,12 +87,12 @@ async function load(): Promise<DailyData> {
   ]);
   const bn = baseRows.reduce((a, r) => a + r.n, 0);
   let num = 0, den = 0;
-  for (const r of baseRows) if (PANEL_WEIGHT[r.id]) { num += PANEL_WEIGHT[r.id] * r.v; den += PANEL_WEIGHT[r.id]; }
+  for (const r of baseRows) if (W8[r.id]) { num += W8[r.id] * r.v; den += W8[r.id]; }
   // 10월 기준도 같은 가중치로 환산한다 (매일 측정과 같은 잣대)
   const base = den ? { n: bn, v: num / den } : undefined;
   const citesByDay = Object.fromEntries(cites.map((c) => [c.d, c.k]));
   const searchByDay = Object.fromEntries(cites.map((c) => [c.d, c.s]));
-  return JSON.parse(JSON.stringify({ days, base, queries, brands, domains, citesByDay, searchByDay, segDays, segOct }));
+  return JSON.parse(JSON.stringify({ weights: weights.map((r) => r.w), days, base, queries, brands, domains, citesByDay, searchByDay, segDays, segOct }));
 }
 
 // 빌드 때 미리 그리지 않는다 (무거운 쿼리가 빌드 워커끼리 커넥션 풀을 다투다 시간 초과). 요청 때 그리고 결과는 위 캐시가 30분 잡는다.
