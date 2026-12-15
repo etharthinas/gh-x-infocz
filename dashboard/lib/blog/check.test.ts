@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkDraft, verifyCount } from "./check.ts";
 
-const para = "온톨로지는 데이터의 의미와 관계를 정의한 지식 구조입니다. [2025년 조사](https://example.com)에 따르면 기업의 30%가 도입을 검토합니다.";
+const para = "온톨로지는 데이터의 의미와 관계를 정의한 지식 구조입니다. 2025년 조사에 따르면 기업의 30%가 도입을 검토합니다.";
 const good =
   `# 온톨로지란\n\n${para}\n\n` +
   Array.from({ length: 6 }, (_, i) => `## 소제목 ${i + 1}\n\n${"본문 문장입니다. ".repeat(70)}`).join("\n\n") +
@@ -13,7 +13,7 @@ const byKey = (md: string, ch: Parameters<typeof checkDraft>[1]) =>
 
 test("good blog_ko passes all checks", () => {
   const r = byKey(good, "blog_ko");
-  assert.deepEqual(r, { title: true, title_one: true, answer_first: true, headings: true, question_headings: true, table: true, numbers: true, length: true, banned: true, bare_url: true });
+  assert.deepEqual(r, { title: true, title_one: true, answer_first: true, headings: true, question_headings: true, table: true, numbers: true, length: true, banned: true, bare_url: true, external_inline: true });
 });
 
 test("missing table and banned word fail", () => {
@@ -169,4 +169,12 @@ test("forbidden product names are case-sensitive", async () => {
 test("link URLs do not count toward length", async () => {
   const { measure } = await import("./check.ts");
   assert.equal(measure("# T\n\n[가나](https://example.com/very/long/path)", "blog_ko").size, "# T\n\n[가나]".length);
+});
+
+test("external links belong in the references list; Infocz links may stay inline", async () => {
+  const { externalInline, isInfocz } = await import("./check.ts");
+  assert.ok(isInfocz("https://blog.infocz.ai/a") && isInfocz("https://www.infocz.co.kr") && !isInfocz("https://infocz.ai.evil.com/x"));
+  const md = "# T\n\n[가트너](https://gartner.com/x) 와 [우리 글](https://blog.infocz.ai/a) ![i](https://x.com/i.png)\n\n## 참고 자료\n\n- [KISA 보고서](https://kisa.or.kr/r)\n";
+  assert.deepEqual(externalInline(md), ["https://gartner.com/x"]);
+  assert.deepEqual(externalInline(md.replace("[가트너](https://gartner.com/x)", "가트너")), []);
 });

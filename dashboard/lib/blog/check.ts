@@ -113,6 +113,15 @@ export function isQuestion(h: string) {
   return /(\?|까|나요|는가|인가|은가|[되하지]나)$/.test(t) || (/^(what|why|how|which|when|is|are|can|does|do|should)\b/i.test(t) && !/^how to\b/i.test(t));
 }
 
+// 인포시즈 자사 주소: 본문 하이퍼링크는 이것만 건다 (가이드 4절)
+export const isInfocz = (url: string) => /^https?:\/\/([a-z0-9-]+\.)*infocz\.(co\.kr|ai)(\/|$|[?#])/i.test(url);
+
+// 참고 자료 섹션 앞 본문에서 인포시즈가 아닌 곳으로 가는 하이퍼링크 (이미지는 뺀다)
+export function externalInline(raw: string) {
+  const body = splitFrontmatter(raw).body.split(/\n##\s*(참고 자료|References|Sources)\s*\n/)[0];
+  return [...body.matchAll(/(?<!!)\[[^\]]*\]\((https?:\/\/[^)\s]+)[^)]*\)/g)].map((m) => m[1]).filter((u) => !isInfocz(u));
+}
+
 // 마크다운 링크 밖에 드러난 URL (가이드 4절: 출처는 하이퍼링크로)
 export function bareUrls(md: string) {
   return md.replace(/\[[^\]]*\]\([^)]*\)/g, "").match(/https?:\/\/[^\s)>\]]+/g) ?? [];
@@ -158,7 +167,9 @@ export function checkDraft(raw: string, channel: Channel, keywords?: Keyword[], 
   const hit = BANNED.filter((w) => lower.includes(w.toLowerCase()));
   out.push({ key: "banned", label: "금지 표현", ok: hit.length === 0, detail: hit.join(", ") });
   const urls = bareUrls(md);
-  out.push({ key: "bare_url", label: "출처 하이퍼링크", ok: urls.length === 0, detail: urls.length ? `URL 그대로 ${urls.length}곳` : "" });
+  out.push({ key: "bare_url", label: "URL 노출", ok: urls.length === 0, detail: urls.length ? `URL 그대로 ${urls.length}곳` : "" });
+  const ext = externalInline(raw);
+  out.push({ key: "external_inline", label: "외부 출처는 참고 자료로", ok: ext.length === 0, detail: ext.length ? `본문 외부 링크 ${ext.length}곳` : "" });
   if (forbidden?.length) {
     const bad = forbidden.filter((n) => nameRegex(n).test(md));
     out.push({ key: "product_names", label: "제품명 표기", ok: !bad.length, detail: bad.length ? `쓰지 않는 표기: ${bad.join(", ")}` : "" });
@@ -171,7 +182,8 @@ const RULE_TEXT: Record<string, string> = {
   title: "H1 제목 한 줄로 시작한다. 제목 형태는 가이드 3절 '제목과 소제목'에 따라 글의 목적에 맞게 고른다.",
   title_one: "제목을 한 문장으로 합친다. 두 문장·콜론으로 나뉜 부분 중 뜻이 겹치는 것은 빼고, 남길 내용은 한 문장 안에 넣는다.",
   question_headings: "질문형 소제목을 절반 이하로 줄인다. 나머지는 그 섹션의 결론을 담은 단정형이나 명사형으로 바꾼다. 키워드는 유지한다.",
-  bare_url: "본문에 드러난 URL을 지우고, 그 출처를 근거가 되는 구절에 [구절](URL) 하이퍼링크로 건다. 참고 자료 목록은 만들지 않는다.",
+  bare_url: "드러난 URL을 지우고, 그 출처를 글 끝 '## 참고 자료' 목록에 '- [출처 이름·문서 제목](URL)'로 옮긴다.",
+  external_inline: "본문의 외부 출처 하이퍼링크는 링크를 풀어 글자만 남기고, 그 출처를 글 끝 '## 참고 자료' 목록에 '- [출처 이름·문서 제목](URL)'로 옮긴다. 인포시즈 글·페이지(infocz.co.kr, infocz.ai) 링크는 본문에 둔다.",
   product_names: "쓰지 않는 제품명·표기를 팩트 시트 '제품 현황과 표기'의 표기로 바꾸고, 운영하지 않는 제품은 문장에서 뺀다.",
   answer_first: "H1 바로 아래 첫 문단 2~3문장에 정의·결론을 먼저 쓴다. 소제목·표·목록으로 시작하지 않는다.",
   headings: "소제목(##) 수를 채널 기준 범위에 맞춘다.",
