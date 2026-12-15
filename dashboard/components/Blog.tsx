@@ -1,8 +1,8 @@
 "use client";
-import { ArrowDown, ArrowUp } from "@phosphor-icons/react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChannelIcon } from "@/components/ChannelIcon";
+import { SortTh } from "@/components/Sort";
 import { UnderTabs } from "@/components/ui";
 import { valueLabel } from "@/lib/axes";
 import type { TopicSpec } from "@/lib/blog/types";
@@ -28,7 +28,8 @@ const STATE_LABEL: Record<string, string> = { ...STATUS, published: "발행됨" 
 const STATE_ORDER = ["failed", "proposed", "writing", "approved", "drafted", "published", "rejected", "archived"];
 
 // 할 일 순서: 검토할 초안 → 발행 대기 → 고를 주제. 현황의 할 일과 같은 이름을 쓴다
-type TabKey = "all" | "proposed" | "writing" | "drafted" | "approved" | "published" | "failed" | "archived";
+// 보관·거절한 주제는 목록에 두지 않는다 (API의 보관 동작은 그대로)
+type TabKey = "all" | "proposed" | "writing" | "drafted" | "approved" | "published" | "failed";
 const TABS: { key: TabKey; label: string; has: (s: string) => boolean }[] = [
   { key: "drafted", label: "검토할 초안", has: (s) => s === "drafted" },
   { key: "approved", label: "발행 대기", has: (s) => s === "approved" },
@@ -36,7 +37,6 @@ const TABS: { key: TabKey; label: string; has: (s: string) => boolean }[] = [
   { key: "writing", label: "작성 중", has: (s) => s === "writing" },
   { key: "published", label: "발행됨", has: (s) => s === "published" },
   { key: "failed", label: "실패", has: (s) => s === "failed" },
-  { key: "archived", label: "보관", has: (s) => s === "archived" || s === "rejected" },
   { key: "all", label: "전체", has: (s) => s !== "archived" && s !== "rejected" },
 ];
 
@@ -102,7 +102,7 @@ export function Blog() {
     } catch { setErr("네트워크 오류"); }
     setBusy(false); load();
   }
-  async function act(ids: string[], action: "approve" | "reject" | "archive" | "unarchive") {
+  async function act(ids: string[], action: "approve" | "reject") {
     setErr(null);
     const res = await Promise.all(ids.map((id) =>
       fetch(`/api/blog/topics/${id}`, { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ action }) }).catch(() => null)));
@@ -137,11 +137,7 @@ export function Blog() {
   const allOn = rows.length > 0 && picked.length === rows.length;
   const toggle = (id: string) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const head = (k: SortKey, label: string, cls = "") => (
-    <th className={cls}>
-      <button onClick={() => setSort((s) => ({ k, desc: s.k === k ? !s.desc : k === "touched" }))} className="inline-flex items-center gap-1 hover:text-ink">
-        {label}{sort.k === k && (sort.desc ? <ArrowDown size={11} /> : <ArrowUp size={11} />)}
-      </button>
-    </th>
+    <SortTh key={k} label={label} className={cls} on={sort.k === k ? sort.desc : null} onClick={() => setSort((s) => ({ k, desc: s.k === k ? !s.desc : k === "touched" }))} />
   );
   const ids = (f: (t: Topic) => boolean) => picked.filter(f).map((t) => t.id);
   const opts = (names: Record<string, string>, present: string[]) => Object.keys(names).filter((v) => present.includes(v));
@@ -164,8 +160,6 @@ export function Blog() {
             <span className="mr-2 text-[14px] font-medium tabular-nums">{picked.length}개 선택</span>
             {ids((t) => t.status === "proposed").length > 0 && <button onClick={() => act(ids((t) => t.status === "proposed"), "approve")} className="btn btn-primary btn-sm">승인하고 초안 쓰기</button>}
             {ids((t) => t.status === "proposed").length > 0 && <button onClick={() => act(ids((t) => t.status === "proposed"), "reject")} className="btn btn-line btn-sm">거절</button>}
-            {ids((t) => !["archived", "writing"].includes(t.status)).length > 0 && <button onClick={() => act(ids((t) => !["archived", "writing"].includes(t.status)), "archive")} className="btn btn-line btn-sm">보관</button>}
-            {ids((t) => t.status === "archived").length > 0 && <button onClick={() => act(ids((t) => t.status === "archived"), "unarchive")} className="btn btn-line btn-sm">보관 해제</button>}
             <button onClick={() => setSel(new Set())} className="btn-text ml-auto">선택 해제</button>
           </>
         ) : (

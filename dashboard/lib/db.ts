@@ -1,13 +1,28 @@
 import "server-only";
 import { cacheLife } from "next/cache";
 import postgres from "postgres";
-import { withRetry } from "./pgretry";
+import { retryDropped, withRetry } from "./pgretry";
 import { AXIS, METRIC, NULL, OTHER, type Filters } from "./axes";
 
 // Supabase 트랜잭션 풀러(6543)라 prepared statement를 쓰지 않는다. 읽기 전용 계정 dash_ro.
 const g = globalThis as unknown as { _sql?: postgres.Sql };
 // 읽기 전용이라 끊긴 연결이면 모든 쿼리를 다시 보낸다. 연결은 5분마다 새로 연다
-export const sql = (g._sql ??= withRetry(postgres(process.env.DATABASE_URL!, { prepare: false, max: 3, idle_timeout: 20, max_lifetime: 300, ssl: "require" }), { retry: "all" }));
+const pool = (g._sql ??= withRetry(postgres(process.env.DATABASE_URL!, { prepare: false, max: 3, idle_timeout: 20, max_lifetime: 300, ssl: "require" }), { retry: "all" }));
+
+// 매일 측정(panel-*)만 읽는 쿼리는 한 트랜잭션 안에서 중첩 루프를 끄고 돌린다.
+// dash.response_fact 통계가 패널이 생기기 전 것이라 플래너가 패널 행(2천여 개)을 1행으로 잡고 중첩 루프를 고른다.
+// 12/16 실행 시간: 현황 질문 목록 1.5초 → 0.09초, 브랜드 추이 3.1초 → 0.1초, 업체 화면 2.4초 → 0.1초. 다른 쿼리는 그대로 둔다(인덱스 조인이 더 빠르다).
+// 근본 해결은 dash.refresh() 뒤 analyze (db/dashboard.sql). 통계가 맞아도 이 쿼리들은 해시 조인이 맞아 그대로 둬도 된다.
+const panelOnly = (text: string) => /like 'panel-%'/i.test(text.replace(/not like 'panel-%'/gi, ""));
+export const sql = new Proxy(pool, {
+  get(target, prop, recv) {
+    if (prop !== "unsafe") return Reflect.get(target, prop, recv);
+    return (text: string, params?: never[]) =>
+      panelOnly(text)
+        ? retryDropped(() => target.begin(async (tx) => (await Promise.all([tx.unsafe("set local enable_nestloop = off"), tx.unsafe(text, params)]))[1]))
+        : target.unsafe(text, params);
+  },
+});
 
 // 데이터는 매시 :07에 새로 고쳐진다(pg_cron). 같은 쿼리는 Vercel 공유 캐시에서 바로 돌려준다 (배포마다 비워짐).
 export async function run<T = Record<string, unknown>>(text: string, params: unknown[] = []): Promise<T[]> {

@@ -35,13 +35,13 @@ export function useSort<T>(rows: T[], get: Record<string, (r: T) => SortVal>, in
 }
 
 export function SortTh({ label, on, onClick, className = "", title }: { label: ReactNode; on: boolean | null; onClick: () => void; className?: string; title?: string }) {
+  // 숫자 칸은 글자가 오른쪽 끝에 붙고 정렬 표시는 왼쪽에 (머리글이 숫자 끝과 맞는다). .tbl th > button이 칸 폭을 채운다
   const num = /\bnum\b/.test(className);
+  const caret = <span className="inline-block w-[11px] shrink-0">{on != null && (on ? <CaretDown size={11} weight="bold" /> : <CaretUp size={11} weight="bold" />)}</span>;
   return (
     <th className={className} title={title} aria-sort={on == null ? undefined : on ? "descending" : "ascending"}>
-      <button type="button" onClick={onClick}
-        className={`inline-flex items-center gap-0.5 hover:text-ink ${num ? "flex-row-reverse" : ""} ${on != null ? "font-medium text-ink" : ""}`}>
-        <span>{label}</span>
-        <span className="inline-block w-[11px]">{on != null && (on ? <CaretDown size={11} weight="bold" /> : <CaretUp size={11} weight="bold" />)}</span>
+      <button type="button" onClick={onClick} className={`hover:text-ink ${on != null ? "font-medium text-ink" : ""}`}>
+        {num && caret}<span>{label}</span>{!num && caret}
       </button>
     </th>
   );

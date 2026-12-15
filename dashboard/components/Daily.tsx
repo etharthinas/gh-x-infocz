@@ -88,7 +88,7 @@ function QueryTable({ queries, shown, allOpen }: { queries: Q[]; shown: string[]
             {qs.th("market", "시장", "hidden md:table-cell")}
             {qs.th("stage", "단계", "hidden md:table-cell")}
             {qs.th("hits", <span className="tabular-nums">{dateLabel(shown[0])}–{dateLabel(shown[shown.length - 1])}</span>, "", "언급된 날 수 순")}
-            {qs.th("base", "10월", "num hidden sm:table-cell")}
+            {qs.th("base", "베이스라인", "num hidden sm:table-cell")}
           </tr>
         </thead>
         <tbody>
@@ -197,14 +197,14 @@ export function Daily({ data, topics }: { data: DailyData; topics: SegTopic[] })
       <StatRow cols={3}>
         <Stat label="언급률" value={pct(last.v)}>
           <Delta now={last.v} before={prev?.v} label="전날" />
-          {base && <Delta now={last.v} before={base.v} label="10월" />}
+          {base && <Delta now={last.v} before={base.v} label="베이스라인" />}
         </Stat>
         <Stat label="언급될 때 순위" value={last.rank == null ? "-" : `${last.rank.toFixed(1)}번째`} />
         <Stat label="자사 페이지 인용률" value={noCites.includes(last.d) ? "-" : pct(last.own)} />
       </StatRow>
 
       <div className="grid gap-12 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <Section title="날짜별 언급률" aside={base && <span className="tabular-nums">회색 띠 10월 {pct(base.v)} ±{(band * 100).toFixed(1)}%p</span>}>
+        <Section title="날짜별 언급률" aside={base && <span className="tabular-nums">회색 띠 베이스라인 {pct(base.v)} ±{(band * 100).toFixed(1)}%p</span>}>
           <LineChart
             dates={dates}
             series={series}
@@ -227,7 +227,7 @@ export function Daily({ data, topics }: { data: DailyData; topics: SegTopic[] })
         </Section>
       </div>
 
-      <Section title="구간별" aside={`최근 7일 ${dateLabel(recent[0])}–${dateLabel(recent[recent.length - 1])}, 10월 대비`}>
+      <Section title="구간별" aside={`최근 7일 ${dateLabel(recent[0])}–${dateLabel(recent[recent.length - 1])}, 베이스라인 대비`}>
         <Segments segs={segments(segDays, segOct, recent, dates.filter((d) => measured.has(d)))} topics={topics} />
       </Section>
 

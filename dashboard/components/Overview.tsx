@@ -86,7 +86,7 @@ export function Overview() {
                 <tr>
                   {t.th("pos", "#", "w-10")}
                   {t.th("name", "업체")}
-                  {t.th("vis", "언급률", "w-[200px]")}
+                  {t.th("vis", "언급률", "num w-[200px]")}
                   {t.th("sov", "점유율", "num w-[88px]")}
                   {t.th("rank", "언급될 때 순위", "num w-[96px]")}
                   {t.th("positive", "긍정 비율", "num w-[72px]")}
