@@ -118,21 +118,21 @@ const name = (s: { market: string; stage: string }) => `${valueLabel("market", s
 const pp = (d: number) => `${d > 0 ? "+" : d < 0 ? "−" : ""}${(Math.abs(d) * 100).toFixed(1)}%p`;
 
 // 시장 × 인지 단계 표. 칸은 상태 색 + 최근 7일 언급률, 누르면 아래에 그 구간의 숫자와 할 일이 열린다
-export function Segments({ segs, topics }: { segs: Seg[]; topics: SegTopic[] }) {
+// open은 "시장.단계". 현황에서는 아래 질문 표도 같은 구간으로 거르도록 Daily가 들고 있다
+export function Segments({ segs, topics, open, setOpen }: { segs: Seg[]; topics: SegTopic[]; open: string | null; setOpen: (f: (o: string | null) => string | null) => void }) {
   // ?seg=시장.단계: 글 상세에서 "어디서 나온 주제인지"를 누르면 그 칸을 연 채로 온다
   const params = useSearchParams();
-  const [open, setOpen] = useState<string | null>(() => params.get("seg")?.replace(".", "") ?? null);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (params.get("seg")) box.current?.scrollIntoView({ block: "start" });
   }, [params]);
   const at = (m: string, st: string) => segs.find((s) => s.market === m && s.stage === st);
-  const sel = segs.find((s) => s.market + s.stage === open);
+  const sel = segs.find((s) => `${s.market}.${s.stage}` === open);
   const count = (k: Kind) => segs.filter((s) => kindOf(s) === k).length;
   const toggle = (key: string) => setOpen((o) => (o === key ? null : key));
 
   return (
-    <div ref={box} className="scroll-mt-24" onKeyDown={(e) => { if (e.key === "Escape") setOpen(null); }}>
+    <div ref={box} className="scroll-mt-24" onKeyDown={(e) => { if (e.key === "Escape") setOpen(() => null); }}>
       <div role="table" aria-label="시장, 인지 단계별 최근 7일 언급률" className="grid grid-cols-[56px_repeat(4,minmax(0,1fr))] gap-1 sm:gap-1.5 md:grid-cols-[112px_repeat(4,minmax(0,1fr))]">
         <div role="row" className="contents">
           <span role="columnheader" aria-label="시장" />
@@ -144,7 +144,7 @@ export function Segments({ segs, topics }: { segs: Seg[]; topics: SegTopic[] }) 
             {STAGES.map((st) => {
               const s = at(m, st);
               if (!s) return <span key={st} role="cell" className="grid h-16 place-items-center rounded-lg text-[13px] text-ink-3 ring-1 ring-inset ring-line">-</span>;
-              const k = KINDS[kindOf(s)], key = m + st, on = open === key;
+              const k = KINDS[kindOf(s)], key = `${m}.${st}`, on = open === key;
               return (
                 <span key={st} role="cell" className="min-w-0">
                   <button type="button" onClick={() => toggle(key)} aria-expanded={on} aria-controls="seg-detail"

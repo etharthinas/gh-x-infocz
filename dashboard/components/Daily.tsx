@@ -1,6 +1,7 @@
 "use client";
 import { ArrowDown, ArrowUp, CaretDown, WarningCircle } from "@phosphor-icons/react";
 import { useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useSort } from "./Sort";
 import { valueLabel } from "@/lib/axes";
 import { pct } from "@/lib/scope";
@@ -22,6 +23,8 @@ export type DailyData = {
   segDays: (SegRow & { d: string })[]; // 구간(시장 × 단계) × 날짜 가중 합
   segOct: SegRow[]; // 같은 질문 10월 Claude
 };
+
+const segName = (seg: string) => { const [m, st] = seg.split("."); return `${valueLabel("market", m)} ${valueLabel("stage", st)}`; };
 
 type Q = DailyData["queries"][number];
 
@@ -128,6 +131,9 @@ export function Daily({ data, topics }: { data: DailyData; topics: SegTopic[] })
   const PANEL = data.weights.length, N_EFF = nEff(data.weights);
   const { days, base, queries, brands, domains, citesByDay, searchByDay, segDays, segOct } = data;
   const [allOpen, setAllOpen] = useState(false);
+  // 구간별에서 칸을 누르면 언급된 질문도 그 구간만 ("시장.단계")
+  const params = useSearchParams();
+  const [seg, setSeg] = useState<string | null>(() => params.get("seg"));
   if (!days.length) return <p className="text-ink-2">아직 측정 데이터가 없어요.</p>;
 
   // 지표는 다 모은 날(질문 90% 이상) 기준. 오늘처럼 모으는 중인 날은 따로 알린다
@@ -165,6 +171,7 @@ export function Daily({ data, topics }: { data: DailyData; topics: SegTopic[] })
     .sort((a, b) => b.now - a.now);
   const brandMax = Math.max(0, ...brands.map((b) => b.v));
 
+  const segQs = seg ? queries.filter((q) => `${q.market}.${q.stage}` === seg) : queries;
   const shown = dates.filter((d) => measured.has(d)).slice(-WEEK);
 
   // 구간별 비교 창: 다 모은 날 중 최근 7일
@@ -229,22 +236,26 @@ export function Daily({ data, topics }: { data: DailyData; topics: SegTopic[] })
       </div>
 
       <Section title="구간별" aside={`최근 7일 ${dateLabel(recent[0])}–${dateLabel(recent[recent.length - 1])}, 베이스라인 대비`}>
-        <Segments segs={segments(segDays, segOct, recent, dates.filter((d) => measured.has(d)))} topics={topics} />
+        <Segments segs={segments(segDays, segOct, recent, dates.filter((d) => measured.has(d)))} topics={topics} open={seg} setOpen={setSeg} />
       </Section>
 
       <Section
-        title={`언급된 질문 ${queries.length}개`}
+        title={seg ? `${segName(seg)} 언급된 질문 ${segQs.length}개` : `언급된 질문 ${queries.length}개`}
         aside={
-          <button
+          <>
+          {seg && <button onClick={() => setSeg(() => null)} className="btn-text">전체 보기</button>}
+          {segQs.length > 10 && <button
             onClick={() => setAllOpen((o) => !o)}
             className="btn-text inline-flex items-center gap-1"
           >
             {allOpen ? "접기" : "모두 보기"}
             <CaretDown size={12} weight="bold" className={`transition-transform duration-300 ease-[cubic-bezier(.32,.72,0,1)] ${allOpen ? "rotate-180" : ""}`} />
-          </button>
+          </button>}
+          </>
         }
       >
-        <QueryTable queries={queries} shown={shown} allOpen={allOpen} />
+        {segQs.length ? <QueryTable queries={segQs} shown={shown} allOpen={allOpen} />
+          : <p className="text-[14px] text-ink-2">이 구간에서 언급된 질문이 아직 없어요.</p>}
       </Section>
 
       <Section title="인용 도메인" aside={domains[0] && `${dateLabel(domains[0].d)} 답변`}>
