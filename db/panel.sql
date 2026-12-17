@@ -23,10 +23,10 @@ create index if not exists panel_member_q on public.panel_member (query_id);
 -- 같은 질문이 같은 날 두 번 들어가지 않게 (열린 행은 질문마다 하나)
 create unique index if not exists panel_member_open on public.panel_member (query_id) where until is null;
 
--- 다음 수집이 쓰는 배치 날짜: 수집은 매일 09:05 KST(00:05 UTC)에 그날 배치로 시작한다.
--- 09:00 KST 전이면 오늘 배치, 뒤면 내일 배치부터 반영한다.
+-- 다음 수집이 쓰는 배치 날짜: 수집은 매일 03:00 KST(18:00 UTC 전날)에 그날(한국 날짜) 배치로 시작한다.
+-- 03:00 KST(수집 시작) 전이면 오늘 배치, 뒤면 내일 배치부터 반영한다.
 create or replace function public.panel_next_day() returns date language sql stable as $$
-    select case when (now() at time zone 'Asia/Seoul')::time < time '09:00'
+    select case when (now() at time zone 'Asia/Seoul')::time < time '03:00'
                 then (now() at time zone 'Asia/Seoul')::date
                 else (now() at time zone 'Asia/Seoul')::date + 1 end
 $$;

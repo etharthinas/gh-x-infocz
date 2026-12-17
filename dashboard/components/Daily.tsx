@@ -1,6 +1,7 @@
 "use client";
 import { ArrowDown, ArrowUp, CaretDown, WarningCircle } from "@phosphor-icons/react";
 import { useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useSort } from "./Sort";
 import { valueLabel } from "@/lib/axes";
@@ -31,6 +32,19 @@ type Q = DailyData["queries"][number];
 
 const dateLabel = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8))}`;
 const WEEK = 7;
+
+// 날짜별 언급률(과 브랜드·구간 추세선)을 볼 기간. 고른 날짜에서 거슬러 센다
+const RANGES = [["1m", "1개월"], ["3m", "3개월"], ["6m", "6개월"], ["all", "전체"]] as const;
+type Range = (typeof RANGES)[number][0];
+const RANGE_DAYS: Record<Range, number> = { "1m": 30, "3m": 91, "6m": 182, all: Infinity };
+const isRange = (v: string | null): v is Range => !!v && v in RANGE_DAYS;
+const daysBefore = (d: string, n: number) => new Date(Date.parse(d) - n * 864e5).toISOString().slice(0, 10);
+// 고른 날짜·기간은 주소에 남긴다 (새로 고치거나 링크를 보내도 같은 화면)
+function setParam(k: string, v: string | null) {
+  const u = new URL(window.location.href);
+  if (v) u.searchParams.set(k, v); else u.searchParams.delete(k);
+  window.history.replaceState(null, "", u);
+}
 
 // 첫 측정일부터 마지막 측정일까지 하루도 빼지 않고 (빠진 날이 차트에 빈칸으로 보이게)
 function allDates(first: string, last: string) {
@@ -140,6 +154,11 @@ export function Daily({ data, topics }: { data: DailyData; topics: SegTopic[] })
     const m = params.get("seg")?.split(".")[0];
     return MARKETS.find((x) => x === m) ?? "all";
   });
+  // 지난 날을 골라 그날 기준으로 본다 (null = 가장 최근에 다 모은 날)
+  const [asOf, setAsOfRaw] = useState<string | null>(() => params.get("d"));
+  const [range, setRangeRaw] = useState<Range>(() => { const r = params.get("range"); return isRange(r) ? r : "1m"; });
+  const setAsOf = (d: string | null) => { setAsOfRaw(d); setParam("d", d); };
+  const setRange = (r: Range) => { setRangeRaw(r); setParam("range", r === "1m" ? null : r); };
   const setSeg = (f: (o: string | null) => string | null) => {
     const next = f(seg);
     setSegRaw(next);
@@ -150,10 +169,18 @@ export function Daily({ data, topics }: { data: DailyData; topics: SegTopic[] })
 
   // 지표는 다 모은 날(질문 90% 이상) 기준. 오늘처럼 모으는 중인 날은 따로 알린다
   const done = days.filter((x) => x.q >= PANEL * 0.9);
-  const last = done[done.length - 1] ?? days[days.length - 1], prev = done[done.length - 2];
-  const partial = days[days.length - 1] !== last ? days[days.length - 1] : null;
+  const latest = done[done.length - 1] ?? days[days.length - 1];
+  const last = done.find((x) => x.d === asOf) ?? latest;
+  const isLatest = last === latest;
+  const prev = done.filter((x) => x.d < last.d).at(-1);
+  const partial = days[days.length - 1] !== latest ? days[days.length - 1] : null;
   const dates = allDates(days[0].d, days[days.length - 1].d);
   const measured = new Set(days.map((x) => x.d));
+  // 화면에 보이는 기간: 고른 날짜(최근이면 모으는 중인 날까지)에서 기간만큼 거슬러
+  const end = isLatest ? dates[dates.length - 1] : last.d;
+  const from = range === "all" ? dates[0] : daysBefore(last.d, RANGE_DAYS[range] - 1);
+  const view = dates.filter((d) => d >= from && d <= end);
+  const viewMeasured = view.filter((d) => measured.has(d));
   const missing = dates.filter((d) => !measured.has(d));
   // 수집 점검: 평소 하루 인용은 수백 건이다. 답변 수의 절반도 안 되면 크롤러가 인용을 못 읽고 있다는 뜻
   const noCites = done.filter((x) => (citesByDay[x.d] ?? 0) < x.q * 0.5).map((x) => x.d);
@@ -177,22 +204,33 @@ export function Daily({ data, topics }: { data: DailyData; topics: SegTopic[] })
   const brandRows = pick(brands.rows, market)
     .map((r) => {
       const at = (d: string) => { const i = bi.get(d), n = i == null ? 0 : brands.n[market][i]; return n ? r.k[market][i!] / n : undefined; };
-      return { name: r.name, self: r.self, tracked: r.tracked, now: at(last.d) ?? 0, line: dates.filter((d) => measured.has(d)).map(at) };
+      return { name: r.name, self: r.self, tracked: r.tracked, now: at(last.d) ?? 0, line: viewMeasured.map(at) };
     })
     .sort((a, b) => b.now - a.now);
   const brandMax = Math.max(0, ...brandRows.flatMap((b) => b.line.map((v) => v ?? 0)));
 
   const segQs = seg ? queries.filter((q) => `${q.market}.${q.stage}` === seg) : queries;
-  const shown = dates.filter((d) => measured.has(d)).slice(-WEEK);
+  const shown = dates.filter((d) => measured.has(d) && d <= last.d).slice(-WEEK);
 
-  // 구간별 비교 창: 다 모은 날 중 최근 7일
-  const recent = done.slice(-WEEK).map((x) => x.d);
+  // 구간별 비교 창: 고른 날까지 다 모은 날 중 최근 7일
+  const recent = done.filter((x) => x.d <= last.d).slice(-WEEK).map((x) => x.d);
+  // 인용 도메인: 고른 날(인용을 못 읽은 날이면 그 전에 제대로 모은 날)
+  const domDay = [...new Set(domains.map((x) => x.d))].filter((d) => d <= last.d).at(-1);
+  const domList = domains.filter((x) => x.d === domDay);
 
   return (
     <div className="space-y-12">
-      <HeaderActions><span className="text-[13px] tabular-nums text-ink-2">
-            {partial ? `${dateLabel(partial.d)} 수집 중 ${partial.q}/${PANEL}` : `${dateLabel(last.d)} 측정`}
-          </span></HeaderActions>
+      <HeaderActions>
+        <span className="flex items-center gap-4 text-[13px] tabular-nums text-ink-2">
+          {partial && isLatest && <span>{dateLabel(partial.d)} 수집 중 {partial.q}/{PANEL}</span>}
+          <Link href="/metrics" className="btn-text">지표 설명</Link>
+          {!isLatest && <button type="button" onClick={() => setAsOf(null)} className="btn-text">최근으로</button>}
+          <select value={last.d} onChange={(e) => setAsOf(e.target.value === latest.d ? null : e.target.value)} aria-label="기준 날짜"
+            className="cursor-pointer bg-transparent pr-6 font-medium text-ink outline-none hover:text-accent">
+            {[...done].reverse().map((x) => <option key={x.d} value={x.d}>{dateLabel(x.d)} 측정</option>)}
+          </select>
+        </span>
+      </HeaderActions>
 
       {(noCites.length > 0 || noSearch.length > 0) && (
         <div className="flex items-start gap-2.5 text-[13px] leading-relaxed">
@@ -223,14 +261,15 @@ export function Daily({ data, topics }: { data: DailyData; topics: SegTopic[] })
       </StatRow>
 
       <div className="grid gap-12 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <Section title="날짜별 언급률" aside={base && <span className="tabular-nums">회색 띠 베이스라인 {pct(base.v)} ±{(band * 100).toFixed(1)}%p</span>}>
+        <Section title="날짜별 언급률" aside={<Seg label="기간" value={range} onChange={setRange} options={RANGES} />}>
           <LineChart
-            dates={dates}
+            dates={view}
             series={series}
             fmt={(v) => pct(v)}
             dateLabel={dateLabel}
             band={base ? { lo: Math.max(0, base.v - band), hi: base.v + band, mid: base.v } : undefined}
           />
+          {base && <p className="mt-2 text-[12px] tabular-nums text-ink-3">회색 띠 베이스라인 {pct(base.v)} ±{(band * 100).toFixed(1)}%p</p>}
         </Section>
 
         <Section title="브랜드별 언급률" aside={dateLabel(last.d)}>
@@ -252,7 +291,7 @@ export function Daily({ data, topics }: { data: DailyData; topics: SegTopic[] })
       </div>
 
       <Section title="구간별" aside={`최근 7일 ${dateLabel(recent[0])}–${dateLabel(recent[recent.length - 1])}, 베이스라인 대비`}>
-        <Segments segs={segments(segDays, segOct, recent, dates.filter((d) => measured.has(d)))} topics={topics} open={seg} setOpen={setSeg} />
+        <Segments segs={segments(segDays, segOct, recent, viewMeasured)} topics={topics} open={seg} setOpen={setSeg} />
       </Section>
 
       <Section
@@ -274,10 +313,10 @@ export function Daily({ data, topics }: { data: DailyData; topics: SegTopic[] })
           : <p className="text-[14px] text-ink-2">이 구간에서 언급된 질문이 아직 없어요.</p>}
       </Section>
 
-      <Section title="인용 도메인" aside={domains[0] && `${dateLabel(domains[0].d)} 답변`}>
-        {domains.length ? (
+      <Section title="인용 도메인" aside={domDay && `${dateLabel(domDay)} 답변`}>
+        {domList.length ? (
           <ol className="grid gap-x-10 sm:grid-cols-2 lg:grid-cols-3">
-            {domains.map((x, i) => (
+            {domList.map((x, i) => (
               <li key={x.domain} className="flex justify-between gap-3 border-b border-line py-2.5 text-[14px]">
                 <span className="flex min-w-0 items-center">
                   <span className="mr-3 tabular-nums text-ink-3">{i + 1}</span>

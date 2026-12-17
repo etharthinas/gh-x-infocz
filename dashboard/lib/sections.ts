@@ -12,7 +12,7 @@ export const SECTIONS: Section[] = [
 ];
 
 // 사이드바 아래에 고정
-export const FOOTER: Section = { key: "settings", href: "/blog/guide", label: "설정", tabs: [{ href: "/blog/guide", label: "작성 가이드" }, { href: "/blog/facts", label: "팩트 시트" }, { href: "/queries", label: "측정 질문" }, { href: "/competitors", label: "경쟁사" }] };
+export const FOOTER: Section = { key: "settings", href: "/blog/guide", label: "설정", tabs: [{ href: "/blog/guide", label: "작성 가이드" }, { href: "/blog/facts", label: "팩트 시트" }, { href: "/queries", label: "측정 질문" }, { href: "/competitors", label: "경쟁사" }, { href: "/metrics", label: "지표 설명" }] };
 
 const hit = (h: string, path: string) => (h === "/" ? path === "/" : path === h || path.startsWith(h + "/"));
 
