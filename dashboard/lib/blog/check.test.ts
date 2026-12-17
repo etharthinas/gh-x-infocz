@@ -178,3 +178,18 @@ test("external links belong in the references list; Infocz links may stay inline
   assert.deepEqual(externalInline(md), ["https://gartner.com/x"]);
   assert.deepEqual(externalInline(md.replace("[가트너](https://gartner.com/x)", "가트너")), []);
 });
+
+test("inblog checks run on originals only, and the meta keyword zone reads the inblog meta description", () => {
+  const ib = { title: "온톨로지란", description: "부제", meta_title: "온톨로지란", meta_description: "온톨로지 설명", slug: "what-is-ontology", tags: ["Insight"], cover_alt: "", cta_text: "" };
+  const keys = checkDraft(good, "blog_ko", undefined, undefined, undefined, ib).map((c) => c.key);
+  assert.ok(keys.includes("inblog_fields") && keys.includes("inblog_slug"));
+  assert.ok(!checkDraft(good, "naver", undefined, undefined, undefined, ib).some((c) => c.key.startsWith("inblog")));
+  assert.ok(!checkDraft(good, "blog_ko").some((c) => c.key.startsWith("inblog")), "no inblog fields, no inblog checks");
+  const bad = Object.fromEntries(checkDraft(good, "blog_ko", undefined, undefined, undefined, { ...ib, slug: "온톨로지", meta_title: "가".repeat(61) }).map((c) => [c.key, c.ok]));
+  assert.equal(bad.inblog_slug, false);
+  assert.equal(bad.inblog_fields, false);
+  const kw = [{ term: "온톨로지", tier: "core", role: "secondary", place: ["meta"], why: "", evidence: [] }] as unknown as Parameters<typeof checkDraft>[2];
+  const zone = (meta: string) => checkDraft(good, "blog_ko", kw, undefined, undefined, { ...ib, meta_description: meta }).find((c) => c.key === "kw_place")!;
+  assert.equal(zone("온톨로지 설명").ok, true);
+  assert.match(zone("다른 설명").detail, /메타 설명/);
+});

@@ -35,3 +35,9 @@ test("verify markers are highlighted without unescaping", () => {
   assert.equal((html.match(/<mark class="verify-flag">/g) ?? []).length, 2);
   assert.ok(!renderMd("[확인 필요: <b>x</b>]").includes("<b>"));
 });
+
+test("an Inblog subtitle replaces the frontmatter meta note under the H1", () => {
+  const html = renderMd(`---\ndescription: "옛 설명"\n---\n\n# 제목\n\n본문`, "새 <부제>");
+  assert.match(html, /<h1>제목<\/h1>\n?<p class="blog-meta">새 &lt;부제&gt;<\/p>/);
+  assert.ok(!html.includes("옛 설명"));
+});

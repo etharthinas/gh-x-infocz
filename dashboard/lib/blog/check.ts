@@ -1,4 +1,5 @@
 import { keywordHits, keywordRegex, type Keyword } from "./keywords.ts";
+import { inblogChecks, type Inblog } from "./inblog.ts";
 import { internalLinks } from "./links.ts";
 import type { Channel } from "./types";
 
@@ -44,7 +45,7 @@ export const KW_DENSITY = 3;
 
 // 가이드 9절 키워드 점검. 키워드 없는 옛 주제는 빈 배열(점검 안 함).
 // 자리: title = H1(LinkedIn은 첫 두 줄), lead = 첫 문단, h2 = 소제목, meta = frontmatter description(원본만), tags = 해시태그·태그 줄(네이버·LinkedIn만)
-export function keywordChecks(raw: string, channel: Channel, keywords: Keyword[] | undefined): Check[] {
+export function keywordChecks(raw: string, channel: Channel, keywords: Keyword[] | undefined, inblog?: Inblog | null): Check[] {
   if (!keywords?.length) return [];
   const { meta, body: md } = splitFrontmatter(raw);
   const { body } = measure(raw, channel);
@@ -57,7 +58,8 @@ export function keywordChecks(raw: string, channel: Channel, keywords: Keyword[]
   const zone: Partial<Record<Keyword["place"][number], string>> = {
     title, lead,
     ...(channel !== "linkedin" && { h2: lines.filter((l) => /^##\s/.test(l)).join("\n") }),
-    ...(!derived && meta && { meta: metaDescription(meta) ?? "" }),
+    // 메타 설명: 인블로그 항목이 있으면 그 메타 설명(없으면 부제), 옛 초안은 frontmatter description
+    ...(!derived && inblog ? { meta: inblog.meta_description || inblog.description } : !derived && meta ? { meta: metaDescription(meta) ?? "" } : {}),
     ...(derived && { tags: tagText }),
   };
   const zoneName: Record<string, string> = { title: "제목", lead: "첫 문단", h2: "소제목", meta: "메타 설명", tags: "태그" };
@@ -134,7 +136,7 @@ export function forbiddenNames(facts: string): string[] {
 }
 const nameRegex = (n: string) => new RegExp(`(?<![A-Za-z0-9])${n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![A-Za-z0-9])`, "g");
 
-export function checkDraft(raw: string, channel: Channel, keywords?: Keyword[], library?: string[], forbidden?: string[]): Check[] {
+export function checkDraft(raw: string, channel: Channel, keywords?: Keyword[], library?: string[], forbidden?: string[], inblog?: Inblog | null): Check[] {
   const md = splitFrontmatter(raw).body;
   const r = RULES[channel];
   const { body, size } = measure(raw, channel);
@@ -174,7 +176,8 @@ export function checkDraft(raw: string, channel: Channel, keywords?: Keyword[], 
     const bad = forbidden.filter((n) => nameRegex(n).test(md));
     out.push({ key: "product_names", label: "제품명 표기", ok: !bad.length, detail: bad.length ? `쓰지 않는 표기: ${bad.join(", ")}` : "" });
   }
-  return [...out, ...keywordChecks(raw, channel, keywords), ...linkChecks(raw, channel, library)];
+  const ib = channel === "blog_ko" || channel === "blog_en" ? inblogChecks(inblog) : [];
+  return [...out, ...ib, ...keywordChecks(raw, channel, keywords, inblog), ...linkChecks(raw, channel, library)];
 }
 
 // 가이드 8절 점검 항목. 자동 보완(runDraft)과 "점검 항목 고치기"가 같은 문구로 고쳐 달라고 한다
@@ -195,6 +198,8 @@ const RULE_TEXT: Record<string, string> = {
   kw_cover: "빠진 보조 키워드를 본문에 자연스럽게 넣는다. 억지로 넣을 자리가 없으면 소제목 하나를 그 질문으로 쓴다.",
   kw_place: "빠진 키워드를 배정된 자리(소제목·메타 설명·태그 등)에 넣는다. 문장이 어색해지면 다른 표현을 유지한다.",
   internal_links: "블로그 글 링크는 <related_posts> 목록의 URL로만 건다. 목록에 없는 블로그 주소는 링크를 지우고 글자만 남긴다. 링크가 없으면 맥락이 맞는 글 1~2개를 본문 문장 안에 [글 제목](URL)로 건다.",
+  inblog_fields: "글 맨 앞 frontmatter의 인블로그 항목을 기준에 맞춘다: title 60자, description(부제) 160자, meta_title 60자, meta_description 160자, cta_text 30자 이내, tags는 정해진 카테고리 1~3개. 빈 항목은 채운다.",
+  inblog_slug: "frontmatter의 slug를 영문 소문자·숫자·하이픈만 쓴 3~6단어로 고친다(예: ontology-based-ai-vs-rag).",
   kw_stuffing: "많이 반복된 키워드 일부를 대명사나 다른 표현으로 바꾼다. 제목·첫 문단·소제목의 키워드는 유지한다.",
 };
 

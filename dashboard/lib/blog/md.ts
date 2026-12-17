@@ -65,10 +65,11 @@ const guideMarked = new Marked(base, {
 
 export const renderGuide = (md: string) => guideMarked.parse(md, { async: false }) as string;
 
-export function renderMd(raw: string): string {
+// subtitle: 인블로그 부제(description). 있으면 인블로그 글처럼 제목 아래에 그대로 보인다. 없으면 옛 frontmatter의 메타 설명
+export function renderMd(raw: string, subtitle?: string | null): string {
   const { meta, body } = splitFrontmatter(raw);
   const desc = metaDescription(meta);
-  const note = desc ? `<p class="blog-meta">메타 설명: ${esc(desc)}</p>` : "";
+  const note = subtitle ? `<p class="blog-meta">${esc(subtitle)}</p>` : desc ? `<p class="blog-meta">메타 설명: ${esc(desc)}</p>` : "";
   const html = marked.parse(body, { async: false }) as string;
   // 메타 설명은 글 머리(H1) 바로 아래 부제 자리에 둔다
   const h1 = html.match(/^<h1[^>]*>[\s\S]*?<\/h1>\n?/);

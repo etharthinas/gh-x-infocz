@@ -2,6 +2,7 @@ import "server-only";
 import { getDoc, getGuide } from "./guide";
 import { numberedGuide } from "./guide-items";
 import type { Gap } from "./gaps";
+import { INBLOG_TAGS } from "./inblog-config";
 import type { Post } from "./links";
 import { CHANNEL_LABEL, deriveLang, TOPIC_LABEL, type Channel, type TopicSpec } from "./types";
 
@@ -61,6 +62,26 @@ const spec = ({ keywords, ...s }: TopicSpec) =>
 const briefRule = (s: TopicSpec) =>
   s.brief ? "주제의 brief는 인포시즈가 직접 준 자료다. 인포시즈 사실은 팩트 시트와 brief에 있는 것만 쓴다. 둘이 다르면 팩트 시트를 따른다." : "";
 const langRule = (c: Channel) => (c === "blog_en" ? "영문으로 쓴다." : "한국어로 쓴다.");
+// 인블로그(blog.infocz.ai) 발행 항목: 원본(국문·영문)은 본문과 같은 출력에 frontmatter로 함께 쓴다 (lib/blog/inblog.ts가 꺼내 저장)
+export function inblogRule(channel: Channel, mode: "write" | "keep" = "write") {
+  if (channel !== "blog_ko" && channel !== "blog_en") return "";
+  const en = channel === "blog_en";
+  return [
+    mode === "keep"
+      ? "글 맨 앞의 YAML frontmatter(--- 사이)는 인블로그 발행 항목이다. 출력에도 같은 키로 둔다. 요청이나 본문이 바뀐 만큼만 고치고, 아래 기준을 넘는 값은 기준에 맞게 고친다."
+      : "문서 맨 앞에 인블로그 발행 항목을 YAML frontmatter(--- 사이)로 쓴다. 키와 기준은 아래와 같다.",
+    `- title: 글 제목. H1과 같은 문장. 60자 이내.`,
+    `- description: 제목 아래 부제로 보이는 한 문장, 160자 이내. 첫 문단 답변을 요약한다.`,
+    `- meta_title: 검색 결과 제목, 60자 이내. 주 키워드를 앞쪽에 둔다.`,
+    `- meta_description: 검색 결과 설명, 160자 이내${en ? "" : "(120자 안팎 권장)"}. 주 키워드와 보조 키워드 하나를 넣는다. description과 같은 문장을 그대로 쓰지 않는다.`,
+    `- slug: 주소. 영문 소문자·숫자·하이픈만, 핵심 용어로 3~6단어(예: ontology-based-ai-vs-rag). 연도는 넣지 않는다.`,
+    `- tags: 인블로그 카테고리 1~3개. ${Object.keys(INBLOG_TAGS).join(", ")} 중에서만 고른다. 기술·시장 해설 글은 보통 Insight.`,
+    `- cover_alt: 대표 이미지(1200×630)에 무엇이 보이면 좋을지 한 문장. 이미지 대체 텍스트로도 쓴다. 125자 이내.`,
+    `- cta_text: 글 끝 버튼 문구, 30자 이내${en ? "(e.g. Talk to INFOCZ)" : "(예: 도입 상담 받기)"}.`,
+    `- 값은 큰따옴표로 감싼다. tags는 ["Insight"] 형식.${en ? " Write every value in English." : ""}`,
+  ].join("\n");
+}
+
 const OUTPUT_RULE = "출력은 완성된 마크다운 문서 하나만 쓴다. 문서 앞뒤에 설명·인사·메모를 붙이지 않는다.";
 
 // 서로 참조: 블로그에 실제로 있는 글만 후보로 준다. 후보 밖의 블로그 주소는 만들지 않는다
@@ -122,6 +143,7 @@ export function writePrompt(s: TopicSpec, channel: Channel, notes: string, posts
     briefRule(s),
     langRule(channel),
     relatedBlock(posts, channel),
+    inblogRule(channel),
     OUTPUT_RULE,
     spec(s),
     notesBlock(notes),
@@ -138,6 +160,7 @@ export function revisePrompt(s: TopicSpec, channel: Channel, prev: string, feedb
     briefRule(s),
     posts?.length && channel !== "linkedin" ? "블로그 글 링크는 아래 <related_posts>에 있는 URL만 쓴다. 목록에 없는 blog.infocz.ai 링크는 지운다." : "",
     relatedBlock(posts, channel) && "<related_posts>\n" + posts!.map((p) => `- ${p.title} | ${p.url}`).join("\n") + "\n</related_posts>",
+    inblogRule(channel, "keep"),
     OUTPUT_RULE,
     spec(s),
     "<draft>\n" + prev + "\n</draft>",
@@ -159,6 +182,7 @@ export function derivePrompt(s: TopicSpec, channel: Channel, source: string, fro
         ? "영문으로 쓴다. 직역하지 말고 미국 보안 실무자가 읽는 글로 다시 쓴다(가이드 6.4의 어휘·톤). [확인 필요: …]는 [verify: …]로 바꾼다."
         : "한국어로 쓴다. 직역하지 말고 국내 독자가 읽는 글로 다시 쓴다(가이드 3절 보이스). [verify: …]는 [확인 필요: …]로 바꾼다.")
       : en ? "영문으로 쓴다." : "한국어로 쓴다.",
+    inblogRule(channel),
     OUTPUT_RULE,
     spec(s),
     "<source>\n" + source + "\n</source>",

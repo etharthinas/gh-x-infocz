@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
 import { ChannelIcon } from "@/components/ChannelIcon";
+import { InblogPanel } from "@/components/InblogPanel";
+import type { Inblog } from "@/lib/blog/inblog";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Check } from "@/lib/blog/check";
 import { verifyFlags } from "@/lib/blog/check";
@@ -28,8 +30,9 @@ type Draft = {
   sources: { url: string; title: string }[]; feedback: string | null; checks: Check[]; notes: string | null;
   status: "writing" | "ready" | "approved" | "failed"; error: string | null; created_at: string; updated_at: string;
   trace: Trace | null; fixed: boolean; review: Review | null; manual: boolean; published_url: string | null; published_at: string | null;
+  inblog: Inblog | null; inblog_post_id: string | null; inblog_synced_at: string | null;
 };
-type Data = { topic: { id: string; status: string; spec: TopicSpec; error: string | null }; drafts: Draft[]; segment: { rate: number; n: number } | null };
+type Data = { topic: { id: string; status: string; spec: TopicSpec; error: string | null }; drafts: Draft[]; segment: { rate: number; n: number } | null; inblog_api?: boolean };
 const ORDER: Channel[] = ["blog_ko", "blog_en", "naver", "linkedin"];
 const DSTATUS = { writing: "작성 중", ready: "검토할 초안", approved: "발행 대기", failed: "실패" };
 
@@ -133,8 +136,13 @@ export function BlogTopic({ id }: { id: string }) {
                     <button disabled={busy} onClick={() => post({ action: "retry" })} className="mt-3 btn btn-line">다시 시도</button></div>
                 )}
                 {draft?.body_md && draft.status !== "writing" && (showTrace && draft.trace ? <TraceView body={draft.body_md} trace={draft.trace} />
-                  : <article className="prose-blog" dangerouslySetInnerHTML={{ __html: renderMd(draft.body_md) }} />)}
+                  : <article className="prose-blog" dangerouslySetInnerHTML={{ __html: renderMd(draft.body_md, draft.inblog?.description) }} />)}
               </div>
+              {ready && isOriginal && draft.body_md && (
+                <InblogPanel key={draft.id} draft={{ ...draft, body_md: draft.body_md }} apiEnabled={!!data.inblog_api} busy={busy} onError={setErr}
+                  onSave={(inblog) => post({ action: "inblog", inblog })}
+                  onPush={() => post({ action: "inblog_push" })} />
+              )}
               {draft?.notes && (
                 <details className={`mt-10 ${panel}`}>
                   <summary className="cursor-pointer font-semibold">조사 메모</summary>
@@ -200,6 +208,7 @@ export function BlogTopic({ id }: { id: string }) {
                 <button onClick={async () => { try { await navigator.clipboard.writeText(draft.body_md ?? ""); setCopied(true); setTimeout(() => setCopied(false), 1500); } catch { setErr("복사 실패"); } }}
                   className="btn-text">{copied ? "복사됨" : "마크다운 복사"}</button>
                 <Link href={`/blog/write/${draft.id}`} className="btn-text">직접 수정</Link>
+                {isOriginal && <a href="#inblog" className="btn-text">인블로그 항목</a>}
               </div>
               {isOriginal && (draft.status === "ready" || draft.status === "approved") && (
                 <div>
