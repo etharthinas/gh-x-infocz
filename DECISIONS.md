@@ -166,3 +166,10 @@ Numbers and decisions for the Infocz GEO project. Claude keeps this file.
 - Proof (`lib/blog/doc-md.test.ts`): on guide.md and facts.md, an untouched round trip is byte-identical; a full rewrite with no original gives the same guideItems, numberedGuide, renderGuide/renderMd HTML, docHeads and forbiddenNames, and the same text apart from blank lines. In the browser, editing one list item or one table cell changed exactly one line of the saved markdown (save intercepted, nothing written to the DB).
 - The editor loads only when 수정 is pressed (prefetched when the pointer enters the document): about 526 KB of JS, none of it in the page's first load.
 - Not kept: table column alignment (`:--`) and loose lists are rewritten as plain/tight when that block is edited; neither doc uses them today.
+
+## 마키나락스·인핸스 추가, 아고스 분리 (2026-12-17)
+
+- Jay: "경쟁사는 그리고 마키나락스랑 엔한스 를 추가해줘".
+- 마키나락스 was an alias of 아고스 (entity 25) from the initial setup. 778 of 아고스's 1,011 mentions were really 마키나락스. Fix: emptied 아고스's aliases, deleted the 778 rows whose answer doesn't contain "아고스", and added 마키나락스 (alias MakinaRocks, kr_ax, makinarocks.ai) as its own competitor. Then re-matched all answers for 마키나락스, 인핸스 and 아고스.
+- 엔한스 was added under its official Korean name 인핸스 (aliases Enhans and 엔한스, kr_ax, enhans.ai), since the answers write "인핸스(Enhans)". "인핸스드/인핸스먼트" appear in 0 answers, so the substring match doesn't overcount.
+- Mentions after the backfill: 마키나락스 789 answers, 인핸스 276, 아고스 233. 인포시즈's rank changed in 24 answers. Last 7 days, daily panel, weighted: 마키나락스 2.9%, 인핸스 0.87%, 아고스 0.17%. Both new competitors are tracked.
