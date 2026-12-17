@@ -8,15 +8,13 @@ import type { Channel } from "@/lib/blog/types";
 
 type Props = {
   draft: { id: string; channel: Channel; body_md: string; inblog: Inblog | null; inblog_post_id: string | null; inblog_synced_at: string | null };
-  apiEnabled: boolean;
   busy: boolean;
   onSave: (x: Inblog) => Promise<boolean>;
-  onPush: () => Promise<boolean>;
   onError: (m: string) => void;
 };
 
 // 인블로그 발행 항목: 칸마다 글자 수와 복사. 칸은 평소엔 글처럼 보이고, 누르면 고치고, 벗어나면 저장한다
-export function InblogPanel({ draft, apiEnabled, busy, onSave, onPush, onError }: Props) {
+export function InblogPanel({ draft, busy, onSave, onError }: Props) {
   const saved = normalizeInblog(draft.inblog) ?? { ...emptyInblog(), title: h1Of(draft.body_md) };
   const [x, setX] = useState<Inblog>(saved);
   const [copied, setCopied] = useState<string | null>(null);
@@ -54,15 +52,7 @@ export function InblogPanel({ draft, apiEnabled, busy, onSave, onPush, onError }
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <h2 className="text-[15px] font-semibold">인블로그</h2>
         <div className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-2">
-          {draft.inblog_post_id && draft.inblog_synced_at && (
-            <span className="text-[13px] text-ink-3">임시 저장 {new Date(draft.inblog_synced_at).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>
-          )}
           <button type="button" onClick={() => copy("html", inblogHtml(draft.body_md))} className="btn-text">{copied === "html" ? "복사됨" : "본문 HTML 복사"}</button>
-          {apiEnabled && (
-            <button type="button" disabled={busy || !x.title || !x.slug} onClick={onPush} className="btn btn-line">
-              {draft.inblog_post_id ? "인블로그 임시 글 갱신" : "인블로그에 임시 저장"}
-            </button>
-          )}
         </div>
       </div>
 

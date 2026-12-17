@@ -16,3 +16,4 @@ export const INBLOG_AUTHORS: Record<string, string> = {
 export const INBLOG_DEFAULT_AUTHOR = "인포시즈(INFOCZ)";
 
 export const INBLOG_API = "https://inblog.ai/api/v1";
+export const INBLOG_SITE = "https://blog.infocz.ai";

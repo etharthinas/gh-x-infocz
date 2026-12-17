@@ -1,11 +1,13 @@
 import "server-only";
 import { bsql } from "./db";
-import { inblogError, inblogRequest, isPublished, normalizeInblog } from "./inblog";
-import { INBLOG_API } from "./inblog-config";
+import { authorId, inblogError, inblogRequest, isPublished, normalizeInblog } from "./inblog";
+import { publishDraft } from "./posts";
+import { INBLOG_API, INBLOG_SITE } from "./inblog-config";
 import type { Channel } from "./types";
 
-// blog.infocz.ai는 실제 운영 블로그다. 여기서는 임시 저장(published: false)만 한다:
-// 새 글은 POST, 이미 보낸 글은 GET으로 발행 여부를 확인한 뒤 발행 전일 때만 PATCH. 발행·삭제 요청은 없다.
+// blog.infocz.ai는 실제 운영 블로그다. 본문은 임시 저장(published: false)으로만 보낸다:
+// 새 글은 POST, 이미 보낸 글은 GET으로 발행 여부를 확인한 뒤 발행 전일 때만 PATCH.
+// 발행은 사람이 화면에서 확인을 누를 때만 publishToInblog가 한다. 삭제 요청은 없다.
 export const inblogEnabled = () => !!process.env.INBLOG_API_KEY;
 
 type Row = { id: number; topic_id: number; channel: Channel; body_md: string | null; inblog: unknown; inblog_post_id: string | null };
@@ -22,7 +24,9 @@ const call = (path: string, init: { method: "GET" | "POST" | "PATCH"; body?: unk
     signal: AbortSignal.timeout(30_000),
   });
 
-export async function pushDraft(id: number): Promise<{ ok: true; post_id: string; created: boolean } | { ok: false; error: string; status: number }> {
+type Fail = { ok: false; error: string; status: number };
+
+export async function pushDraft(id: number): Promise<{ ok: true; post_id: string; created: boolean; slug: string; warning?: string } | Fail> {
   if (!inblogEnabled()) return { ok: false, error: "인블로그 API 키가 설정되지 않았어요", status: 400 };
   const [d] = await bsql<Row[]>`select id, topic_id, channel, body_md, inblog, inblog_post_id::text from blog.drafts where id = ${id}`;
   if (!d?.body_md) return { ok: false, error: "본문이 없어요", status: 409 };
@@ -55,5 +59,30 @@ export async function pushDraft(id: number): Promise<{ ok: true; post_id: string
   const newId = (body as { data?: { id?: string | number } })?.data?.id;
   if (newId == null) return { ok: false, error: "인블로그 응답에 글 id가 없어요", status: 502 };
   await bsql`update blog.drafts set inblog_post_id = ${String(newId)}, inblog_synced_at = now() where id = ${id}`;
-  return { ok: true, post_id: String(newId), created };
+  // 글 고치기(PATCH)는 작성자를 받지 않는다. 작성자는 따로 바꾼다(authors:write 권한이 필요)
+  let warning: string | undefined;
+  if (!created) {
+    const a = await call(`/posts/${encodeURIComponent(String(newId))}/authors`, {
+      method: "PATCH", body: { jsonapi: { version: "1.0" }, data: [{ type: "authors", id: authorId(x) }] },
+    });
+    if (!a.ok) warning = a.status === 401 || a.status === 403
+      ? "본문은 저장했지만 API 키에 작성자 변경 권한이 없어 작성자는 그대로예요. 인블로그 API 키에 authors:write를 켜 주세요."
+      : `본문은 저장했지만 작성자를 바꾸지 못했어요 (${inblogError(a.status, await json(a))})`;
+  }
+  return { ok: true, post_id: String(newId), created, slug: x.slug, warning };
+}
+
+// 최신 본문을 임시 저장한 뒤 바로 발행하고, 발행 주소를 대시보드 발행 기록에 남긴다
+export async function publishToInblog(id: number): Promise<{ ok: true; url: string; warning?: string } | Fail> {
+  const p = await pushDraft(id);
+  if (!p.ok) return p;
+  const r = await call(`/posts/${encodeURIComponent(p.post_id)}/publish`, {
+    method: "PATCH", body: { jsonapi: { version: "1.0" }, data: { type: "publish_action", attributes: { action: "publish" } } },
+  });
+  const body = await r.json().catch(() => null);
+  if (!r.ok) return { ok: false, error: inblogError(r.status, body), status: 502 };
+  const slug = (body as { data?: { attributes?: { slug?: string } } })?.data?.attributes?.slug || p.slug;
+  const url = `${INBLOG_SITE}/${slug}`;
+  await publishDraft(id, url);
+  return { ok: true, url, warning: p.warning };
 }

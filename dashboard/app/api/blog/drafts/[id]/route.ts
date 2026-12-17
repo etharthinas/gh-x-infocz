@@ -7,7 +7,7 @@ import { queueDraft, retrace, startDraft, startRefresh } from "@/lib/blog/run";
 import { library, publishDraft, unpublishDraft } from "@/lib/blog/posts";
 import { deriveLang, type Channel } from "@/lib/blog/types";
 import { isInblogChannel, normalizeInblog, type Inblog } from "@/lib/blog/inblog";
-import { pushDraft } from "@/lib/blog/inblog-api";
+import { publishToInblog, pushDraft } from "@/lib/blog/inblog-api";
 
 export const maxDuration = 300;
 
@@ -22,6 +22,7 @@ type Body =
   | { action: "edit"; body_md: string }
   | { action: "inblog"; inblog: Inblog }
   | { action: "inblog_push" }
+  | { action: "inblog_publish" }
   | { action: "publish"; url: string }
   | { action: "unpublish" };
 
@@ -138,10 +139,17 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       }
     }
     case "inblog_push": {
-      // 인블로그에 임시 저장(발행하지 않음). INBLOG_API_KEY가 없으면 화면에 버튼이 없다
+      // 인블로그에 임시 저장(발행하지 않음)
       if (!isInblogChannel(d.channel)) return bad("인블로그 항목은 원본에만 있어요");
       if (!["ready", "approved"].includes(d.status)) return bad("draft not ready", 409);
       const r = await pushDraft(id);
+      return r.ok ? NextResponse.json(r) : bad(r.error, r.status);
+    }
+    case "inblog_publish": {
+      // 인블로그에 바로 발행(화면에서 확인을 거친 뒤에만 온다)
+      if (!isInblogChannel(d.channel)) return bad("인블로그 항목은 원본에만 있어요");
+      if (!["ready", "approved"].includes(d.status)) return bad("draft not ready", 409);
+      const r = await publishToInblog(id);
       return r.ok ? NextResponse.json(r) : bad(r.error, r.status);
     }
     case "publish": {

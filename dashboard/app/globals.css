@@ -94,8 +94,9 @@
   .tbl th { padding: 0 12px 8px; font-size: 12px; font-weight: 400; color: var(--ink-3); text-align: left; white-space: nowrap; border-bottom: 1px solid var(--line); }
   .tbl td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
   .tbl tr:last-child td { border-bottom: 0; }
-  .tbl :is(th, td):first-child { padding-left: 0; }
-  .tbl :is(th, td):last-child { padding-right: 0; }
+  /* 줄 바탕(선택, 우리 회사)이 칸 끝에 딱 붙지 않게 양 끝도 안쪽 여백을 둔다 */
+  .tbl :is(th, td):first-child { padding-left: 16px; }
+  .tbl :is(th, td):last-child { padding-right: 16px; }
   .tbl .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
   /* 숫자 칸은 내용 폭만 잡고(글자 칸이 남는 폭을 가져간다) 옆 칸과 넉넉히 띄운다. 머리글도 같은 쪽으로 붙는다 */
   .tbl:not(:has(colgroup)):not(.table-fixed) .num { width: 1%; }
