@@ -175,3 +175,9 @@ Numbers and decisions for the Infocz GEO project. Claude keeps this file.
 - 마키나락스 was an alias of 아고스 (entity 25) from the initial setup. 778 of 아고스's 1,011 mentions were really 마키나락스. Fix: emptied 아고스's aliases, deleted the 778 rows whose answer doesn't contain "아고스", and added 마키나락스 (alias MakinaRocks, kr_ax, makinarocks.ai) as its own competitor. Then re-matched all answers for 마키나락스, 인핸스 and 아고스.
 - 엔한스 was added under its official Korean name 인핸스 (aliases Enhans and 엔한스, kr_ax, enhans.ai), since the answers write "인핸스(Enhans)". "인핸스드/인핸스먼트" appear in 0 answers, so the substring match doesn't overcount.
 - Mentions after the backfill: 마키나락스 789 answers, 인핸스 276, 아고스 233. 인포시즈's rank changed in 24 answers. Last 7 days, daily panel, weighted: 마키나락스 2.9%, 인핸스 0.87%, 아고스 0.17%. Both new competitors are tracked.
+
+## Splunk 언급률 점검 (2026-12-17)
+
+- Jay: "splunk 이게 왤케 높지? 질문에 그 회사 이름이 너무 많이 들어가는건 아니지?" Daily panel, Claude, every answer up to 12/17 (2,334), weighted by PANEL_WEIGHT.
+- Splunk is named in only 3 of 150 questions (1% of weight each). Its rate is 13.0%, or 10.8% without those 3 questions. 19% of its mentions come from them, so it stays first either way. By market, without named questions: us_security 22.3%, kr_security 12.2%, kr_ax 0. Claude names it as the default SIEM in security answers.
+- Brands that naming really does inflate: Neo4j 12.9% → 6.3% (named in 32 questions, 55% of its mentions), 한화 8.2% → 2.7% (16 questions, 70%), 팔란티어 8.3% → 6.1%, AWS 10.4% → 7.7%. Not changed in the dashboard; open question whether the brand ranking should leave out questions that name the brand.
