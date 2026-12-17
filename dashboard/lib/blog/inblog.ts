@@ -14,12 +14,13 @@ export type Inblog = {
   tags: string[];           // 카테고리 이름 1~3개 (인블로그 태그)
   cover_alt: string;        // 대표 이미지 설명
   cta_text: string;         // 글 끝 버튼 문구 (30자 이내 권장)
+  author: string;           // 작성자 이름 (inblog-config.ts INBLOG_AUTHORS의 키)
 };
 
 export const INBLOG_CHANNELS: Channel[] = ["blog_ko", "blog_en"];
 export const isInblogChannel = (c: Channel) => INBLOG_CHANNELS.includes(c);
 
-type TextKey = Exclude<keyof Inblog, "tags">;
+type TextKey = Exclude<keyof Inblog, "tags" | "author">;
 // 화면 순서와 기준. max는 넘으면 점검 실패, required는 비면 실패
 export const INBLOG_FIELDS: { key: TextKey; label: string; max: number; required: boolean }[] = [
   { key: "title", label: "제목", max: 60, required: true },
@@ -37,7 +38,7 @@ export const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 // 글자 수: 화면과 점검이 같은 기준(코드 포인트)으로 센다
 export const len = (s: string) => [...s].length;
 
-export const emptyInblog = (): Inblog => ({ title: "", description: "", meta_title: "", meta_description: "", slug: "", tags: [], cover_alt: "", cta_text: "" });
+export const emptyInblog = (): Inblog => ({ title: "", description: "", meta_title: "", meta_description: "", slug: "", tags: [], cover_alt: "", cta_text: "", author: INBLOG_DEFAULT_AUTHOR });
 
 // 저장된 값(jsonb)이나 요청 본문을 Inblog로 맞춘다. 모르는 키는 버리고 문자열은 다듬는다
 export function normalizeInblog(x: unknown): Inblog | null {
@@ -52,6 +53,7 @@ export function normalizeInblog(x: unknown): Inblog | null {
   const canon = (t: string) => Object.keys(INBLOG_TAGS).find((k) => k.toLowerCase() === t.toLowerCase()) ?? t;
   if (Array.isArray(o.tags)) out.tags = [...new Set(o.tags.filter((t): t is string => typeof t === "string").map((t) => canon(t.trim())).filter(Boolean))];
   out.slug = out.slug.toLowerCase();
+  if (typeof o.author === "string" && o.author in INBLOG_AUTHORS) out.author = o.author;
   return out;
 }
 
@@ -235,6 +237,9 @@ export function faqItems(raw: string): { q: string; a: string }[] {
 
 const ORG = { "@type": "Organization", name: "INFOCZ", alternateName: "인포시즈", url: "https://www.infocz.co.kr" };
 
+// 회사 계정이면 회사, 사람이면 그 사람 이름("유혜진 | Brand Manager" → 유혜진)
+const authorLd = (a: string) => a === INBLOG_DEFAULT_AUTHOR ? ORG : { "@type": "Person", name: a.split("|")[0].trim() };
+
 export function inblogJsonLd(x: Inblog, raw: string, lang: "ko" | "en"): object[] {
   const post: Record<string, unknown> = {
     "@context": "https://schema.org",
@@ -242,7 +247,7 @@ export function inblogJsonLd(x: Inblog, raw: string, lang: "ko" | "en"): object[
     headline: x.title,
     description: x.meta_description || x.description,
     inLanguage: lang === "en" ? "en-US" : "ko-KR",
-    author: ORG,
+    author: authorLd(x.author),
     publisher: ORG,
   };
   if (x.tags.length) post.keywords = x.tags.join(", ");
@@ -255,7 +260,7 @@ export function inblogJsonLd(x: Inblog, raw: string, lang: "ko" | "en"): object[
   }];
 }
 
-// ---- 인블로그 API 요청 본문 (JSON:API). 언제나 임시 저장(published: false), 발행·삭제 요청은 만들지 않는다 ----
+// ---- 인블로그 API 요청 본문 (JSON:API). 본문은 언제나 임시 저장(published: false)으로 보내고, 발행은 따로 요청한다 ----
 
 type Rel<T extends string> = { data: { type: T; id: string }[] };
 export type InblogRequest = {
@@ -292,13 +297,15 @@ export function inblogRequest(x: Inblog, raw: string, lang: "ko" | "en"): Inblog
       attributes,
       relationships: {
         ...(tagIds.length ? { tags: { data: tagIds.map((id) => ({ type: "tags" as const, id })) } } : {}),
-        authors: { data: [{ type: "authors", id: INBLOG_AUTHORS[INBLOG_DEFAULT_AUTHOR] }] },
+        authors: { data: [{ type: "authors", id: authorId(x) }] },
       },
     },
   };
 }
 
 // 인블로그에서 이미 발행된 글인지 (GET /posts/{id} 응답). 발행된 글은 덮어쓰지 않는다
+export const authorId = (x: Inblog) => INBLOG_AUTHORS[x.author] ?? INBLOG_AUTHORS[INBLOG_DEFAULT_AUTHOR];
+
 export function isPublished(body: unknown): boolean {
   const a = (body as { data?: { attributes?: { published?: boolean; published_at?: string | null } } })?.data?.attributes;
   return !!a && (a.published === true || !!a.published_at);

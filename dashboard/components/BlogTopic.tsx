@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { ChannelIcon } from "@/components/ChannelIcon";
 import { InblogPanel } from "@/components/InblogPanel";
-import type { Inblog } from "@/lib/blog/inblog";
+import { emptyInblog, h1Of, normalizeInblog, type Inblog } from "@/lib/blog/inblog";
+import { INBLOG_AUTHORS, INBLOG_DEFAULT_AUTHOR } from "@/lib/blog/inblog-config";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { Check } from "@/lib/blog/check";
 import { verifyFlags } from "@/lib/blog/check";
@@ -80,6 +81,7 @@ export function BlogTopic({ id }: { id: string }) {
       const j = await r.json().catch(() => ({}));
       if (!r.ok) { setErr(j.error ?? "요청 실패"); await load(); return false; }
       const fresh = await load();
+      if (j.warning) setErr(j.warning);
       if (j.draft_id) {
         const nid = String(j.draft_id);
         const d = fresh?.drafts.find((x) => x.id === nid);
@@ -100,8 +102,51 @@ export function BlogTopic({ id }: { id: string }) {
   const panel = "border-t border-line pt-5 font-sans text-[13px] leading-relaxed text-ink";
   const ready = draft && (draft.status === "ready" || draft.status === "approved");
 
+  // 인블로그 작성자, 임시 저장, 발행: 어떤 상태든 오른쪽 위에 보이고, 못 쓰는 때는 이유를 띄운다
+  const ib = normalizeInblog(draft?.inblog);
+  const canEdit = !!(draft?.body_md && isOriginal && ready && !draft.published_url);
+  const author = ib?.author ?? INBLOG_DEFAULT_AUTHOR;
+  const blocked = !draft || !draft.body_md ? "초안이 아직 없어요"
+    : !isOriginal ? "인블로그에는 국문, 영문 원본만 올라가요"
+    : !ready ? "초안이 다 쓰이면 쓸 수 있어요"
+    : !data.inblog_api ? "인블로그 API 키가 설정되지 않았어요"
+    : !ib?.title || !ib.slug ? "아래 인블로그 항목에서 제목과 슬러그를 먼저 채워 주세요"
+    : null;
+  const publishInblog = async () => {
+    if (!draft || !ib) return;
+    if (!window.confirm(`blog.infocz.ai에 바로 발행할까요?\n\n${ib.title}\n작성자 ${author}`)) return;
+    await post({ action: "inblog_publish" });
+  };
+
   return (
     <div>
+      <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-2 pt-4 font-sans text-[13px]">
+        {draft?.inblog_synced_at && !draft.published_url && (
+          <span className="text-ink-3">임시 저장 {new Date(draft.inblog_synced_at).toLocaleString("ko-KR", { month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit" })}</span>
+        )}
+        <label className="flex items-center gap-1.5 text-ink-3">
+          작성자
+          <select value={author} disabled={!canEdit || busy} aria-label="인블로그 작성자"
+            onChange={(e) => draft?.body_md && post({ action: "inblog", inblog: { ...(ib ?? { ...emptyInblog(), title: h1Of(draft.body_md) }), author: e.target.value } })}
+            className="cursor-pointer bg-transparent pr-1 font-medium text-ink outline-none hover:text-accent disabled:cursor-default disabled:opacity-50">
+            {Object.keys(INBLOG_AUTHORS).map((a) => <option key={a} value={a}>{a}</option>)}
+          </select>
+        </label>
+        {draft?.published_url ? (
+          <a href={draft.published_url} target="_blank" rel="noreferrer" className="btn btn-line">발행된 글 보기</a>
+        ) : (
+          <>
+            <span title={blocked ?? undefined}>
+              <button type="button" disabled={!!blocked || busy} onClick={() => post({ action: "inblog_push" })} className="btn btn-line">
+                {draft?.inblog_post_id ? "임시 저장 갱신" : "임시 저장"}
+              </button>
+            </span>
+            <span title={blocked ?? undefined}>
+              <button type="button" disabled={!!blocked || busy} onClick={publishInblog} className="btn btn-primary">발행</button>
+            </span>
+          </>
+        )}
+      </div>
       {err && <p role="alert" className="mt-4 text-[14px] text-red-600 dark:text-red-400">{err}</p>}
       <div className="mt-6 grid grid-cols-1 gap-10 xl:grid-cols-[minmax(0,720px)_280px] xl:justify-center">
         {/* 글 영역: blog.infocz.ai 글 화면처럼 보이게 한다 */}
@@ -139,9 +184,8 @@ export function BlogTopic({ id }: { id: string }) {
                   : <article className="prose-blog" dangerouslySetInnerHTML={{ __html: renderMd(draft.body_md, draft.inblog?.description) }} />)}
               </div>
               {ready && isOriginal && draft.body_md && (
-                <InblogPanel key={draft.id} draft={{ ...draft, body_md: draft.body_md }} apiEnabled={!!data.inblog_api} busy={busy} onError={setErr}
-                  onSave={(inblog) => post({ action: "inblog", inblog })}
-                  onPush={() => post({ action: "inblog_push" })} />
+                <InblogPanel key={draft.id} draft={{ ...draft, body_md: draft.body_md }} busy={busy} onError={setErr}
+                  onSave={(inblog) => post({ action: "inblog", inblog })} />
               )}
               {draft?.notes && (
                 <details className={`mt-10 ${panel}`}>

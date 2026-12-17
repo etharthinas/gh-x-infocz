@@ -17,6 +17,7 @@ const fields: Inblog = {
   tags: ["Insight"],
   cover_alt: "설비와 문서가 선으로 이어진 지식 그래프 그림",
   cta_text: "도입 상담 받기",
+  author: "인포시즈(INFOCZ)",
 };
 
 const md = [
@@ -163,6 +164,10 @@ test("request body matches the Inblog OpenAPI create schema", () => {
   const noCta = inblogRequest({ ...fields, cta_text: "", tags: ["Tech"] }, md, "ko");
   assert.ok(!("cta_text" in noCta.data.attributes), "empty optional fields are left out");
   assert.ok(!noCta.data.relationships.tags, "unknown categories send no tag relationship");
+  const person = inblogRequest({ ...fields, author: "오솔 | Brand Lead" }, md, "ko");
+  assert.equal(person.data.relationships.authors.data[0].id, "e4566d7c-aead-4fcc-99b8-271dd11b2ad4");
+  assert.deepEqual((person.data.attributes.custom_scripts.json_ld_script[0] as { author: object }).author, { "@type": "Person", name: "오솔" });
+  assert.equal(normalizeInblog({ ...fields, author: "없는 사람" })!.author, "인포시즈(INFOCZ)", "unknown authors fall back to the company");
 });
 
 test("isPublished reads published and published_at", () => {
@@ -178,12 +183,20 @@ test("409 slug conflict has a plain Korean message", () => {
 });
 
 // 실제 운영 블로그: 발행·삭제 요청은 코드 어디에도 없어야 한다
-test("no publish or delete paths in the Inblog code", () => {
+// 발행은 사람이 확인을 누른 뒤의 publishToInblog 한 곳에서만, 삭제와 발행 취소는 어디서도 하지 않는다
+test("no delete or unpublish, and publish only in publishToInblog", () => {
   for (const f of ["inblog.ts", "inblog-api.ts", "inblog-config.ts"]) {
     const src = readFileSync(fileURLToPath(new URL(`./${f}`, import.meta.url)), "utf8");
     assert.ok(!/["'`]DELETE["'`]/i.test(src), `${f}: DELETE`);
-    assert.ok(!/\/publish\b/.test(src), `${f}: /publish`);
+    assert.ok(!/unpublish|schedule/.test(src), `${f}: unpublish/schedule`);
     assert.ok(!/published\s*:\s*true/.test(src), `${f}: published: true`);
+    const calls = src.match(/\/publish\b/g) ?? [];
+    if (f !== "inblog-api.ts") assert.equal(calls.length, 0, `${f}: /publish`);
+    else {
+      assert.equal(calls.length, 1, "one publish call");
+      const fn = src.slice(src.indexOf("export async function publishToInblog"));
+      assert.ok(fn.includes("/publish`"), "the publish call is inside publishToInblog");
+    }
   }
   const r = inblogRequest(fields, md, "ko");
   assert.equal(r.data.attributes.published, false);
