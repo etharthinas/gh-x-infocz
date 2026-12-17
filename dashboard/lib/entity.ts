@@ -1,5 +1,5 @@
 import "server-only";
-import { cacheLife } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
 import { sql } from "./db";
 import { PW } from "./panel";
 
@@ -10,19 +10,34 @@ const B = "f.batch like 'panel-%'";
 const all = <T>(text: string, params: unknown[] = []) => sql.unsafe(text, params as never[]) as unknown as Promise<T[]>;
 const plain = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 
-export type EntityRow = { name: string; role: string; domains: string[]; k: number; n: number; rank: number | null; v: number };
+// 시장별(all = 전체) 언급 답변 수 k, 답변 수 n, 가중 언급률 v, 언급될 때 순위 rank
+export type EntityStat = { k: number; n: number; rank: number | null; v: number };
+export type EntityRow = EntityStat & { name: string; role: string; domains: string[]; by: Record<string, EntityStat> };
 export type Named = { name: string; role: string; k: number };
 
 export async function loadEntities(): Promise<EntityRow[]> {
   "use cache: remote";
   cacheLife({ stale: 300, revalidate: 1800, expire: 86400 });
-  return plain(await all<EntityRow>(`with ${PW}, b as (select response_id, coalesce(pw.w, 1) w from dash.response_fact f left join pw using (query_id, batch) where ${B}),
+  cacheTag("entities");
+  // 시장별과 전체(mk = 'all')를 한 번에. 시장을 고르면 그 시장 답변 안에서의 가중 언급률
+  const rows = await all<EntityStat & { name: string; role: string; domains: string[]; mk: string }>(`with ${PW},
+      b as (select response_id, f.market, coalesce(pw.w, 1) w from dash.response_fact f left join pw using (query_id, batch) where ${B}),
+      t as (select coalesce(market, 'all') mk, count(*)::int n, sum(w) w from b group by grouping sets ((market), ())),
       m as (select d.name, d.response_id, min(d.rank) rank from dash.mention_detail d where d.response_id in (select response_id from b) group by 1, 2),
-      g as (select m.name, count(*)::int k, sum(b.w) kw, (sum(b.w * m.rank) filter (where m.rank is not null) / nullif(sum(b.w) filter (where m.rank is not null), 0))::float8 rank
-            from m join b using (response_id) group by 1)
-    select e.name, e.role, e.domains, coalesce(g.k, 0) k, (select count(*)::int from b) n, g.rank,
-           (coalesce(g.kw, 0) / (select sum(w) from b))::float8 v
-    from dash.entity e left join g using (name) order by (e.role = 'self') desc, v desc, e.name`));
+      g as (select m.name, coalesce(b.market, 'all') mk, count(*)::int k, sum(b.w) kw,
+                   (sum(b.w * m.rank) filter (where m.rank is not null) / nullif(sum(b.w) filter (where m.rank is not null), 0))::float8 rank
+            from m join b using (response_id) group by grouping sets ((m.name, b.market), (m.name)))
+    select e.name, e.role, e.domains, t.mk, coalesce(g.k, 0) k, t.n, g.rank, (coalesce(g.kw, 0) / t.w)::float8 v
+    from dash.entity e cross join t left join g on g.name = e.name and g.mk = t.mk
+    order by (e.role = 'self') desc, t.mk = 'all' desc, v desc, e.name`);
+  const out = new Map<string, EntityRow>();
+  for (const { mk, name, role, domains, ...st } of rows) {
+    const r = out.get(name) ?? { name, role, domains, k: 0, n: 0, rank: null, v: 0, by: {} };
+    r.by[mk] = st;
+    if (mk === "all") Object.assign(r, st);
+    out.set(name, r);
+  }
+  return plain([...out.values()]);
 }
 
 export type Entity = {

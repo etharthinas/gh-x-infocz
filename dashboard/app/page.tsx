@@ -1,7 +1,8 @@
-import { cacheLife } from "next/cache";
+import { cacheLife, cacheTag } from "next/cache";
 import { connection } from "next/server";
 import { Suspense } from "react";
 import { Daily, type DailyData } from "@/components/Daily";
+import { brandTable } from "@/lib/brands";
 import { sql } from "@/lib/db";
 import { bsql } from "@/lib/blog/db";
 import type { SegRow, SegTopic } from "@/components/Segments";
@@ -23,10 +24,14 @@ function run<T>(text: string) {
 async function load(): Promise<DailyData> {
   "use cache: remote";
   cacheLife({ stale: 300, revalidate: 1800, expire: 86400 });
+  cacheTag("entities"); // 설정 > 경쟁사에서 추적·등록을 바꾸면 비운다
   // 두 번에 나눠 돌린다 (풀 3개). 패널은 언급이 잦은 층을 일부러 많이 뽑았으므로 모든 비율(언급률·자사 인용률·순위·브랜드)을
   // 층 가중치로 환산해 전체 1,601개 질문 기준으로 낸다. 가중치 없이 내면 인포시즈가 부풀려진다 (12/14: 그대로 2위, 환산하면 14위)
   const W = panelWeights("w");
-  const weights = await run<{ id: number; w: number }>(`select query_id::int as id, w from dash.panel_w where batch = 'baseline-2026-10'`);
+  const [weights, ents] = await Promise.all([
+    run<{ id: number; w: number }>(`select query_id::int as id, w from dash.panel_w where batch = 'baseline-2026-10'`),
+    run<{ name: string; role: string; tracked: boolean; markets: string[] }>(`select name, role, tracked, markets from dash.entity where role in ('self', 'competitor')`),
+  ]);
   const W8: Record<number, number> = Object.fromEntries(weights.map((r) => [r.id, r.w]));
   const [days, baseRows, queries] = await Promise.all([
     run<DailyData["days"][number]>(`with ${W}
@@ -52,14 +57,12 @@ async function load(): Promise<DailyData> {
       order by sum(p.v) desc, b.v desc nulls last`),
   ]);
   const [brands, domains, cites] = await Promise.all([
-    run<{ d: string; name: string; role: string; v: number }>(`with ${W},
-           r as (select response_id, substr(batch, 7) as d, coalesce(w.w, 1) as w from dash.response_fact left join w using (query_id, batch) where ${P}),
-           m as (select distinct response_id, name, role from dash.brand_mention where response_id in (select response_id from r)),
-           t as (select d, sum(w) as n from r group by 1),
-           top as (select m.name from m join r using (response_id) group by m.name, m.role order by (m.role = 'self') desc, sum(r.w) desc limit 9)
-      select r.d, m.name, m.role, sum(r.w) / t.n as v
-      from r join m using (response_id) join t using (d)
-      where m.name in (select name from top) group by 1, 2, 3, t.n order by 1`),
+    // 브랜드: 날짜 × 시장(과 전체)별로 업체가 나온 답변의 가중 합. 시장을 고르면 그 시장 답변 안의 가중 언급률이 된다
+    run<{ d: string; mk: string; name: string; k: number }>(`with ${W},
+           r as (select response_id, market, substr(batch, 7) as d, coalesce(w.w, 1) as w from dash.response_fact left join w using (query_id, batch) where ${P}),
+           m as (select distinct response_id, name from dash.brand_mention where response_id in (select response_id from r))
+      select r.d, coalesce(r.market, 'all') as mk, m.name, sum(r.w) as k
+      from r join m using (response_id) group by grouping sets ((r.d, r.market, m.name), (r.d, m.name))`),
     run<{ domain: string; k: number; own: boolean; d: string }>(`
       select c.domain, count(*)::int as k, bool_or(c.is_infocz) as own, substr(max(f.batch), 7) as d
       from dash.citation_detail c join dash.response_fact f using (response_id)
@@ -75,7 +78,7 @@ async function load(): Promise<DailyData> {
       where f.${P} group by 1 order by 1`),
   ]);
   // 구간(시장 × 단계)별: 날짜마다 가중 합과 가중 제곱합, 10월 Claude 같은 질문. 화면이 최근 7일을 묶고 유효 표본 수로 우연의 폭을 잰다
-  const [segDays, segOct] = await Promise.all([
+  const [segDays, segOct, brandN] = await Promise.all([
     run<SegRow & { d: string }>(`with ${W}
       select market, stage, substr(batch, 7) as d, sum(coalesce(w.w, 1) * mentioned::int) as k,
         sum(coalesce(w.w, 1)) as w, sum(coalesce(w.w, 1) ^ 2) as w2
@@ -84,6 +87,8 @@ async function load(): Promise<DailyData> {
       select market, stage, sum(coalesce(w.w, 1) * mentioned::int) as k, sum(coalesce(w.w, 1)) as w, sum(coalesce(w.w, 1) ^ 2) as w2
       from dash.response_fact left join w using (query_id, batch)
       where batch = 'baseline-2026-10' and engine = 'claude' and ${IDS} group by 1, 2`),
+    run<{ d: string; mk: string; n: number }>(`with ${W} select substr(batch, 7) as d, coalesce(market, 'all') as mk, sum(coalesce(w.w, 1)) as n
+      from dash.response_fact left join w using (query_id, batch) where ${P} group by grouping sets ((1, market), (1))`),
   ]);
   const bn = baseRows.reduce((a, r) => a + r.n, 0);
   let num = 0, den = 0;
@@ -92,7 +97,8 @@ async function load(): Promise<DailyData> {
   const base = den ? { n: bn, v: num / den } : undefined;
   const citesByDay = Object.fromEntries(cites.map((c) => [c.d, c.k]));
   const searchByDay = Object.fromEntries(cites.map((c) => [c.d, c.s]));
-  return JSON.parse(JSON.stringify({ weights: weights.map((r) => r.w), days, base, queries, brands, domains, citesByDay, searchByDay, segDays, segOct }));
+  const brandData = brandTable(days.map((x) => x.d), brands, brandN, ents);
+  return JSON.parse(JSON.stringify({ weights: weights.map((r) => r.w), days, base, queries, brands: brandData, domains, citesByDay, searchByDay, segDays, segOct }));
 }
 
 // 빌드 때 미리 그리지 않는다 (무거운 쿼리가 빌드 워커끼리 커넥션 풀을 다투다 시간 초과). 요청 때 그리고 결과는 위 캐시가 30분 잡는다.

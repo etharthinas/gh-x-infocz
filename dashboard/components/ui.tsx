@@ -64,3 +64,13 @@ export function UnderTabs<T extends string>({ value, items, onChange }: { value:
     </div>
   );
 }
+
+// 켜고 끄는 스위치. 누르면 바로 저장한다 (저장 버튼 없음)
+export function Switch({ on, onChange, label, disabled }: { on: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
+  return (
+    <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => onChange(!on)}
+      className={`relative inline-flex h-[18px] w-[30px] shrink-0 items-center rounded-full transition-colors duration-200 disabled:opacity-45 ${on ? "bg-accent" : "bg-ink-3/35"}`}>
+      <span className={`size-[14px] rounded-full bg-white shadow-sm transition-transform duration-300 ease-[cubic-bezier(.32,.72,0,1)] ${on ? "translate-x-[14px]" : "translate-x-[2px]"}`} />
+    </button>
+  );
+}

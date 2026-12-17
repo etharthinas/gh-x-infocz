@@ -1,5 +1,5 @@
 // 사이드바 메뉴와 그 안의 탭. 같은 데이터를 다른 각도로 보는 화면은 한 메뉴의 탭으로 묶는다.
-// 매주 하는 일(현황 → 글 작업 → 분석)이 위에, 가끔 고치는 기준(작성 가이드·팩트 시트·측정 질문)은 아래 "설정"에 둔다
+// 매주 하는 일(현황 → 글 작업 → 분석)이 위에, 가끔 고치는 기준(작성 가이드, 팩트 시트, 측정 질문, 경쟁사)은 아래 "설정"에 둔다
 export type Tab = { href: string; label: string };
 export type SectionKey = "status" | "blog" | "analysis" | "settings";
 export type Section = { key: SectionKey; href: string; label: string; tabs: Tab[] };
@@ -12,7 +12,7 @@ export const SECTIONS: Section[] = [
 ];
 
 // 사이드바 아래에 고정
-export const FOOTER: Section = { key: "settings", href: "/blog/guide", label: "설정", tabs: [{ href: "/blog/guide", label: "작성 가이드" }, { href: "/blog/facts", label: "팩트 시트" }, { href: "/queries", label: "측정 질문" }] };
+export const FOOTER: Section = { key: "settings", href: "/blog/guide", label: "설정", tabs: [{ href: "/blog/guide", label: "작성 가이드" }, { href: "/blog/facts", label: "팩트 시트" }, { href: "/queries", label: "측정 질문" }, { href: "/competitors", label: "경쟁사" }] };
 
 const hit = (h: string, path: string) => (h === "/" ? path === "/" : path === h || path.startsWith(h + "/"));
 

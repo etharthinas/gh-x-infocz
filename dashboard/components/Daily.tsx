@@ -8,7 +8,8 @@ import { pct } from "@/lib/scope";
 import { LineChart, type Point, type Series } from "./LineChart";
 import { HeaderActions } from "./SectionHeader";
 import { Segments, segments, type SegRow, type SegTopic } from "./Segments";
-import { Section, Stat, StatRow } from "./ui";
+import { Section, Seg, Stat, StatRow } from "./ui";
+import { MARKETS, pick, type BrandData, type Mk } from "@/lib/brands";
 import { DomainLink, EntityLink } from "@/components/EntityLink";
 
 export type DailyData = {
@@ -16,7 +17,7 @@ export type DailyData = {
   days: { d: string; n: number; q: number; v: number; own: number; rank: number | null }[];
   base: { v: number; n: number } | undefined;
   queries: { id: number; text: string; market: string; stage: string; hits: Record<string, number>; base: number | null }[];
-  brands: { d: string; name: string; role: string; v: number }[];
+  brands: BrandData; // 시장별 브랜드 언급 (lib/brands.ts)
   domains: { domain: string; k: number; own: boolean; d: string }[];
   citesByDay: Record<string, number>;
   searchByDay: Record<string, number>; // 하위 검색어가 하나라도 있는 답변 수
@@ -133,7 +134,18 @@ export function Daily({ data, topics }: { data: DailyData; topics: SegTopic[] })
   const [allOpen, setAllOpen] = useState(false);
   // 구간별에서 칸을 누르면 언급된 질문도 그 구간만 ("시장.단계")
   const params = useSearchParams();
-  const [seg, setSeg] = useState<string | null>(() => params.get("seg"));
+  const [seg, setSegRaw] = useState<string | null>(() => params.get("seg"));
+  // 브랜드별 언급률의 시장. 구간 칸을 고르면 그 칸의 시장으로 같이 바뀐다
+  const [market, setMarket] = useState<Mk>(() => {
+    const m = params.get("seg")?.split(".")[0];
+    return MARKETS.find((x) => x === m) ?? "all";
+  });
+  const setSeg = (f: (o: string | null) => string | null) => {
+    const next = f(seg);
+    setSegRaw(next);
+    const m = MARKETS.find((x) => x === next?.split(".")[0]);
+    if (m) setMarket(m);
+  };
   if (!days.length) return <p className="text-ink-2">아직 측정 데이터가 없어요.</p>;
 
   // 지표는 다 모은 날(질문 90% 이상) 기준. 오늘처럼 모으는 중인 날은 따로 알린다
@@ -160,16 +172,15 @@ export function Daily({ data, topics }: { data: DailyData; topics: SegTopic[] })
   }
   const series: Series[] = [{ key: "v", label: "인포시즈 언급률", color: "var(--accent)", points }];
 
-  // 브랜드: 줄 9개를 겹치는 대신 순위표 + 작은 추세선
-  const names = [...new Set(brands.map((b) => b.name))];
-  const brandRows = names
-    .map((name) => {
-      const pts = brands.filter((b) => b.name === name);
-      const at = (d: string) => pts.find((b) => b.d === d)?.v;
-      return { name, self: pts[0]?.role === "self", now: at(last.d) ?? 0, line: dates.filter((d) => measured.has(d)).map(at) };
+  // 브랜드: 줄 9개를 겹치는 대신 순위표 + 작은 추세선. 고른 시장의 답변 안에서 가중 언급률, 추적하는 경쟁사는 늘 보인다
+  const bi = new Map(brands.days.map((d, i) => [d, i]));
+  const brandRows = pick(brands.rows, market)
+    .map((r) => {
+      const at = (d: string) => { const i = bi.get(d), n = i == null ? 0 : brands.n[market][i]; return n ? r.k[market][i!] / n : undefined; };
+      return { name: r.name, self: r.self, tracked: r.tracked, now: at(last.d) ?? 0, line: dates.filter((d) => measured.has(d)).map(at) };
     })
     .sort((a, b) => b.now - a.now);
-  const brandMax = Math.max(0, ...brands.map((b) => b.v));
+  const brandMax = Math.max(0, ...brandRows.flatMap((b) => b.line.map((v) => v ?? 0)));
 
   const segQs = seg ? queries.filter((q) => `${q.market}.${q.stage}` === seg) : queries;
   const shown = dates.filter((d) => measured.has(d)).slice(-WEEK);
@@ -223,10 +234,15 @@ export function Daily({ data, topics }: { data: DailyData; topics: SegTopic[] })
         </Section>
 
         <Section title="브랜드별 언급률" aside={dateLabel(last.d)}>
-          <ol className="divide-y divide-line">
+          <Seg label="시장" value={market} onChange={setMarket}
+            options={[["all", "전체"], ...MARKETS.map((m) => [m, valueLabel("market", m)] as const)]} />
+          <ol className="mt-3 divide-y divide-line">
             {brandRows.map((b) => (
               <li key={b.name} className="flex items-center gap-4 py-2.5 text-[14px]">
-                <span className="min-w-0 flex-1"><EntityLink name={b.name} self={b.self} /></span>
+                <span className="flex min-w-0 flex-1 items-center gap-2">
+                  <EntityLink name={b.name} self={b.self} />
+                  {b.tracked && <span className="chip shrink-0">추적</span>}
+                </span>
                 <Spark values={b.line} color={b.self ? "var(--accent)" : "var(--ink-3)"} max={brandMax} />
                 <span className="w-12 text-right font-medium tabular-nums">{pct(b.now, 0)}</span>
               </li>

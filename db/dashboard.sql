@@ -407,23 +407,29 @@ end $$;
 
 select dash.refresh_gap_term_daily();
 
-create or replace function dash.refresh() returns void language sql as $$
+-- plpgsql: db/competitors.sql의 재검색 큐가 없어도(적용 전) 돌게 한다
+create or replace function dash.refresh() returns void language plpgsql as $$
+begin
+    -- 설정 > 경쟁사에서 넣거나 별칭을 더한 업체를 지난 답변 전체에서 다시 찾는다 (db/competitors.sql, 업체 하나에 약 20초)
+    if to_regproc('public.entity_rematch_pending') is not null then perform public.entity_rematch_pending(); end if;
     refresh materialized view concurrently dash.response_fact;
     refresh materialized view concurrently dash.citation_fact;
     refresh materialized view concurrently dash.gap;
     -- 매일 측정 기회 찾기: 최근 7일 인용 → 질문군 → 키워드 후보 (12/16 약 10초)
     refresh materialized view concurrently dash.citation_daily;
     refresh materialized view concurrently dash.gap_daily;
-    select dash.refresh_gap_term_daily();
+    perform dash.refresh_gap_term_daily();
     -- 새로 고침은 자동 analyze 기준(행의 10%)에 못 미쳐 통계가 낡는다. 12/16: 통계에 매일 측정(panel-*)이 없어
     -- 플래너가 패널 행을 1행으로 잡고 중첩 루프를 골라 현황 쿼리가 1~3초 걸렸다
     analyze dash.response_fact;
     analyze dash.citation_fact;
-$$;
+end $$;
 
 -- 업체 페이지: 엔티티 목록(이름·역할·도메인·메모). 대시보드 계정은 public.entities를 직접 못 읽어서 dash에 뷰로 연다
+-- tracked: 설정 > 경쟁사의 추적 (db/competitors.sql)
+alter table public.entities add column if not exists tracked boolean not null default false;
 create or replace view dash.entity as
-select id, name, role::text as role, aliases, domains, markets::text[] as markets, notes from entities;
+select id, name, role::text as role, aliases, domains, markets::text[] as markets, notes, tracked from entities;
 
 -- 읽기 전용 계정 권한 (계정이 있을 때만)
 do $$ begin
