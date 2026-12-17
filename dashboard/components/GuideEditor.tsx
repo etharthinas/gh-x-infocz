@@ -1,7 +1,12 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import dynamic from "next/dynamic";
 import { useRouter } from "next/navigation";
+
+// 문서 편집기(TipTap)는 무겁다. 수정을 누를 때 불러오고, 문서에 포인터가 올라오면 미리 받아 둔다
+const load = () => import("./DocEditor");
+const DocEditor = dynamic(load, { ssr: false, loading: () => <div className="skeleton my-6 h-40 rounded-lg" /> });
 
 // 마크다운을 ## 소제목 단위로 나눈다 (코드 블록 안 ## 는 제외). 화면의 h2 순서와 같다
 function sections(md: string) {
@@ -29,8 +34,8 @@ function sections(md: string) {
 
 type Open = { i: number; host: HTMLElement; hidden: HTMLElement[] };
 
-// 작성 가이드·팩트 시트. 소제목에 올리면 "수정"이 보이고, 누르면 그 자리에서 그 부분만 고친다.
-// 저장 버튼은 없다: 밖을 누르거나 ⌘S로 저장, Esc로 취소. 저장할 때마다 새 버전이 쌓인다
+// 작성 가이드·팩트 시트. 소제목에 올리면 "수정"이 보이고, 누르면 그 자리에서 그 부분만 문서 모양 그대로 고친다.
+// 저장 버튼은 없다: 밖을 누르거나 ⌘S로 저장, Esc로 취소. 저장할 때마다 새 버전이 쌓인다(마크다운)
 export function GuideEditor({ kind = "guide", body, note, at, children }: { kind?: "guide" | "facts"; body: string; note: string | null; at: string | null; children: ReactNode }) {
   const router = useRouter();
   const box = useRef<HTMLDivElement>(null);
@@ -83,55 +88,14 @@ export function GuideEditor({ kind = "guide", body, note, at, children }: { kind
         {!whole && <button onClick={() => { setOpen(null); setWhole(true); }} className="btn-text">전체 수정</button>}
       </div>
       {whole ? (
-        <Editor text={body} tall onDone={() => setWhole(false)} onSave={(t) => save(t, "전체 수정")} />
+        <DocEditor markdown={body} onDone={() => setWhole(false)} onSave={(t) => save(t, "전체 수정")} />
       ) : (
-        <div ref={box} onClick={onClick}>{children}</div>
+        <div ref={box} onClick={onClick} onPointerEnter={() => void load()}>{children}</div>
       )}
       {open && createPortal(
-        <Editor key={open.i} text={doc.get(open.i)} onDone={() => setOpen(null)} onSave={(t) => save(doc.put(open.i, t), `${head(open.i)} 수정`)} />,
+        <DocEditor key={open.i} markdown={doc.get(open.i)} onDone={() => setOpen(null)} onSave={(t) => save(doc.put(open.i, t), `${head(open.i)} 수정`)} />,
         open.host,
       )}
-    </div>
-  );
-}
-
-function Editor({ text, tall, onSave, onDone }: { text: string; tall?: boolean; onSave: (t: string) => Promise<void>; onDone: () => void }) {
-  const [v, setV] = useState(text);
-  const [state, setState] = useState<"" | "saving" | string>("");
-  const ta = useRef<HTMLTextAreaElement>(null);
-  const busy = useRef(false);
-  const closed = useRef(false); // Esc 뒤에 따라오는 blur는 저장하지 않는다
-
-  // 내용만큼 늘어난다 (전체 수정은 화면 높이 안에서 스크롤)
-  useEffect(() => {
-    const el = ta.current;
-    if (!el) return;
-    if (!tall) { el.style.height = "auto"; el.style.height = `${el.scrollHeight + 2}px`; }
-  }, [v, tall]);
-  useEffect(() => { ta.current?.focus(); }, []);
-
-  async function commit() {
-    if (busy.current || closed.current) return;
-    if (v.trim() === text.trim()) return onDone();
-    if (!v.trim()) { setState("비어 있으면 저장하지 않아요"); return; }
-    busy.current = true; setState("saving");
-    try { await onSave(v); onDone(); } catch (e) { setState(e instanceof Error ? e.message : "저장하지 못했어요"); }
-    busy.current = false;
-  }
-
-  return (
-    <div className="my-4">
-      <textarea ref={ta} value={v} spellCheck={false}
-        onChange={(e) => { setV(e.target.value); if (state && state !== "saving") setState(""); }}
-        onBlur={commit}
-        onKeyDown={(e) => {
-          if ((e.metaKey || e.ctrlKey) && e.key === "s") { e.preventDefault(); commit(); }
-          if (e.key === "Escape") { e.preventDefault(); closed.current = true; onDone(); }
-        }}
-        className={`w-full resize-none rounded-lg bg-surface-2 p-3 font-mono text-[13px] leading-relaxed outline-none focus:ring-1 focus:ring-ink-3 ${tall ? "h-[70vh] resize-y" : "overflow-hidden"}`} />
-      <p className={`mt-1.5 text-[12px] ${state && state !== "saving" ? "text-red-600 dark:text-red-400" : "text-ink-3"}`}>
-        {state === "saving" ? "저장 중" : state || "밖을 누르거나 ⌘S로 저장, Esc로 취소"}
-      </p>
     </div>
   );
 }
