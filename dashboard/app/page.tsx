@@ -63,13 +63,14 @@ async function load(): Promise<DailyData> {
            m as (select distinct response_id, name from dash.brand_mention where response_id in (select response_id from r))
       select r.d, coalesce(r.market, 'all') as mk, m.name, sum(r.w) as k
       from r join m using (response_id) group by grouping sets ((r.d, r.market, m.name), (r.d, m.name))`),
+    // 날짜마다 많이 인용된 도메인 12개 (지난 날을 골라도 그날 것을 보인다). 인용을 제대로 모은 날만
+    // (답변 수의 절반 이상. 2026-12-10~ 인용을 못 읽은 날은 건너뛴다)
     run<{ domain: string; k: number; own: boolean; d: string }>(`
-      select c.domain, count(*)::int as k, bool_or(c.is_infocz) as own, substr(max(f.batch), 7) as d
-      from dash.citation_detail c join dash.response_fact f using (response_id)
-      -- 인용을 제대로 모은 마지막 날 (답변 수의 절반 이상. 2026-12-10~ 인용을 못 읽은 날은 건너뛴다)
-      where f.batch = (select f2.batch from dash.response_fact f2 join dash.citation_detail c2 using (response_id) where f2.${P}
-                       group by 1 having count(*) >= 75 order by 1 desc limit 1)
-      group by 1 order by 2 desc limit 12`),
+      with g as (select substr(f.batch, 7) as d, c.domain, count(*)::int as k, bool_or(c.is_infocz) as own
+                 from dash.citation_detail c join dash.response_fact f using (response_id) where f.${P} group by 1, 2),
+           ok as (select d from g group by 1 having sum(k) >= 75),
+           r as (select g.*, row_number() over (partition by g.d order by g.k desc, g.domain) as i from g join ok using (d))
+      select domain, k, own, d from r where i <= 12 order by d, k desc`),
     // 수집 점검: 날짜별 인용 수, 검색한 답변 수
     run<{ d: string; k: number; s: number }>(`with c as (select response_id, count(*) as n from dash.citation_detail
                  where response_id in (select response_id from dash.response_fact where ${P}) group by 1)
