@@ -6,6 +6,8 @@ import { forbidden } from "@/lib/blog/guide";
 import { queueDraft, retrace, startDraft, startRefresh } from "@/lib/blog/run";
 import { library, publishDraft, unpublishDraft } from "@/lib/blog/posts";
 import { deriveLang, type Channel } from "@/lib/blog/types";
+import { isInblogChannel, normalizeInblog, type Inblog } from "@/lib/blog/inblog";
+import { pushDraft } from "@/lib/blog/inblog-api";
 
 export const maxDuration = 300;
 
@@ -18,6 +20,8 @@ type Body =
   | { action: "refresh" }
   | { action: "trace" }
   | { action: "edit"; body_md: string }
+  | { action: "inblog"; inblog: Inblog }
+  | { action: "inblog_push" }
   | { action: "publish"; url: string }
   | { action: "unpublish" };
 
@@ -47,13 +51,13 @@ export async function GET(_: NextRequest, ctx: { params: Promise<{ id: string }>
   const id = Number((await ctx.params).id);
   if (!Number.isSafeInteger(id) || id <= 0) return bad("bad id");
   const [d] = await bsql<{ id: number; topic_id: number; channel: Channel; version: number; status: string; body_md: string | null; manual: boolean;
-    published_url: string | null; updated_at: string; title: string; keywords: Keyword[] | null; parent_channel: Channel | null }[]>`
-    select d.id, d.topic_id, d.channel, d.version, d.status, d.body_md, d.manual, d.published_url, d.updated_at,
+    published_url: string | null; updated_at: string; title: string; keywords: Keyword[] | null; parent_channel: Channel | null; inblog: Inblog | null }[]>`
+    select d.id, d.topic_id, d.channel, d.version, d.status, d.body_md, d.manual, d.published_url, d.updated_at, d.inblog,
            t.spec->>'title' as title, t.spec->'keywords' as keywords, p.channel as parent_channel
     from blog.drafts d join blog.topics t on t.id = d.topic_id left join blog.drafts p on p.id = d.parent_id where d.id = ${id}`;
   if (!d) return bad("not found", 404);
   const posts = await library({ lang: deriveLang(d.channel, d.parent_channel ?? d.channel), excludeTopic: d.topic_id });
-  const checks = d.body_md ? checkDraft(d.body_md, d.channel, d.keywords ?? undefined, posts.map((p) => p.url), await forbidden()) : [];
+  const checks = d.body_md ? checkDraft(d.body_md, d.channel, d.keywords ?? undefined, posts.map((p) => p.url), await forbidden(), d.inblog) : [];
   return NextResponse.json({ draft: d, posts, checks });
 }
 
@@ -63,8 +67,8 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
   if (!req.headers.get("content-type")?.includes("application/json")) return bad("content-type must be application/json");
   const body = (await req.json().catch(() => null)) as Body | null;
   if (!body || typeof body !== "object") return bad("bad body");
-  const [d] = await bsql<{ topic_id: number; channel: Channel; status: string; body_md: string | null; keywords: Keyword[] | null; manual: boolean; published_url: string | null; parent_channel: Channel | null }[]>`
-    select d.topic_id, d.channel, d.status, d.body_md, t.spec->'keywords' as keywords, d.manual, d.published_url, p.channel as parent_channel
+  const [d] = await bsql<{ topic_id: number; channel: Channel; status: string; body_md: string | null; keywords: Keyword[] | null; manual: boolean; published_url: string | null; parent_channel: Channel | null; inblog: Inblog | null }[]>`
+    select d.topic_id, d.channel, d.status, d.body_md, t.spec->'keywords' as keywords, d.manual, d.published_url, p.channel as parent_channel, d.inblog
     from blog.drafts d join blog.topics t on t.id = d.topic_id left join blog.drafts p on p.id = d.parent_id where d.id = ${id}`;
   if (!d) return bad("not found", 404);
 
@@ -92,22 +96,53 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
       if (typeof body.body_md !== "string" || !body.body_md.trim() || body.body_md.length > 100_000) return bad("body required");
       if (!["ready", "approved"].includes(d.status)) return bad("draft not ready", 409);
       const md = body.body_md;
-      const checks = checkDraft(md, d.channel, d.keywords ?? undefined, await urlsFor(d), await forbidden());
+      const checks = checkDraft(md, d.channel, d.keywords ?? undefined, await urlsFor(d), await forbidden(), d.inblog);
       if (d.manual && !d.published_url) {
         await bsql`update blog.drafts set body_md = ${md}, checks = ${bsql.json(checks)}, trace = null, updated_at = now() where id = ${id}`;
         return NextResponse.json({ ok: true, draft_id: id, checks });
       }
       try {
         const [r] = await bsql<{ id: number }[]>`
-          insert into blog.drafts (topic_id, channel, version, parent_id, feedback, body_md, sources, notes, checks, status, manual, fixed)
+          insert into blog.drafts (topic_id, channel, version, parent_id, feedback, body_md, sources, notes, checks, status, manual, fixed, inblog)
           select topic_id, channel, (select max(version) + 1 from blog.drafts where topic_id = ${d.topic_id} and channel = ${d.channel}),
-                 id, '직접 수정', ${md}, sources, notes, ${bsql.json(checks)}, 'ready', true, true
+                 id, '직접 수정', ${md}, sources, notes, ${bsql.json(checks)}, 'ready', true, true, inblog
           from blog.drafts where id = ${id} returning id`;
         return NextResponse.json({ ok: true, draft_id: r.id, checks });
       } catch (e) {
         if (isUnique(e)) return bad("다른 버전이 방금 만들어졌어요. 새로 고쳐 주세요", 409);
         throw e;
       }
+    }
+    case "inblog": {
+      // 인블로그 항목 직접 수정: 본문 직접 수정과 같은 규칙(사람이 고친 버전은 그 자리에서, 생성·발행된 버전이면 새 버전)
+      if (!isInblogChannel(d.channel)) return bad("인블로그 항목은 원본에만 있어요");
+      if (!["ready", "approved"].includes(d.status) || !d.body_md) return bad("draft not ready", 409);
+      const x = normalizeInblog(body.inblog);
+      if (!x) return bad("inblog required");
+      if (Object.values(x).some((v) => (Array.isArray(v) ? v.join("") : v).length > 1000)) return bad("too long");
+      const checks = checkDraft(d.body_md, d.channel, d.keywords ?? undefined, await urlsFor(d), await forbidden(), x);
+      if (d.manual && !d.published_url) {
+        await bsql`update blog.drafts set inblog = ${bsql.json(x)}, checks = ${bsql.json(checks)}, updated_at = now() where id = ${id}`;
+        return NextResponse.json({ ok: true, draft_id: id, checks });
+      }
+      try {
+        const [r] = await bsql<{ id: number }[]>`
+          insert into blog.drafts (topic_id, channel, version, parent_id, feedback, body_md, sources, notes, checks, status, manual, fixed, inblog, trace, review)
+          select topic_id, channel, (select max(version) + 1 from blog.drafts where topic_id = ${d.topic_id} and channel = ${d.channel}),
+                 id, '직접 수정', body_md, sources, notes, ${bsql.json(checks)}, 'ready', true, true, ${bsql.json(x)}, trace, review
+          from blog.drafts where id = ${id} returning id`;
+        return NextResponse.json({ ok: true, draft_id: r.id, checks });
+      } catch (e) {
+        if (isUnique(e)) return bad("다른 버전이 방금 만들어졌어요. 새로 고쳐 주세요", 409);
+        throw e;
+      }
+    }
+    case "inblog_push": {
+      // 인블로그에 임시 저장(발행하지 않음). INBLOG_API_KEY가 없으면 화면에 버튼이 없다
+      if (!isInblogChannel(d.channel)) return bad("인블로그 항목은 원본에만 있어요");
+      if (!["ready", "approved"].includes(d.status)) return bad("draft not ready", 409);
+      const r = await pushDraft(id);
+      return r.ok ? NextResponse.json(r) : bad(r.error, r.status);
     }
     case "publish": {
       if (typeof body.url !== "string") return bad("url required");
@@ -128,7 +163,7 @@ export async function POST(req: NextRequest, ctx: { params: Promise<{ id: string
     case "fix": {
       // 점검 실패 항목을 고친 새 버전(revise와 같은 경로, 요청 문구만 자동 생성)
       if (!["ready", "approved"].includes(d.status) || !d.body_md) return bad("draft not ready", 409);
-      const checks = checkDraft(d.body_md, d.channel, d.keywords ?? undefined, await urlsFor(d), await forbidden());
+      const checks = checkDraft(d.body_md, d.channel, d.keywords ?? undefined, await urlsFor(d), await forbidden(), d.inblog);
       if (checks.every((c) => c.ok)) return bad("no failing checks", 409);
       return start(req.nextUrl.origin, d.topic_id, d.channel, id, fixFeedback(checks));
     }

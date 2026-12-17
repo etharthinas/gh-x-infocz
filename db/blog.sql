@@ -108,3 +108,10 @@ alter table blog.drafts add column if not exists review jsonb;
 alter table blog.posts add column if not exists body_md   text;
 alter table blog.posts add column if not exists body_hash text;
 alter table blog.posts add column if not exists digest    jsonb;   -- lib/blog/types.ts Digest
+
+-- 인블로그(blog.infocz.ai) 발행 항목: 제목·부제·메타 제목·메타 설명·슬러그·카테고리·대표 이미지 설명·CTA (lib/blog/inblog.ts Inblog).
+-- 생성 결과의 frontmatter에서 꺼내 저장하고, 화면에서 고친 값도 여기 둔다. 본문 HTML과 JSON-LD는 본문에서 그때그때 만든다
+alter table blog.drafts add column if not exists inblog jsonb;
+-- "인블로그에 임시 저장"으로 만든 인블로그 글 id. 다음 버전은 이 글을 고친다(PATCH)
+alter table blog.drafts add column if not exists inblog_post_id text;
+alter table blog.drafts add column if not exists inblog_synced_at timestamptz;
