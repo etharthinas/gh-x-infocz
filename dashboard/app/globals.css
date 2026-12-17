@@ -286,3 +286,20 @@ select {
 .g-edit:hover { color: var(--color-ink); background: var(--color-surface-2); }
 h2:hover > .g-edit, .g-edit:focus-visible { opacity: 1; }
 @media (hover: none) { .g-edit { opacity: 1; } }
+
+/* 문서 편집기(DocEditor): 읽기 화면과 같은 글 모양 그대로 고친다. 편집기만의 것은 표 칸 선택, 체크 목록, 근거 링크 모양 */
+.doc-edit { outline: none; caret-color: var(--color-ink); }
+.doc-edit > :first-child { margin-top: 0; }
+.doc-edit li > p { margin: 0; }
+.doc-edit li > :is(ul, ol) { margin: 8px 0 0; }
+.doc-edit :is(td, th) > p { margin: 0; }
+.doc-edit :is(td, th) { position: relative; min-width: 80px; }
+.doc-edit .selectedCell::after { content: ""; position: absolute; inset: 0; background: var(--color-accent-soft); opacity: .6; pointer-events: none; }
+.doc-edit .tableWrapper { overflow-x: auto; margin: 0 0 24px; }
+.doc-edit .tableWrapper table { margin: 0; }
+.doc-edit a[href^="/?"] { margin-left: 2px; padding: 0 8px; border-radius: 999px; border: 1px solid var(--color-line); color: var(--color-accent); font-size: 12px; line-height: 1.6; vertical-align: 1px; }
+.doc-edit a { cursor: text; }
+.doc-edit ul[data-type="taskList"] { list-style: none; padding-left: 0; }
+.doc-edit ul[data-type="taskList"] > li { display: flex; gap: 10px; align-items: flex-start; }
+.doc-edit ul[data-type="taskList"] > li > label { margin-top: 2px; user-select: none; }
+.doc-edit ul[data-type="taskList"] > li > div { flex: 1; min-width: 0; }

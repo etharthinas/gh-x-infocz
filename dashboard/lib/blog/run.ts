@@ -7,6 +7,7 @@ import { bsql } from "./db";
 import { forbidden, getGuide } from "./guide";
 import { buildTrace, guideItems, numberedGuide, type Trace } from "./guide-items";
 import { chainStep } from "./internal";
+import { fromModelOutput, isInblogChannel, normalizeInblog, withFrontmatter, type Inblog } from "./inblog";
 import { draftBlocks } from "./md";
 import { derivePrompt, REFRESH_RULES, researchPrompt, reviewFeedback, reviewPrompt, revisePrompt, systemPrompt, tracePrompt, writePrompt } from "./prompts";
 import type { Source } from "./sources";
@@ -15,9 +16,9 @@ import { deriveLang, REFRESH_NOTE, type Channel, type Review, type TopicSpec } f
 
 type DraftRow = {
   id: number; topic_id: number; channel: Channel; parent_id: number | null; feedback: string | null; notes: string | null; sources: Source[];
-  body_md: string | null; fixed: boolean; review: Review | null;
+  body_md: string | null; fixed: boolean; review: Review | null; inblog: Inblog | null;
 };
-type ParentRow = { channel: Channel; body_md: string; notes: string | null; sources: Source[] };
+type ParentRow = { channel: Channel; body_md: string; notes: string | null; sources: Source[]; inblog: Inblog | null };
 
 const merge = (...lists: Source[][]) => [...new Map(lists.flat().map((x) => [x.url, x])).values()];
 
@@ -51,11 +52,11 @@ export async function runDraft(id: number, origin: string) {
   let phase = "load";
   try {
     const [d] = await bsql<DraftRow[]>`
-      select id, topic_id, channel, parent_id, feedback, notes, sources, body_md, fixed, review from blog.drafts where id = ${id}`;
+      select id, topic_id, channel, parent_id, feedback, notes, sources, body_md, fixed, review, inblog from blog.drafts where id = ${id}`;
     if (!d) return console.error("runDraft: draft not found", id);
     const [t] = await bsql<{ spec: TopicSpec }[]>`select spec from blog.topics where id = ${d.topic_id}`;
     const parent = d.parent_id
-      ? (await bsql<ParentRow[]>`select channel, body_md, notes, sources from blog.drafts where id = ${d.parent_id}`)[0]
+      ? (await bsql<ParentRow[]>`select channel, body_md, notes, sources, inblog from blog.drafts where id = ${d.parent_id}`)[0]
       : null;
     const derived = d.channel === "naver" || d.channel === "linkedin";
     // 새 기준 반영: 본문을 복사해 둔 버전. 원본은 편집 검토 + 새 기준 고쳐 쓰기, 변형은 점검 수정 + 새 기준
@@ -70,6 +71,13 @@ export async function runDraft(id: number, origin: string) {
       if (!rows.length) console.warn(`runDraft ${id} ${phase}: draft no longer writing, result dropped`);
       return rows.length > 0;
     };
+    // 인블로그 항목(원본만): 모델 출력의 frontmatter에서 꺼내 inblog 열에 두고, 본문은 frontmatter를 뗀 채 저장한다.
+    // 모델에게 기존 본문을 줄 때는 지금 항목을 frontmatter로 붙여 사람이 고친 값도 이어지게 한다
+    const ib = isInblogChannel(d.channel);
+    const split = (text: string, base: Inblog | null) =>
+      ib ? fromModelOutput(text, normalizeInblog(base)) : { body: text, inblog: null };
+    const shown = (body: string, x: Inblog | null) => (ib ? withFrontmatter(body, normalizeInblog(x)) : body);
+    const check = (body: string, x: Inblog | null) => checkDraft(body, d.channel, t.spec.keywords, urls, names, x);
     const next = async () => {
       log();
       phase = "chain";
@@ -87,13 +95,16 @@ export async function runDraft(id: number, origin: string) {
 
     if (d.body_md == null) {
       let model = SONNET, user: string, base: Source[] = [];
+      // 같은 채널 수정본은 부모 항목을 잇고, 다른 채널·언어로 파생할 때는 카테고리만 잇는다
+      const baseIb: Inblog | null = parent?.channel === d.channel ? parent.inblog
+        : parent?.inblog ? ({ tags: normalizeInblog(parent.inblog)?.tags ?? [] } as unknown as Inblog) : null;
       if (!parent) {
         phase = "write";
         model = OPUS; user = writePrompt(t.spec, d.channel, d.notes!, posts); base = d.sources;
       } else if (parent.channel === d.channel && !derived) {
         phase = "revise";
         await bsql`update blog.drafts set notes = ${parent.notes} where id = ${id}`;
-        model = OPUS; user = revisePrompt(t.spec, d.channel, parent.body_md, d.feedback ?? "", parent.notes, posts); base = parent.sources;
+        model = OPUS; user = revisePrompt(t.spec, d.channel, shown(parent.body_md, parent.inblog), d.feedback ?? "", parent.notes, posts); base = parent.sources;
       } else if (parent.channel === d.channel) {
         phase = "revise-derived";
         user = revisePrompt(t.spec, d.channel, parent.body_md, d.feedback ?? "", null, posts);
@@ -102,8 +113,9 @@ export async function runDraft(id: number, origin: string) {
         user = derivePrompt(t.spec, d.channel, parent.body_md, parent.channel, posts); base = parent.sources;
       }
       const out = await generate({ model, system: await systemPrompt(), user, webSearch: false, tag: { phase, topic_id: d.topic_id, draft_id: id } });
-      if (!saved(await bsql`update blog.drafts set body_md = ${out.text}, sources = ${bsql.json(merge(base, out.sources))},
-                 checks = ${bsql.json(checkDraft(out.text, d.channel, t.spec.keywords, urls, names))}, updated_at = now()
+      const o = split(out.text, baseIb);
+      if (!saved(await bsql`update blog.drafts set body_md = ${o.body}, inblog = ${o.inblog ? bsql.json(o.inblog) : null}, sources = ${bsql.json(merge(base, out.sources))},
+                 checks = ${bsql.json(check(o.body, o.inblog))}, updated_at = now()
                  where id = ${id} and status = 'writing' and body_md is null returning id`)) return;
       return await next();
     }
@@ -130,22 +142,23 @@ export async function runDraft(id: number, origin: string) {
       try {
         out = await generate({
           model: OPUS, system: await systemPrompt(), webSearch: false, tag: { phase, topic_id: d.topic_id, draft_id: id },
-          user: revisePrompt(t.spec, d.channel, d.body_md, reviewFeedback(d.review.issues, refresh), d.notes, posts),
+          user: revisePrompt(t.spec, d.channel, shown(d.body_md, d.inblog), reviewFeedback(d.review.issues, refresh), d.notes, posts),
         });
       } catch (e) {
         console.error(`runDraft ${id} review-fix failed, keeping body:`, e);
       }
       const review = { ...d.review, applied: true, ...(out ? {} : { error: "고쳐 쓰기 실패" }) };
-      if (!saved(out
-        ? await bsql`update blog.drafts set body_md = ${out.text}, sources = ${bsql.json(merge(d.sources, out.sources))},
-                 checks = ${bsql.json(checkDraft(out.text, d.channel, t.spec.keywords, urls, names))}, review = ${bsql.json(review)}, updated_at = now()
+      const o = out && split(out.text, d.inblog);
+      if (!saved(o && out
+        ? await bsql`update blog.drafts set body_md = ${o.body}, inblog = ${o.inblog ? bsql.json(o.inblog) : null}, sources = ${bsql.json(merge(d.sources, out.sources))},
+                 checks = ${bsql.json(check(o.body, o.inblog))}, review = ${bsql.json(review)}, updated_at = now()
                  where id = ${id} and status = 'writing' and not (review->>'applied')::boolean returning id`
         : await bsql`update blog.drafts set review = ${bsql.json(review)}, updated_at = now()
                  where id = ${id} and status = 'writing' and not (review->>'applied')::boolean returning id`)) return;
       return await next();
     }
 
-    const checks = checkDraft(d.body_md, d.channel, t.spec.keywords, urls, names);
+    const checks = check(d.body_md, d.inblog);
     if (!d.fixed && (checks.some((c) => !c.ok) || (refresh && derived))) {
       // 2단계와 같은 모델: 원본·원본 수정은 OPUS + 조사 메모(수정본은 2단계에서 부모 notes를 복사해 둠), 파생은 SONNET
       phase = "fix";
@@ -154,15 +167,16 @@ export async function runDraft(id: number, origin: string) {
       try {
         out = await generate({
           model: derived ? SONNET : OPUS, system: await systemPrompt(), webSearch: false, tag: { phase: "fix", topic_id: d.topic_id, draft_id: id },
-          user: revisePrompt(t.spec, d.channel, d.body_md, [refresh && derived ? REFRESH_RULES : "", checks.some((c) => !c.ok) ? fixFeedback(checks) : ""].filter(Boolean).join("\n\n"), derived ? null : d.notes, posts),
+          user: revisePrompt(t.spec, d.channel, shown(d.body_md, d.inblog), [refresh && derived ? REFRESH_RULES : "", checks.some((c) => !c.ok) ? fixFeedback(checks) : ""].filter(Boolean).join("\n\n"), derived ? null : d.notes, posts),
         });
       } catch (e) {
         console.error(`runDraft ${id} fix failed, keeping unfixed body:`, e);
       }
       // and not fixed: 늦게 끝난 중복 실행이 이미 고친 본문을 덮어쓰지 않게
-      if (!saved(out
-        ? await bsql`update blog.drafts set body_md = ${out.text}, sources = ${bsql.json(merge(d.sources, out.sources))},
-                 checks = ${bsql.json(checkDraft(out.text, d.channel, t.spec.keywords, urls, names))}, fixed = true, updated_at = now()
+      const o = out && split(out.text, d.inblog);
+      if (!saved(o && out
+        ? await bsql`update blog.drafts set body_md = ${o.body}, inblog = ${o.inblog ? bsql.json(o.inblog) : null}, sources = ${bsql.json(merge(d.sources, out.sources))},
+                 checks = ${bsql.json(check(o.body, o.inblog))}, fixed = true, updated_at = now()
                  where id = ${id} and status = 'writing' and not fixed returning id`
         : await bsql`update blog.drafts set fixed = true, updated_at = now() where id = ${id} and status = 'writing' and not fixed returning id`)) return;
       return await next();
@@ -211,9 +225,9 @@ export const queueDraft = (id: number, origin: string) => after(() => runDraft(i
 // 새 기준 반영: 본문·조사 메모·출처를 복사한 새 버전을 만든다. runDraft는 집필을 건너뛰고 검토·수정부터 한다
 export async function startRefresh(parentId: number) {
   const [row] = await bsql<{ id: number }[]>`
-    insert into blog.drafts (topic_id, channel, version, parent_id, feedback, body_md, notes, sources)
+    insert into blog.drafts (topic_id, channel, version, parent_id, feedback, body_md, notes, sources, inblog)
     select topic_id, channel, (select max(version) + 1 from blog.drafts x where x.topic_id = d.topic_id and x.channel = d.channel),
-           id, ${REFRESH_NOTE}, body_md, notes, sources
+           id, ${REFRESH_NOTE}, body_md, notes, sources, inblog
     from blog.drafts d where id = ${parentId} and body_md is not null
     returning id`;
   return row?.id ?? null;

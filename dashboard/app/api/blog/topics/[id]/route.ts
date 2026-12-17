@@ -4,6 +4,7 @@ import { bsql } from "@/lib/blog/db";
 import { forbidden } from "@/lib/blog/guide";
 import { queueDraft, startDraft } from "@/lib/blog/run";
 import { checkDraft } from "@/lib/blog/check";
+import { inblogEnabled } from "@/lib/blog/inblog-api";
 import { library } from "@/lib/blog/posts";
 import { segmentRate } from "@/lib/blog/gaps";
 import { deriveLang, originalsFor, type Channel, type TopicSpec } from "@/lib/blog/types";
@@ -34,9 +35,9 @@ export async function GET(_: NextRequest, ctx: { params: Promise<{ id: string }>
   const urls = (lang: string) => posts.filter((p) => p.lang === lang).map((p) => p.url);
   const drafts = rows.map((d) => ({
     ...d,
-    checks: d.body_md ? checkDraft(d.body_md, d.channel, (topic.spec as TopicSpec).keywords, urls(deriveLang(d.channel as Channel, (d.parent_channel ?? d.channel) as Channel)), names) : d.checks,
+    checks: d.body_md ? checkDraft(d.body_md, d.channel, (topic.spec as TopicSpec).keywords, urls(deriveLang(d.channel as Channel, (d.parent_channel ?? d.channel) as Channel)), names, d.inblog) : d.checks,
   }));
-  return NextResponse.json({ topic, drafts, posts, segment });
+  return NextResponse.json({ topic, drafts, posts, segment, inblog_api: inblogEnabled() });
 }
 
 export async function PATCH(req: NextRequest, ctx: { params: Promise<{ id: string }> }) {
