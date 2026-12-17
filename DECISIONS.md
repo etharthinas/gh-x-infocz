@@ -132,6 +132,22 @@ Numbers and decisions for the Infocz GEO project. Claude keeps this file.
 - Screen: 설정 > 측정 질문 (/queries). Add (text, 시장, 인지 단계), click a question to edit inline (Enter or leaving saves, Esc cancels), 빼기 on hover, 되돌리기 the same day.
 - 글 list tabs now follow the workflow (Jay: "글이 작성되는 순서랑 어긋나… 직관적이지가 않은데"): 고를 주제 → 작성 중 → 검토할 초안 → 발행 대기 → 발행됨 → 전체; 실패 shows only when there is one. The first tab with work still opens first. The 상태 column sorts in the same order.
 
+## 시장 필터와 경쟁사 추적 (2026-12-17, PR feat/market-filter-competitors)
+
+- Jay: "기업 언급률 순위에 필터링 기능 추가 (시장 별)", "경쟁사를 명시적으로 지정해서 추가하고 같이 트래킹할 수 있는 기능".
+- 시장 필터: 현황 > 브랜드별 언급률 and 분석 > 업체 get 전체 / 국내 AX / 국내 보안 / 미국 보안. A market's rate is the weighted mention rate among that market's panel answers (weights `dash.panel_w`, same as before); 업체 counts stay real answer counts. 전체 numbers are unchanged. Clicking a 구간별 cell also switches the brand list to that cell's market; the toggle stays the source of truth after that.
+- Brand list per market = 인포시즈 + the 8 competitors with the most weighted mentions over all panel days in that market + every tracked competitor of that market (전체: every tracked one), sorted by the last full day. Tracked rows carry a 추적 chip.
+- 추적 = pinned on 현황 브랜드별 언급률 even outside the top 9. New column `entities.tracked` (default off for the 36 existing competitors). A competitor added from 설정 > 경쟁사 starts tracked. There is no delete: turning 추적 off keeps its history (response_mentions rows are `on delete restrict` and feed past ranks).
+- 설정 > 경쟁사 (/competitors): add (이름, 별칭 comma-separated, 시장 one or more, 홈페이지 도메인), click 별칭/시장/도메인 to edit in place (blur or Enter saves, Esc cancels), 추적 switch, 최근 7일 언급률 (last 7 complete panel days, weighted, read live from response_mentions).
+- Guards: empty or 1-char names, duplicate names (also against 자사/파트너/고객사 rows), a name or alias whose pattern would also catch another entity's name or alias ("'SK' 이름으로 찾으면 SK AX도 잡혀요"), no market.
+- Backfill rule: same as `crawler/entities.py` `_term_pattern` (non-ASCII: plain substring; ASCII: `(?<![A-Za-z0-9])term(?![A-Za-z0-9])`, case-insensitive unless ≤ 4 chars and all uppercase). PG 17 here supports lookbehind and `regexp_instr`. Ranks: 인포시즈 and competitors by first position, ties by entity id; `responses.infocz_rank` follows. Rows are only added, never deleted (removing an alias does not erase past mentions).
+  - Check 2026-12-17: the SQL matcher reproduces every stored mention and rank, 2,299 panel answers (5,667 rows) and a 1-in-20 baseline sample (4,742 rows): 0 differences.
+  - Runtime (test entity IBM QRadar, rolled back): panel answers in the request 0.5 s (56 answers; whole add call 1.6 s). All 62k answers 34 s (1,949 answers, 1,893 new mentions, 3,646 ranks changed, 6 인포시즈 ranks changed); recomputed ranks matched a fresh full recompute exactly. Reading the answer text is most of the cost (~18 s for one scan).
+  - So the request does panel answers only; the full set goes to `public.entity_rematch_queue` and runs at the start of the hourly `dash.refresh()` (now plpgsql, calls `public.entity_rematch_pending()` when it exists). The screen says when: "{h}시 10분쯤 모든 화면에 반영돼요". The API also clears the `entities` cache tag (현황 load, 업체 list).
+- DB (applied 2026-12-17): db/competitors.sql (columns `entities.tracked`, `entities.created_at`; `dash.entity.tracked`; `public.entity_term_pos/entity_pos/entity_rematch/entity_claim_domains/entity_check_terms/entity_norm_domains/entity_rematch_pending`; table `entity_rematch_queue`; view `blog.competitors`; `blog.competitor_add/edit/track` granted to blog_rw) and the new `dash.refresh()` from db/dashboard.sql. One refresh after the change: 100.6 s.
+- Speed: 현황 brand query 0.35–0.46 s (old 0.26–0.54 s) plus a 0.15 s totals query in an existing parallel group. Local prod build, first (uncached) 현황 visit 2.8–3.0 s, cached 0.14–0.2 s; 업체 0.55 s uncached.
+- Not tested end to end: a real add/edit through the screen (it would write to the live DB); the add/guard path was run in SQL in a rolled-back transaction and the API's guard errors were checked against the live DB.
+
 ## 인블로그 항목 (2026-12-17)
 
 - Jay: "콘텐츠 생성 시에 인블로그용 자잘한 것들도 같이 생성할 수 있도록". blog.infocz.ai runs on Inblog; only the originals (blog_ko, blog_en) get Inblog fields. Naver and LinkedIn do not.
