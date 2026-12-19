@@ -67,16 +67,16 @@ export function Opportunities({ gaps, days }: { gaps: Gap[]; days: string[] }) {
       {err && <p role="alert" className={`mb-3 text-[13px] ${ERR}`}>{err}</p>}
 
       <div className="overflow-x-auto">
-        <table className="tbl min-w-[960px] table-fixed">
+        <table className="tbl min-w-[860px] table-fixed">
           <thead>
             <tr>
               {t.th("i", "#", "w-10")}
-              {t.th("name", "질문군", "w-[34%]")}
+              {t.th("name", "질문군")}
               {t.th("miss", "놓친 답변", "num w-24")}
               {t.th("n", "답변", "num w-20")}
               {t.th("v", "언급률", "num w-20")}
               {t.th("dom", "대신 인용된 곳", "w-44")}
-              <th className="num w-56">할 일</th>
+              <th className="num w-36">할 일</th>
             </tr>
           </thead>
           <tbody>

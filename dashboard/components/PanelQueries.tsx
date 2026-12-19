@@ -84,7 +84,7 @@ export function PanelQueries() {
 
   return (
     <div className="pt-2">
-      {next && <p className="text-[13px] text-ink-2">매일 Claude에 묻는 질문 {num(counts.on)}개. 바꾼 내용은 {day(next)} 09:05 수집부터 돌아요.</p>}
+      {next && <p className="text-[13px] text-ink-2">매일 Claude에 묻는 질문 {num(counts.on)}개. 바꾼 내용은 {day(next)} 03:00 수집부터 돌아요.</p>}
 
       <form onSubmit={(e) => { e.preventDefault(); add(); }} className="mt-6 flex flex-wrap items-center gap-2">
         <input value={text} onChange={(e) => setText(e.target.value)} placeholder="새 질문 (잠재 고객이 AI에 물을 법한 문장)" maxLength={500}

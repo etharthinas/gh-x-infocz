@@ -1,7 +1,7 @@
 import { connection, NextRequest, NextResponse } from "next/server";
 import { bsql } from "@/lib/blog/db";
 
-// 설정 > 측정 질문: 매일 측정 패널 목록과 편집 (db/panel.sql). 바뀐 목록은 다음 수집(09:05 KST)부터 돈다
+// 설정 > 측정 질문: 매일 측정 패널 목록과 편집 (db/panel.sql). 바뀐 목록은 다음 수집(03:00 KST)부터 돈다
 export type PanelRow = {
   query_id: number; query_text: string; market: string; stage: string; language: string;
   source: "select" | "manual"; since: string; until: string | null; weight: number | null; next_day: string; last_in_group: boolean;

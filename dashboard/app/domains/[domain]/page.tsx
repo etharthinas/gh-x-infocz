@@ -5,7 +5,7 @@ import { EntityLink } from "@/components/EntityLink";
 import { Section, Stat, StatRow } from "@/components/ui";
 import { valueLabel } from "@/lib/axes";
 import { loadDomain } from "@/lib/entity";
-import { logoSrc } from "@/lib/links";
+import { Logo } from "@/components/Logo";
 import { SortTable } from "@/components/Sort";
 import { num, pct } from "@/lib/scope";
 
@@ -36,8 +36,7 @@ async function Body({ params }: { params: PageProps<"/domains/[domain]">["params
   return (
     <>
       <header className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={logoSrc({ domain })} alt="" width={32} height={32} className="size-8 rounded-md bg-surface-2 object-contain" />
+        <Logo domain={domain} size={32} className="size-8 rounded-md" />
         <h2 className="text-[24px] font-semibold tracking-[-0.02em] text-ink">{domain}</h2>
         {owner && <EntityLink name={owner.name} self={owner.role === "self"} className="text-[14px]" />}
         <a href={`https://${domain}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-[13px] text-ink-3 hover:text-ink">사이트 열기 <ArrowSquareOut size={12} /></a>

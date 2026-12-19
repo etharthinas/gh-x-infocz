@@ -4,7 +4,7 @@ import { DomainLink, EntityLink } from "@/components/EntityLink";
 import { Section, Stat, StatRow } from "@/components/ui";
 import { valueLabel } from "@/lib/axes";
 import { loadEntity } from "@/lib/entity";
-import { logoSrc } from "@/lib/links";
+import { Logo } from "@/components/Logo";
 import { ROLE_LABEL } from "@/lib/roles";
 import { SortTable } from "@/components/Sort";
 import { num, pct } from "@/lib/scope";
@@ -22,8 +22,7 @@ async function Body({ params }: { params: PageProps<"/entities/[name]">["params"
   return (
     <>
       <header className="mb-6 flex flex-wrap items-center gap-x-4 gap-y-2">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={logoSrc({ name })} alt="" width={32} height={32} className="size-8 rounded-md bg-surface-2 object-contain" />
+        <Logo name={name} size={32} className="size-8 rounded-md" />
         <h2 className={`text-[24px] font-semibold tracking-[-0.02em] ${self ? "text-accent dark:text-link" : "text-ink"}`}>{e.name}</h2>
         <span className="chip">{ROLE_LABEL[e.role] ?? e.role}</span>
         {e.domains.map((x) => <DomainLink key={x} domain={x} className="text-[14px]" />)}
