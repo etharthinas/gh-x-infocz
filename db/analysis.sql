@@ -149,7 +149,7 @@ create or replace function analysis.refresh_auto() returns void language sql as 
     insert into analysis.page_auto (page_id, markup, freshness, word_count)
     select p.id,
            case
-               when p.text is null then null
+               when p.word_count is null then null  -- 본문을 못 받은 페이지. pages.text는 2026-12-19에 비움
                when cardinality(p.schema_types) > 0 and coalesce(p.h_count, 0) >= 3
                     and (coalesce(p.img_count, 0) = 0 or coalesce(p.alt_ratio, 0) >= 0.8) then 'rich'
                when cardinality(p.schema_types) > 0 or coalesce(p.h_count, 0) >= 1 then 'basic'
@@ -306,7 +306,7 @@ create table if not exists analysis.keyword (
     id         bigserial primary key,
     canonical  text not null,                      -- 처음 들어온(백필 때는 가장 자주 쓰인) 표기
     model      text not null,                      -- 임베딩 모델. 모델이 바뀌면 사전을 다시 만든다
-    embedding  extensions.vector not null,         -- 정규화된 벡터 (코사인 거리 <=>)
+    embedding  extensions.halfvec(1024) not null,  -- 정규화된 벡터, 반정밀도 (코사인 거리 <=>). 2026-12-19 vector → halfvec
     created_at timestamptz not null default now(),
     unique (model, canonical)
 );

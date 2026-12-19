@@ -188,3 +188,24 @@ Numbers and decisions for the Infocz GEO project. Claude keeps this file.
 - Collection: the collector cron moved from `5 0 * * *` UTC (09:05 KST) to `0 18 * * *` UTC (03:00 KST). run_panel.py (collector only, data/ is gitignored) now names the batch by the KST date and gives up on a day at 02:00 KST the next morning (was 23:00 UTC). Backups on the collector: `data/run_panel.py.bak-20261218`, `~/crontab.bak-20261218`. `public.panel_next_day()` cutoff moved from 09:00 to 03:00 KST (db/panel.sql, applied 2026-12-18 00:03 KST; the next batch stayed 2026-12-18, so no day is lost or doubled). First run under the new time: panel-2026-12-18 at 03:00 KST.
 - 현황 매일 측정: a date picker at the top right (every fully collected day) recomputes everything for that day: KPIs and their 전날 change, brand ranking, 구간별 (last 7 complete days up to that day), 언급된 질문 dots, 인용 도메인 (top 12 per day, now loaded for every day with enough citations). 최근으로 returns to the latest. The 날짜별 언급률 chart has 1개월 (default), 3개월, 6개월, 전체, counted back from the picked day; brand and 구간 trend lines follow it. Both are kept in the URL (`?d=`, `?range=`). The 회색 띠 legend moved under the chart.
 - 지표 설명: a new 설정 tab (/metrics) from `dashboard/lib/metrics.md`, linked from the 현황 header. It covers how collection and weighting work, each KPI, the chart, brands (including the named-question caveat), 구간별, 인용 도메인, collection warnings and data retention. Update it whenever a calculation changes.
+
+## 기말공유회 덱 (2026-12-18)
+- Jay: GEO has no numeric result, because nothing could be measured yet. Its results are the dashboard and the blog writer. The deck says the effect is measured after publishing.
+- Product name stays AXIOM in the deck (not Axiom).
+- Deck terms follow the dashboard: 언급률, 언급될 때 순위, 업체 언급 점유율, 자사 페이지 인용률; stages 문제 인지 / 기술명 인지 / 기술 상세 / 업체 탐색.
+- Query count is 1,601 for the panel and the dashboard. The fan-out slides stay at 1,608, because that analysis ran on 1,608 questions (Notion 6차, 8차). 27/1,608 = 1.7%. SEO window written as 11/10–11/27 (Search Console clicks end 11/27 in the GA4/SC task page; the old deck mixed 11/27 and 11/28).
+- Rebuilt in Figma (GH 상장 file, page 인포 기공): 50 slides, no appendix, side project kept in full (GH internal audience).
+- Jay (2026-12-18): AXIOM stays uppercase (client asked for Axiom; Jay overrode). The 발행 주기 line (블로그 월 3편, 기술 블로그 월 1~2편) and the 발행 후 지표 table (71% / 21% / 46% / 0건) were cut: no source in Notion, from the old pptx only.
+- Jay (2026-12-18): 발행 전략 ④ (발행 전 점검, 발행 후 확인) and 운영 비용 slides removed: not doing them / no cost talk. Section 05 renamed 사이드-사이드 프로젝트 (joke: the Infocz project is itself the side project); 유나림 ran it alone. Company names in the deck carry a small logo thumbnail. Deck is 49 slides.
+- 2026-12-18 25분 발표에 맞춰 49장 → 33장(내용 슬라이드 26장)으로 재구성. 부록 없이 합치거나 지움(Jay: "부록으로 빼지는 말고"). Q&A 앞에 '정리'를 새로 넣음. ①②③ 번호 제목을 없애고 메시지만 남김, '빈틈'은 '공백'으로 통일. 지운 장: 측정 방법, 진행 경과, 키워드 선정, 작성 가이드, 콘텐츠 관리, 사사프 추가 제언, 다음 단계(정리로 옮김).
+- 2026-12-18 Jay: 한눈에 보기 장 삭제 ("한눈에 보기 지워"). 최종 33장.
+- 2026-12-18 Jay: 정리 장도 삭제 ("정리 그것도 지워"). 사사프 다음 바로 Q&A, 최종 32장.
+- 2026-12-18 Jay: 사사프의 핵심은 'AI가 GH를 마케팅 학회처럼 소개'한 문제. ~/dev/ghsnu-geo 기준선(2026.12, Claude·Gemini·AI 개요·네이버, 질문 169개)으로 장 추가: '서울대' 없는 질문 언급률 데이터·AI 5.4% vs 마케팅 13.9%, 마케팅 질문 중 '그로스해킹' 포함 34.3% vs 일반 5.5%, GH 언급 답변의 49%가 그로스해킹·마케팅을 활동으로 소개, 최다 인용 출처 링커리어 모집 글 84회. 덱 33장.
+
+## Supabase 용량 정리 (2026-12-19)
+- Before: DB 1,791 MB (Free quota 500 MB). `responses` 770 MB (`raw` 526 MB: ChatGPT network captures, Claude conversation trees), `analysis.keyword` 403 MB (bge-m3 1024-dim vectors), `pages` 129 MB (page text).
+- Jay: 베이스라인(1,600개 질문) 응답 raw는 지우고 백업은 collector로; 매일 패널 raw는 30일만 보관; 페이지 본문은 지움("어짜피 웹사이트"); 임베딩은 절반 정밀도로.
+- Done: raw of 68,517 non-panel responses reduced to answer_present/page_url/elapsed_s; `pages.text` nulled (42,229 rows); `analysis.keyword.embedding` vector → halfvec(1024) (max abs diff 0.00012 on 200 samples); VACUUM FULL. Backups (COPY text format, jsonl.gz, sha256 checked) on collector `~/db-backup-20261219/`: responses_raw_baseline 258 MB, pages_text 62 MB.
+- Panel raw: pg_cron `prune-panel-raw` (04:20 UTC daily) runs `public.prune_panel_raw()`, same reduction for panel rows older than 30 days (db/panel.sql).
+- `analysis.refresh_auto()` now tests `word_count is null` instead of `text is null` (identical sets: 12,573 pages), so markup survives the emptied text. Re-labeling pages (analysis/label.py, metrics.py) would need a re-fetch.
+- After: DB 969 MB. responses 251 MB (answers 131 MB), keyword 204 MB, citations 95, fanout_result 83, dash.citation_fact 76, indexes 146 MB in total.

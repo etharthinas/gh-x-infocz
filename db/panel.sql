@@ -113,3 +113,18 @@ end $$;
 revoke all on function blog.panel_add(text, text, text, text), blog.panel_remove(int), blog.panel_edit(int, text, text, text) from public;
 grant execute on function blog.panel_add(text, text, text, text), blog.panel_remove(int), blog.panel_edit(int, text, text, text) to blog_rw;
 grant execute on function public.panel_next_day() to blog_rw, dash_ro;
+
+-- 패널 응답 원문(raw)은 30일만 둔다 (2026-12-19, Jay). 인용·fanout·언급은 각 표에 남고, raw에서는 작은 값 세 개만 남긴다.
+-- 베이스라인 raw는 2026-12-19에 같은 방식으로 비웠고, 원본은 collector ~/db-backup-20261219/에 있다.
+create or replace function public.prune_panel_raw() returns int language sql as $$
+    with u as (
+        update responses
+           set raw = jsonb_strip_nulls(jsonb_build_object('answer_present', raw->'answer_present',
+                                                          'page_url', raw->'page_url', 'elapsed_s', raw->'elapsed_s'))
+         where batch like 'panel-%' and executed_at < now() - interval '30 days'
+           and (raw ? 'extra' or raw ? 'captured' or raw ? 'artifacts')
+        returning 1)
+    select count(*)::int from u
+$$;
+select cron.unschedule(jobid) from cron.job where jobname = 'prune-panel-raw';
+select cron.schedule('prune-panel-raw', '20 4 * * *', 'select public.prune_panel_raw()');
