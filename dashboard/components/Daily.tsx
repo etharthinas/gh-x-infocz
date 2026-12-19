@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { useSort } from "./Sort";
 import { valueLabel } from "@/lib/axes";
 import { pct } from "@/lib/scope";
+import { LiveNumber } from "./LiveNumber";
 import { LineChart, type Point, type Series } from "./LineChart";
 import { HeaderActions } from "./SectionHeader";
 import { Segments, segments, type SegRow, type SegTopic } from "./Segments";
@@ -86,7 +87,7 @@ function Spark({ values, color, max }: { values: (number | undefined)[]; color: 
   });
   return (
     <svg width={w} height={h} className="shrink-0 overflow-visible" aria-hidden>
-      <path d={d} fill="none" stroke={color} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" />
+      <path d={d} pathLength={1} fill="none" stroke={color} strokeWidth={1.5} strokeLinejoin="round" strokeLinecap="round" className="line-draw" />
     </svg>
   );
 }
@@ -252,7 +253,7 @@ export function Daily({ data, topics }: { data: DailyData; topics: SegTopic[] })
       )}
 
       <StatRow cols={3}>
-        <Stat label="언급률" value={pct(last.v)}>
+        <Stat label="언급률" value={pct(last.v)} accent>
           <Delta now={last.v} before={prev?.v} label="전날" />
           {base && <Delta now={last.v} before={base.v} label="베이스라인" />}
         </Stat>
@@ -283,7 +284,7 @@ export function Daily({ data, topics }: { data: DailyData; topics: SegTopic[] })
                   {b.tracked && <span className="chip shrink-0">추적</span>}
                 </span>
                 <Spark values={b.line} color={b.self ? "var(--accent)" : "var(--ink-3)"} max={brandMax} />
-                <span className="w-12 text-right font-medium tabular-nums">{pct(b.now, 0)}</span>
+                <span className="w-12 text-right font-medium tabular-nums"><LiveNumber>{pct(b.now, 0)}</LiveNumber></span>
               </li>
             ))}
           </ol>

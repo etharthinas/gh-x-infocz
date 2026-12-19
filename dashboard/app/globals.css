@@ -11,15 +11,16 @@
   --ink: #061522;             /* infocz 가장 진한 네이비 */
   --ink-2: #565d6c;           /* --ds-gray-700 */
   --ink-3: #6c7383;           /* --ds-gray-600 */
-  --accent: #0d3d63;          /* infocz 네이비 (강조 글씨) */
-  --accent-hover: #061522;
-  --link: #3e78a2;            /* infocz 버튼 파랑 */
-  --accent-soft: #e7eef4;
-  --nav-on: color-mix(in srgb, #0d3d63 9%, transparent);
+  /* 포인트 색 하나: 인포시즈 사이트의 파랑 #0099ff (2026-12-19, Jay "너무 블랙앤화이트"). 흰 바탕 글씨는 대비 맞춰 한 단계 진하게 */
+  --accent: #0077d6;
+  --accent-hover: #005fae;
+  --link: #0077d6;
+  --accent-soft: #e6f4ff;
+  --nav-on: color-mix(in srgb, #0099ff 10%, transparent);
   --mark: #fff1c2;
   --good: #1d7a33; --bad: #d70015;
   --shadow-card: 0 0 0 0.5px rgb(6 21 34 / 0.08), 0 1px 2px rgb(6 21 34 / 0.05), 0 4px 14px rgb(6 21 34 / 0.05);
-  --s1: #3e78a2; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100;
+  --s1: #0088e6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100;
   --s5: #e87ba4; --s6: #008300; --s7: #6250d6; --s8: #e34948;
   --s-other: #bfc5d0;
 }
@@ -32,15 +33,15 @@
     --ink: #f2f4f8;
     --ink-2: #a4aab7;
     --ink-3: #8a91a0;
-    --accent: #3e78a2;
-    --accent-hover: #5189b2;
-    --link: #8db8d6;
-    --accent-soft: #14283a;
-    --nav-on: rgb(141 184 214 / 0.14);
+    --accent: #0099ff;
+    --accent-hover: #33adff;
+    --link: #4db8ff;
+    --accent-soft: #0b2a45;
+    --nav-on: rgb(0 153 255 / 0.14);
     --mark: #4a3d12;
     --good: #30d158; --bad: #ff6961;
     --shadow-card: 0 0 0 0.5px rgb(255 255 255 / 0.08), 0 4px 16px rgb(0 0 0 / 0.35);
-    --s1: #6aa0c8; --s2: #d95926; --s3: #199e70; --s4: #c98500;
+    --s1: #0099ff; --s2: #d95926; --s3: #199e70; --s4: #c98500;
     --s5: #d55181; --s6: #008300; --s7: #9085e9; --s8: #e66767;
     --s-other: #474d5b;
 }
@@ -73,8 +74,8 @@
 @layer components {
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: var(--radius-lg); font-size: 13px; font-weight: 500; white-space: nowrap; transition: background-color .15s, color .15s, opacity .15s; }
   .btn:disabled { opacity: .45; cursor: default; }
-  .btn-primary { background: var(--ink); color: var(--canvas); }
-  .btn-primary:not(:disabled):hover { background: var(--accent); color: #fff; }
+  .btn-primary { background: var(--accent); color: #fff; }
+  .btn-primary:not(:disabled):hover { background: var(--accent-hover); }
   .btn-line { color: var(--ink); box-shadow: inset 0 0 0 1px var(--line); }
   .btn-line:not(:disabled):hover { background: var(--surface-2); }
   .btn-sm { height: 26px; padding: 0 9px; font-size: 12px; }
@@ -107,6 +108,7 @@
   .seg-down { background: color-mix(in srgb, var(--bad) 10%, var(--canvas)); }
   .seg-up { background: color-mix(in srgb, var(--good) 12%, var(--canvas)); }
   .seg-low { background: color-mix(in srgb, #fbb315 16%, var(--canvas)); }
+  [data-theme="dark"] .seg-low { background: color-mix(in srgb, #fbb315 9%, var(--surface)); }
   .seg-flat { background: var(--surface-2); }
   .seg-cell { transition: box-shadow .2s cubic-bezier(.32,.72,0,1); outline: none; }
   .seg-cell:hover { box-shadow: inset 0 0 0 1px var(--ink-3); }
@@ -143,7 +145,14 @@ select {
   .fade-in { animation: fade-in 0.35s cubic-bezier(0.16, 1, 0.3, 1) both; }
   .bar-in { animation: bar-in 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; transform-origin: left; }
   .pop-in { animation: pop-in 0.2s cubic-bezier(0.32, 0.72, 0, 1) both; }
+  /* 선 그래프: 선이 왼쪽에서 그려지고(pathLength=1), 아래 면과 끝점 값은 뒤따라 나타난다 */
+  .line-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: line-draw 0.9s cubic-bezier(0.32, 0.72, 0, 1) forwards; }
+  .line-after { animation: fade-only 0.5s ease-out 0.55s both; }
+  /* 구간별 칸: 한 칸씩 짧게 차례로 */
+  .cell-in { animation: fade-in 0.4s cubic-bezier(0.16, 1, 0.3, 1) both; animation-delay: calc(var(--i, 0) * 28ms); }
 }
+@keyframes line-draw { to { stroke-dashoffset: 0; } }
+@keyframes fade-only { from { opacity: 0; } }
 @keyframes fade-in { from { opacity: 0; transform: translateY(4px); } }
 @keyframes bar-in { from { transform: scaleX(0); } }
 @keyframes pop-in { from { transform: scale(0.98); opacity: 0; } }
@@ -304,3 +313,17 @@ h2:hover > .g-edit, .g-edit:focus-visible { opacity: 1; }
 .doc-edit ul[data-type="taskList"] > li { display: flex; gap: 10px; align-items: flex-start; }
 .doc-edit ul[data-type="taskList"] > li > label { margin-top: 2px; user-select: none; }
 .doc-edit ul[data-type="taskList"] > li > div { flex: 1; min-width: 0; }
+
+/* LiveNumber (GH admin과 같다): 데이터에서 세는 숫자. 고정폭 숫자 + 아주 옅은 점선 밑줄, 올리면 링크 색 + '지금 데이터 기준'.
+   표의 숫자 칸도 같은 모양으로 (칸마다 감싸지 않고 .tbl td.num에 같은 규칙) */
+.live-number, .tbl td.num {
+  font-variant-numeric: tabular-nums;
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, currentColor 38%, transparent);
+  text-underline-offset: 0.22em;
+}
+.live-number { cursor: help; transition: color 0.15s ease; }
+.live-number:hover { color: var(--link); }
+@media (prefers-reduced-motion: reduce) { .live-number { transition: none; } }

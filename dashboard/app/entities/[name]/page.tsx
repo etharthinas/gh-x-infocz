@@ -5,6 +5,7 @@ import { Section, Stat, StatRow } from "@/components/ui";
 import { valueLabel } from "@/lib/axes";
 import { loadEntity } from "@/lib/entity";
 import { Logo } from "@/components/Logo";
+import { LiveNumber } from "@/components/LiveNumber";
 import { ROLE_LABEL } from "@/lib/roles";
 import { SortTable } from "@/components/Sort";
 import { num, pct } from "@/lib/scope";
@@ -34,7 +35,7 @@ async function Body({ params }: { params: PageProps<"/entities/[name]">["params"
       )}
 
       <StatRow>
-        <Stat label="언급률" value={pct(stat.v)}><span>매일 측정 답변 {num(stat.n)}개 중 {num(stat.k)}개</span></Stat>
+        <Stat label="언급률" value={pct(stat.v)} accent><span>매일 측정 답변 <LiveNumber>{num(stat.n)}</LiveNumber>개 중 <LiveNumber>{num(stat.k)}</LiveNumber>개</span></Stat>
         <Stat label="언급될 때 순위" value={stat.rank == null ? "-" : `${stat.rank.toFixed(1)}번째`} />
         <Stat label="긍정적으로 언급" value={pct(stat.positive)} />
         <Stat label="자사 도메인 인용" value={`${num(stat.cited)}건`} />

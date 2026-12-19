@@ -61,7 +61,7 @@ function TabBar({ tabs, path }: { tabs: Tab[]; path: string }) {
       {bar && (
         <span
           aria-hidden
-          className="absolute -bottom-px left-0 h-[2px] rounded-full bg-ink transition-[transform,width] duration-[360ms] ease-[cubic-bezier(.32,.72,0,1)]"
+          className="absolute -bottom-px left-0 h-[2px] rounded-full bg-accent transition-[transform,width] duration-[360ms] ease-[cubic-bezier(.32,.72,0,1)]"
           style={{ width: bar.w, transform: `translateX(${bar.x}px)` }}
         />
       )}
