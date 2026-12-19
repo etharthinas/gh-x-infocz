@@ -77,7 +77,7 @@ function FooterLink({ path }: { path: string }) {
   return (
     <Link href={FOOTER.href} title={FOOTER.label} aria-current={isOn ? "page" : undefined}
       className={`flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-[14px] transition-colors ${isOn ? "bg-nav-on font-semibold text-ink" : "text-ink-2 hover:bg-nav-on/60 hover:text-ink"}`}>
-      <Icon size={17} weight={isOn ? "fill" : "regular"} className="shrink-0" />
+      <Icon size={17} weight={isOn ? "fill" : "regular"} className={`shrink-0 ${isOn ? "text-accent" : ""}`} />
       <span className="sb-label hidden sm:inline">{FOOTER.label}</span>
     </Link>
   );
@@ -113,7 +113,7 @@ function NavList({ path }: { path: string }) {
             aria-current={isOn ? "page" : undefined}
             className={`relative flex items-center gap-2.5 rounded-lg px-3 py-2 text-[14px] text-ink transition-colors ${isOn ? "font-semibold max-md:bg-nav-on" : "hover:bg-nav-on/60"}`}
           >
-            <Icon size={17} weight={isOn ? "fill" : "regular"} className="shrink-0" />
+            <Icon size={17} weight={isOn ? "fill" : "regular"} className={`shrink-0 ${isOn ? "text-accent" : ""}`} />
             <span className="sb-label hidden sm:inline">{s.label}</span>
           </Link>
         );

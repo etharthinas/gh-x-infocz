@@ -1,5 +1,7 @@
 "use client";
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { CountUp } from "./CountUp";
+import { LiveNumber } from "./LiveNumber";
 
 // 모든 화면이 같이 쓰는 틀. 상자 없이 머리선과 여백으로 나눈다 (변화 추적 화면의 모양을 기준으로 통일)
 
@@ -12,11 +14,12 @@ export function StatRow({ children, cols = 4 }: { children: ReactNode; cols?: 3 
   );
 }
 
-export function Stat({ label, value, children }: { label: ReactNode; value: ReactNode; children?: ReactNode }) {
+// accent: 화면의 대표 숫자 하나(인포시즈 언급률)에만 포인트 색
+export function Stat({ label, value, children, accent }: { label: ReactNode; value: ReactNode; children?: ReactNode; accent?: boolean }) {
   return (
     <div className="min-w-0 pr-4 md:px-6 md:first:pl-0">
       <p className="text-[13px] text-ink-2">{label}</p>
-      <p className="mt-1.5 text-[28px] font-semibold leading-none tracking-[-0.02em] tabular-nums text-ink">{value ?? <span className="skeleton inline-block h-7 w-20 rounded" />}</p>
+      <p className={`mt-1.5 text-[28px] font-semibold leading-none tracking-[-0.02em] tabular-nums ${accent ? "text-accent" : "text-ink"}`}>{typeof value === "string" ? <LiveNumber><CountUp text={value} /></LiveNumber> : value ?? <span className="skeleton inline-block h-7 w-20 rounded" />}</p>
       {children && <div className="mt-2 flex min-h-5 flex-wrap gap-x-3 gap-y-1 text-[12px] leading-5 text-ink-3">{children}</div>}
     </div>
   );
@@ -60,7 +63,7 @@ export function UnderTabs<T extends string>({ value, items, onChange }: { value:
           {t.label}{t.count != null && <span className="ml-1.5 tabular-nums text-ink-3">{t.count}</span>}
         </button>
       ))}
-      {bar && <span aria-hidden className="absolute bottom-0 left-0 h-0.5 bg-ink transition-[transform,width] duration-[360ms] ease-[cubic-bezier(.32,.72,0,1)]" style={{ width: bar.w, transform: `translateX(${bar.x}px)` }} />}
+      {bar && <span aria-hidden className="absolute bottom-0 left-0 h-0.5 bg-accent transition-[transform,width] duration-[360ms] ease-[cubic-bezier(.32,.72,0,1)]" style={{ width: bar.w, transform: `translateX(${bar.x}px)` }} />}
     </div>
   );
 }

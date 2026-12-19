@@ -1,5 +1,5 @@
 "use client";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 
 // est: 측정이 없는 날을 앞뒤 측정일로 보간한 점 (답변 수가 없어 MIN_N 검사를 건너뛴다)
 export type Point = { v: number; n: number; est?: boolean };
@@ -21,6 +21,7 @@ export function LineChart({ dates, series, fmt, dateLabel, band }: { dates: stri
   const box = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(800);
   const [hover, setHover] = useState<number | null>(null);
+  const gid = useId();
 
   // 그리기 전에 실제 폭을 재서 첫 화면부터 카드 안에 맞춘다
   useLayoutEffect(() => {
@@ -47,6 +48,21 @@ export function LineChart({ dates, series, fmt, dateLabel, band }: { dates: stri
     });
     return d;
   };
+
+  // 첫 계열(인포시즈) 아래 면: 끊기지 않은 구간마다 바닥까지 닫는다
+  const area = (s: Series) => {
+    let d = "", run: number[] = [];
+    const flush = () => {
+      if (run.length > 1) d += `M${x(run[0]).toFixed(1)},${y(0)}` + run.map((i) => `L${x(i).toFixed(1)},${y(s.points.get(dates[i])!.v).toFixed(1)}`).join("") + `L${x(run[run.length - 1]).toFixed(1)},${y(0)}Z`;
+      run = [];
+    };
+    dates.forEach((dt, i) => (ok(s.points.get(dt)) ? run.push(i) : flush()));
+    flush();
+    return d;
+  };
+  // 첫 계열의 마지막 점에 값을 바로 붙인다 (선택한 기간이 바뀌면 다시 그린다)
+  const lastI = series[0] ? dates.findLastIndex((dt) => ok(series[0].points.get(dt)) && !series[0].points.get(dt)!.est) : -1;
+  const drawKey = `${dates[0]}-${dates.length}-${Math.round(w / 40)}`;
 
   const onMove = (e: React.MouseEvent<SVGSVGElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
@@ -88,9 +104,26 @@ export function LineChart({ dates, series, fmt, dateLabel, band }: { dates: stri
           <text key={d} x={x(i)} y={H - 8} textAnchor="middle" className="fill-[var(--ink-3)] text-[11px] tabular-nums">{dateLabel(d)}</text>
         ) : null))}
         {hover != null && <line x1={x(hover)} x2={x(hover)} y1={PAD.t} y2={PAD.t + ih} stroke="var(--ink-3)" strokeWidth={1} />}
+        <defs>
+          <linearGradient id={gid} x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0" stopColor={series[0]?.color} stopOpacity={0.22} />
+            <stop offset="1" stopColor={series[0]?.color} stopOpacity={0} />
+          </linearGradient>
+        </defs>
+        {series[0] && <path key={`a${drawKey}`} d={area(series[0])} fill={`url(#${gid})`} className="line-after" />}
         {series.map((s) => (
-          <path key={s.key} d={path(s)} fill="none" stroke={s.color} strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
+          <path key={s.key + drawKey} d={path(s)} pathLength={1} fill="none" stroke={s.color} strokeWidth={s === series[0] ? 2.25 : 2} strokeLinejoin="round" strokeLinecap="round" className="line-draw" />
         ))}
+        {lastI >= 0 && hover == null && (() => {
+          const p = series[0].points.get(dates[lastI])!;
+          const cx = x(lastI), cy = y(p.v);
+          return (
+            <g key={`e${drawKey}`} className="line-after">
+              <circle cx={cx} cy={cy} r={4.5} fill={series[0].color} stroke="var(--surface)" strokeWidth={2} />
+              <text x={cx - 8} y={cy - 12} textAnchor="end" className="fill-[var(--ink)] text-[12px] font-semibold tabular-nums">{fmt(p.v)}</text>
+            </g>
+          );
+        })()}
         {series.map((s) => dates.map((dt, i) => {
           const p = s.points.get(dt);
           if (!ok(p)) return null;

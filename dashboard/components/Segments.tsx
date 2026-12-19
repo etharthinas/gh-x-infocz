@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { LiveNumber } from "./LiveNumber";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { valueLabel } from "@/lib/axes";
@@ -138,19 +139,19 @@ export function Segments({ segs, topics, open, setOpen }: { segs: Seg[]; topics:
           <span role="columnheader" aria-label="시장" />
           {STAGES.map((st) => <span key={st} role="columnheader" className="px-2 pb-1 text-[12px] text-ink-3 sm:px-3">{valueLabel("stage", st)}</span>)}
         </div>
-        {MARKETS.map((m) => (
+        {MARKETS.map((m, mi) => (
           <div key={m} role="row" className="contents">
             <span role="rowheader" className="self-center text-[12px] font-medium text-ink-2 sm:text-[13px]">{valueLabel("market", m)}</span>
-            {STAGES.map((st) => {
+            {STAGES.map((st, si) => {
               const s = at(m, st);
               if (!s) return <span key={st} role="cell" className="grid h-16 place-items-center rounded-lg text-[13px] text-ink-3 ring-1 ring-inset ring-line">-</span>;
               const k = KINDS[kindOf(s)], key = `${m}.${st}`, on = open === key;
               return (
-                <span key={st} role="cell" className="min-w-0">
+                <span key={st} role="cell" className="cell-in min-w-0" style={{ "--i": mi * 4 + si } as React.CSSProperties}>
                   <button type="button" onClick={() => toggle(key)} aria-expanded={on} aria-controls="seg-detail"
                     aria-label={`${name(s)} 최근 7일 ${pct(s.now)}, ${k.label}`}
                     className={`seg-cell ${k.cell} flex h-16 w-full flex-col items-start justify-center gap-1 rounded-lg px-2 text-left sm:px-3 ${on ? "seg-on" : ""}`}>
-                    <span className={`text-[14px] font-semibold leading-none tabular-nums sm:text-[17px] ${k.rate}`}>{pct(s.now)}</span>
+                    <span className={`text-[14px] font-semibold leading-none tabular-nums sm:text-[17px] ${k.rate}`}><LiveNumber>{pct(s.now)}</LiveNumber></span>
                     <span className="hidden max-w-full truncate text-[12px] leading-none text-ink-2 sm:block">{k.label}</span>
                   </button>
                 </span>
