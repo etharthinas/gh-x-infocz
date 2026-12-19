@@ -147,6 +147,16 @@ create table if not exists dash.gap_term (
     primary key (market, stage, topic, term)
 );
 
+-- analysis.fanout_result(검색 결과 URL 30만 행, 83MB)를 검색별 노출 여부로 줄인 표. 원본 백업: collector ~/db-backup-20261219/
+create table if not exists analysis.fanout_hit (
+    response_id bigint not null,
+    fanout_id   bigint not null,
+    comp        boolean,
+    self        boolean,
+    primary key (response_id, fanout_id)
+);
+alter table analysis.fanout_hit enable row level security;
+
 create or replace function dash.refresh_gap_term() returns void language plpgsql as $$
 begin
     drop table if exists pg_temp.gt_seed, pg_temp.gt_fu, pg_temp.gt_term, pg_temp.gt_fr, pg_temp.gt_agg, pg_temp.gt_tk, pg_temp.gt_pk;
@@ -174,10 +184,10 @@ begin
           and (position(fu.w[i] in fu.seed_text) = 0 or position(fu.w[i + 1] in fu.seed_text) = 0)) x
     where length(x.term) > 1 and x.term ~ '[[:alnum:]]';
 
+    -- 베이스라인 fanout 검색 결과는 analysis.fanout_hit에 (검색별 경쟁사·인포시즈 노출)로만 남아 있다 (2026-12-19, 용량)
     create temp table gt_fr on commit drop as
-    select r.response_id, r.fanout_query_id as fanout_id, bool_or(e.role = 'competitor') as comp, bool_or(e.role = 'self') as self
-    from analysis.fanout_result r left join public.entities e on e.id = r.entity_id
-    where r.response_id in (select response_id from gt_fu) group by 1, 2;
+    select h.response_id, h.fanout_id, h.comp, h.self
+    from analysis.fanout_hit h where h.response_id in (select response_id from gt_fu);
 
     create temp table gt_agg on commit drop as
     select s.market, s.stage, s.topic, t.term,

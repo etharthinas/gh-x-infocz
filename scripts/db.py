@@ -28,7 +28,7 @@ def connect(**kwargs) -> psycopg.Connection:
         password=url.password,
         **kwargs,
     )
-    # GEO_SCHEMA=ghsnu → 스키마 없는 테이블 이름이 그 스키마를 먼저 본다 (GH 측정, db/ghsnu.sql). engines 등은 public
+    # GEO_SCHEMA=<스키마> → 스키마 없는 테이블 이름이 그 스키마를 먼저 본다. engines 등은 public (GH용 ghsnu 스키마는 2026-12-19 삭제)
     if schema := os.environ.get("GEO_SCHEMA"):
         if not re.fullmatch(r"[a-z_][a-z0-9_]*", schema):
             raise ValueError(f"GEO_SCHEMA 이름이 이상함: {schema!r}")
