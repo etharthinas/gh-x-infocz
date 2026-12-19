@@ -24,6 +24,7 @@
 | `ANTHROPIC_API_KEY` | 블로그 주제·초안 생성용 |
 | `BLOG_INTERNAL_SECRET` | 초안 생성 단계(조사 → 집필)를 잇는 서버 자기 호출용 비밀값. `python -c 'import secrets; print(secrets.token_urlsafe(32))'` |
 | `CRON_SECRET` | 주 1회 블로그 수집 cron(`vercel.json`, 월요일 03:00 KST)의 인증값. Vercel이 `Authorization: Bearer …`로 보낸다. 만드는 법은 위와 같다 |
+| `VOYAGE_API_KEY` | 링크 추천(벡터 검색) 임베딩용 Voyage AI 키. 없으면 수집 때 임베딩을 건너뛰고 추천 메뉴가 안내 문구만 보여 준다 |
 
 ## 블로그 글 수집
 
@@ -31,6 +32,8 @@
 
 - 자동: 주 1회 cron → `/api/blog/internal/crawl`
 - 수동: 발행된 글 화면의 "사이트에서 다시 가져오기"
+
+같은 수집에서 본문이 바뀐 글은 소제목·문단 단위 조각으로 나눠 Voyage(`voyage-4`)로 임베딩해 `blog.chunks`(pgvector)에 저장한다. 글쓰기 화면에서 본문 글자를 선택하고 우클릭하면, 선택한 문장과 그 문단에 가장 가까운 조각을 가진 글이 링크 후보로 뜬다(같은 언어, 다른 주제만). 추천할 때 LLM은 부르지 않는다.
 
 `dash_ro`는 `dash` 스키마 읽기 권한만 있다. 비밀번호는 루트 `.env`의 `dash_ro_password`.
 
@@ -52,6 +55,8 @@ vercel env add DASHBOARD_PASSWORD production
 vercel env add BLOG_DATABASE_URL production
 vercel env add ANTHROPIC_API_KEY production
 vercel env add BLOG_INTERNAL_SECRET production
+vercel env add CRON_SECRET production
+vercel env add VOYAGE_API_KEY production
 vercel deploy --prod
 ```
 

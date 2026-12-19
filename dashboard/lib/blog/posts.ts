@@ -1,8 +1,9 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { digestPost } from "./claude";
-import { extractBody, jsonLd, mapLimit, postUrls, SITE } from "./crawl";
+import { chunks, extractBody, jsonLd, mapLimit, postUrls, SITE } from "./crawl";
 import { bsql } from "./db";
+import { embed, vec } from "./embed";
 import { normUrl, titleAndSummary, type Post } from "./links";
 import { digestPrompt } from "./prompts";
 import { parseRss } from "./rss";
@@ -10,6 +11,10 @@ import type { Channel } from "./types";
 
 // 한 번에 요약하는 글 수. 첫 실행(전체 요약)도 함수 제한 시간(300초) 안에 끝나게 하고, 남은 글은 다음 실행에서 한다
 const DIGEST_PER_RUN = 15;
+// 한 번에 임베딩하는 글 수와, Voyage 요청 하나에 담는 본문 글자 수.
+// ponytail: 결제 수단이 없는 Voyage 계정(분당 1만 토큰·3회)에 맞춘 값이라 1분에 한 묶음씩 간다. 결제 수단을 등록하면 EMBED_CHARS를 200_000쯤으로 올린다
+const EMBED_PER_RUN = 50;
+const EMBED_CHARS = 15_000; // 실측 8천 자 ≈ 4~4.6천 토큰
 
 const get = async (url: string) => {
   const r = await fetch(encodeURI(url), { cache: "no-store", signal: AbortSignal.timeout(15_000) });
@@ -67,7 +72,63 @@ export async function syncSite() {
       return false;
     }
   });
-  return { posts: pages.length, digested: ok.filter(Boolean).length };
+  return { posts: pages.length, digested: ok.filter(Boolean).length, embedded: await embedPosts() };
+}
+
+// 본문이 바뀐 글은 링크 추천용 조각·임베딩을 다시 만든다. 키가 없거나 실패하면 다음 실행에서 다시 한다.
+// 글 몇 개씩(조각 글자 합 EMBED_CHARS 이하) 나눠 보내고 묶음마다 저장한다. 시간이 모자라면 남은 글은 다음 실행에서
+async function embedPosts(deadline = Date.now() + 180_000) {
+  if (!process.env.VOYAGE_API_KEY) return 0;
+  type Row = { id: number; title: string; body_md: string; body_hash: string };
+  let done = 0;
+  try {
+    const todo = await bsql<Row[]>`
+      select id, title, body_md, body_hash from blog.posts where body_md is not null and embed_hash is distinct from body_hash
+      order by published_at desc nulls last limit ${EMBED_PER_RUN}`;
+    for (let k = 0; k < todo.length && Date.now() < deadline;) {
+      const batch: Row[] = [];
+      let size = 0;
+      while (k < todo.length) {
+        const n = todo[k].body_md.length;
+        if (batch.length && size + n > EMBED_CHARS) break;
+        batch.push(todo[k++]); size += n;
+      }
+      const parts = batch.flatMap((p) => chunks(p.title, p.body_md).map((text, i) => ({ post_id: p.id, i, text })));
+      const vs = await embed(parts.map((c) => c.text), "document", 2);
+      await bsql.begin(async (tx) => {
+        await tx`delete from blog.chunks where post_id = any(${batch.map((p) => p.id)}::bigint[])`;
+        await tx`insert into blog.chunks (post_id, i, text, embedding)
+          select * from unnest(${parts.map((c) => c.post_id)}::bigint[], ${parts.map((c) => c.i)}::int[], ${parts.map((c) => c.text)}::text[], ${vs.map(vec)}::extensions.vector[])`;
+        // 그사이 본문이 또 바뀐 글은 표시하지 않아 다음 실행에서 다시 만든다
+        await tx`update blog.posts p set embed_hash = x.h from unnest(${batch.map((p) => p.id)}::bigint[], ${batch.map((p) => p.body_hash)}::text[]) x(id, h)
+          where p.id = x.id and p.body_hash = x.h`;
+      });
+      done += batch.length;
+    }
+  } catch (e) {
+    console.error("embed failed:", e);
+  }
+  return done;
+}
+
+export type Suggestion = { url: string; title: string; category: string | null; source: "site" | "ours"; chunk: string; score: number };
+
+// 링크 추천: 선택한 문장과 가장 가까운 본문 조각 40개(HNSW 색인)를 찾아 글별로 가장 가까운 조각 하나만 남긴다. 같은 언어·다른 주제만
+export async function suggestLinks(q: string, opts: { lang: "ko" | "en"; excludeTopic: number }) {
+  const [v] = await embed([q], "query");
+  const rows = await bsql<Suggestion[]>`
+    with near as (
+      select post_id, text, embedding operator(extensions.<=>) ${vec(v)}::extensions.vector as d
+      from blog.chunks order by d limit 40)
+    select * from (
+      select distinct on (p.id) p.url, p.title, p.category, p.source,
+             n.text as chunk, round((1 - n.d)::numeric, 3)::float8 as score
+      from near n join blog.posts p on p.id = n.post_id left join blog.drafts d on d.id = p.draft_id
+      where p.lang = ${opts.lang} and d.topic_id is distinct from ${opts.excludeTopic}
+      order by p.id, n.d) x
+    order by score desc limit 5`;
+  // 조각 앞에 붙인 "# 제목"(crawl.ts chunks)은 떼고 보여 준다
+  return rows.map((r) => ({ ...r, chunk: r.chunk.replace(/^# .*\n+/, "") }));
 }
 
 // 링크 후보 목록 (사이트 글은 주 1회 syncSite로 갱신)

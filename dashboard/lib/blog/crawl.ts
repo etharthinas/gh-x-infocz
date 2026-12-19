@@ -66,3 +66,15 @@ export async function mapLimit<T, R>(items: T[], n: number, f: (x: T) => Promise
   }));
   return out;
 }
+
+// 본문 → 임베딩할 조각. 소제목에서 끊고, 길면 문단 경계에서 끊는다. 조각만 봐도 무슨 글인지 알게 앞에 글 제목을 붙인다
+export function chunks(title: string, md: string, max = 1200) {
+  const out: string[] = [];
+  let cur = "";
+  for (const b of md.split(/\n{2,}/).map((s) => s.trim()).filter(Boolean)) {
+    if (cur && (b.startsWith("#") || cur.length + b.length > max)) { out.push(cur); cur = ""; }
+    cur += (cur ? "\n\n" : "") + b;
+  }
+  if (cur) out.push(cur);
+  return out.map((c) => `# ${title}\n\n${c}`);
+}

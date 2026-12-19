@@ -6,6 +6,7 @@ import type { Check } from "@/lib/blog/check";
 import { splitFrontmatter } from "@/lib/blog/check";
 import type { Post } from "@/lib/blog/links";
 import { renderMd } from "@/lib/blog/md";
+import type { Suggestion } from "@/lib/blog/posts";
 import { CHANNEL_LABEL, type Channel } from "@/lib/blog/types";
 
 type Draft = { id: number; topic_id: number; channel: Channel; version: number; status: string; body_md: string | null; manual: boolean; published_url: string | null; title: string };
@@ -32,6 +33,9 @@ export function BlogWriter({ id: first }: { id: string }) {
   const [save, setSave] = useState<Save>("saved");
   const [panel, setPanel] = useState<"links" | "checks" | "publish" | null>(null);
   const [linkQ, setLinkQ] = useState("");
+  // 우클릭 링크 추천: 선택 범위(a~b)와 메뉴 위치. items가 null이면 찾는 중, 문자열이면 오류
+  const [menu, setMenu] = useState<{ x: number; y: number; a: number; b: number; items: Suggestion[] | string | null } | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
   const [pubUrl, setPubUrl] = useState("");
   const area = useRef<HTMLTextAreaElement>(null);
   const idRef = useRef(first);
@@ -128,6 +132,37 @@ export function BlogWriter({ id: first }: { id: string }) {
     setPanel(null); setLinkQ("");
   }
 
+  // 본문에서 글자를 선택하고 우클릭: 선택한 문장과 그 문단으로 링크할 글을 찾는다(벡터 검색). 선택이 없으면 브라우저 기본 메뉴
+  async function suggest(e: React.MouseEvent<HTMLTextAreaElement>) {
+    const { selectionStart: a, selectionEnd: b } = e.currentTarget;
+    if (a === b) return;
+    e.preventDefault();
+    const s = text.lastIndexOf("\n\n", a), t = text.indexOf("\n\n", b);
+    const para = text.slice(s < 0 ? 0 : s + 2, t < 0 ? text.length : t);
+    const m = { x: e.clientX, y: e.clientY, a, b };
+    setMenu({ ...m, items: null });
+    const r = await fetch(`/api/blog/drafts/${idRef.current}/suggest`, { method: "POST", headers: { "content-type": "application/json" },
+      body: JSON.stringify({ q: `${text.slice(a, b)}\n\n${para}` }) }).catch(() => null);
+    const j = await r?.json().catch(() => null);
+    const items: Suggestion[] | string = r?.ok && Array.isArray(j) ? j : j?.error ?? "추천을 불러오지 못했습니다";
+    setMenu((cur) => (cur?.a === a && cur.b === b && cur.x === m.x ? { ...m, items } : cur));
+  }
+  function pickSuggestion(url: string) {
+    const el = area.current!;
+    el.setSelectionRange(menu!.a, menu!.b);
+    insert(`[${text.slice(menu!.a, menu!.b)}](${url})`);
+    setMenu(null);
+  }
+  useEffect(() => {
+    if (!menu) return;
+    const close = (e: Event) => { if (!(e.target instanceof Node && menuRef.current?.contains(e.target))) setMenu(null); };
+    const esc = (e: KeyboardEvent) => { if (e.key === "Escape" || !menuRef.current?.contains(e.target as Node)) setMenu(null); };
+    window.addEventListener("mousedown", close);
+    window.addEventListener("keydown", esc);
+    window.addEventListener("scroll", close, true);
+    return () => { window.removeEventListener("mousedown", close); window.removeEventListener("keydown", esc); window.removeEventListener("scroll", close, true); };
+  }, [menu]);
+
   async function leave() {
     if (save !== "saved" && !(await flush())) return;
     router.push(draft ? `/blog/${draft.topic_id}` : "/blog");
@@ -221,7 +256,7 @@ export function BlogWriter({ id: first }: { id: string }) {
                   )}
                 </div>
               </div>
-              <textarea ref={area} value={text} onChange={(e) => edit(e.target.value)} onBlur={() => save === "dirty" && flush()}
+              <textarea ref={area} value={text} onChange={(e) => edit(e.target.value)} onBlur={() => save === "dirty" && flush()} onContextMenu={suggest}
                 placeholder="본문을 마크다운으로 쓰세요" aria-label="본문"
                 className="mt-2 block w-full resize-none overflow-hidden bg-transparent text-[16px] leading-[1.8] text-ink outline-none placeholder:text-ink-3" />
             </div>
@@ -231,6 +266,34 @@ export function BlogWriter({ id: first }: { id: string }) {
               <article className="prose-blog" dangerouslySetInnerHTML={{ __html: renderMd(join(null, title, text)) }} />
             </div>
           </div>
+        </div>
+      )}
+      {menu && (
+        <div ref={menuRef} role="menu" aria-label="링크 추천" style={{ left: Math.min(menu.x, window.innerWidth - 436), top: Math.min(menu.y, window.innerHeight - 360) }}
+          className="fixed z-20 w-[420px] rounded-xl border border-line bg-canvas p-2 shadow-lg">
+          <p className="px-2 pb-1 pt-1 text-[12px] text-ink-3">“{text.slice(menu.a, menu.b).slice(0, 40)}”에 링크할 글</p>
+          {menu.items === null ? (
+            <div className="space-y-2 p-2">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-10 rounded" />)}</div>
+          ) : typeof menu.items === "string" ? (
+            <p role="alert" className="px-2 py-3 text-[13px] text-red-600 dark:text-red-400">{menu.items}</p>
+          ) : !menu.items.length ? (
+            <p className="px-2 py-3 text-[13px] text-ink-3">비슷한 글이 없습니다</p>
+          ) : (
+            <ul className="max-h-[320px] overflow-y-auto">
+              {menu.items.map((s) => (
+                <li key={s.url}>
+                  <button role="menuitem" onClick={() => pickSuggestion(s.url)} className="block w-full rounded-md px-2 py-2 text-left hover:bg-surface-2">
+                    <span className="flex items-baseline gap-2">
+                      <span className="min-w-0 flex-1 truncate text-[14px] text-ink">{s.title}</span>
+                      {text.includes(s.url) && <span className="shrink-0 text-[11px] text-ink-3">이미 링크함</span>}
+                      <span className="shrink-0 text-[11px] tabular-nums text-ink-3" title="선택한 문장과 가장 가까운 문단의 유사도">{s.score.toFixed(2)}</span>
+                    </span>
+                    <span className="mt-0.5 line-clamp-2 text-[12px] text-ink-3">{s.chunk.replace(/^#+ /gm, "")}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
       )}
     </div>

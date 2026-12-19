@@ -115,3 +115,22 @@ alter table blog.drafts add column if not exists inblog jsonb;
 -- "인블로그에 임시 저장"으로 만든 인블로그 글 id. 다음 버전은 이 글을 고친다(PATCH)
 alter table blog.drafts add column if not exists inblog_post_id text;
 alter table blog.drafts add column if not exists inblog_synced_at timestamptz;
+
+-- 링크 추천(벡터 검색): 글 본문을 소제목·문단 단위 조각으로 나눠 Voyage 임베딩을 저장한다 (lib/blog/embed.ts, posts.ts syncSite·suggestLinks).
+-- pgvector는 Supabase의 extensions 스키마에 있다. 본문이 바뀌면(body_hash ≠ embed_hash) 다시 만든다
+create extension if not exists vector with schema extensions;
+alter table blog.posts add column if not exists embed_hash text;
+create table if not exists blog.chunks (
+    post_id   bigint not null references blog.posts (id) on delete cascade,
+    i         int not null,
+    text      text not null,
+    embedding extensions.vector(1024) not null,  -- voyage-4
+    primary key (post_id, i)
+);
+create index if not exists chunks_embedding on blog.chunks using hnsw (embedding extensions.vector_cosine_ops);
+do $$ begin
+    if exists (select 1 from pg_roles where rolname = 'blog_rw') then
+        grant usage on schema extensions to blog_rw;  -- vector 타입·연산자
+        grant select, insert, delete on blog.chunks to blog_rw;
+    end if;
+end $$;
