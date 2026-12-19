@@ -60,7 +60,6 @@ create table if not exists analysis.page_label (
     labeled_by     text not null check (labeled_by in ('rule', 'llm', 'manual')),
     labeled_at     timestamptz not null default now()
 );
-create index if not exists page_label_format_idx on analysis.page_label (format);
 
 -- 자동 축: 크롤링 컬럼에서 계산해 값으로 저장 (analysis.refresh_auto)
 create table if not exists analysis.page_auto (
@@ -305,8 +304,7 @@ $$;
 create table if not exists analysis.keyword (
     id         bigserial primary key,
     canonical  text not null,                      -- 처음 들어온(백필 때는 가장 자주 쓰인) 표기
-    model      text not null,                      -- 임베딩 모델. 모델이 바뀌면 사전을 다시 만든다
-    embedding  extensions.halfvec(1024) not null,  -- 정규화된 벡터, 반정밀도 (코사인 거리 <=>). 2026-12-19 vector → halfvec
+    model      text not null,                      -- 임베딩 모델. 벡터는 저장하지 않고 쓸 때 대표 표기를 인코딩한다 (2026-12-19)
     created_at timestamptz not null default now(),
     unique (model, canonical)
 );
@@ -443,3 +441,10 @@ alter table public.page_labels add constraint page_labels_persona_check
     check (persona in ('executive', 'practitioner', 'public'));
 alter table analysis.page_label add constraint page_label_persona_check
     check (persona in ('executive', 'practitioner', 'public'));
+
+-- 2026-12-19 용량 정리: 키워드 벡터 컬럼과 쓰이지 않던 인덱스 제거 (백업: collector ~/db-backup-20261219/)
+alter table analysis.keyword drop column if exists embedding;
+drop index if exists analysis.fanout_result_query_idx;
+drop index if exists analysis.page_label_format_idx;
+drop index if exists public.queries_parent_query_id_idx;
+drop index if exists public.queries_market_industry_idx;

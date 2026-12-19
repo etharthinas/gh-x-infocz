@@ -78,19 +78,17 @@ _bank: tuple[list[int], list[str], "np.ndarray"] | None = None
 
 
 def _bank_for(conn, dim: int):
-    """사전(analysis.keyword)의 (id, 대표 표기, 벡터 행렬). 프로세스마다 한 번 읽고, 이후 _add가 새로 만든 것을 붙인다.
+    """사전(analysis.keyword)의 (id, 대표 표기, 벡터 행렬). 프로세스마다 한 번 만들고, 이후 _add가 새로 만든 것을 붙인다.
+    벡터는 DB에 두지 않고(2026-12-19, 용량) 대표 표기를 그때 다시 인코딩한다. 같은 모델이라 결과는 같다.
     ponytail: 다른 프로세스가 그 사이 넣은 대표 키워드는 후보에서 빠진다 (같은 표기 키는 alias의 on conflict가 막는다)."""
     global _bank
     if _bank is None:
-        rows = conn.execute("select id, canonical, embedding::real[] from analysis.keyword where model = %s",
+        rows = conn.execute("select id, canonical from analysis.keyword where model = %s order by id",
                             (MODEL_NAME,)).fetchall()
-        _bank = ([r[0] for r in rows], [r[1] for r in rows],
-                 np.array([r[2] for r in rows], dtype=np.float32).reshape(len(rows), dim))
+        texts = [r[1] for r in rows]
+        mat = np.asarray(_encode(texts), dtype=np.float32) if texts else np.zeros((0, dim), dtype=np.float32)
+        _bank = ([r[0] for r in rows], texts, mat.reshape(len(rows), dim))
     return _bank
-
-
-def _lit(v) -> str:
-    return "[" + ",".join(f"{x:.6f}" for x in v) + "]"
 
 
 def clean(keywords: Iterable[str]) -> list[str]:
@@ -133,7 +131,6 @@ def register(conn, keywords: Iterable[str], *, candidate_distance: float = CANDI
 def _add(conn, new: list[tuple[str, str]], candidate_distance: float) -> dict[str, int]:
     surf = [raw for _, raw in new]
     vecs = _encode(surf)
-    lits = [_lit(v) for v in vecs]
     # 후보: ('db', keyword_id, 표기, 거리) 또는 ('peer', 이번 묶음 안의 앞 순번, 표기, 거리)
     # DB의 pgvector 전수 비교는 키워드 하나에 0.5초(사전 2,700개 기준)라 메모리에 올린 사전과 numpy로 비교한다.
     ids, texts, mat = _bank_for(conn, vecs.shape[1])
@@ -164,10 +161,10 @@ def _add(conn, new: list[tuple[str, str]], candidate_distance: float) -> dict[st
     fresh = [surf[i] for i, p in plan.items() if p[0] == "new"]
     ids = dict(conn.execute(
         """
-        insert into analysis.keyword (canonical, model, embedding)
-        select distinct on (c) c, %s, e::extensions.halfvec from unnest(%s::text[], %s::text[]) t(c, e)
+        insert into analysis.keyword (canonical, model)
+        select distinct on (c) c, %s from unnest(%s::text[]) t(c)
         on conflict (model, canonical) do update set canonical = excluded.canonical returning canonical, id
-        """, (MODEL_NAME, fresh, [lits[i] for i, p in plan.items() if p[0] == "new"])).fetchall()) if fresh else {}
+        """, (MODEL_NAME, fresh)).fetchall()) if fresh else {}
     global _bank
     b_ids, b_texts, b_mat = _bank
     have = set(b_ids)
@@ -203,9 +200,9 @@ def set_alias(surface: str, to: str | None = None) -> None:
     if to is None:
         kid = conn.execute(
             """
-            insert into analysis.keyword (canonical, model, embedding) values (%s, %s, %s::extensions.halfvec)
+            insert into analysis.keyword (canonical, model) values (%s, %s)
             on conflict (model, canonical) do update set canonical = excluded.canonical returning id
-            """, (surface, MODEL_NAME, _lit(_encode([surface])[0]))).fetchone()[0]
+            """, (surface, MODEL_NAME)).fetchone()[0]
     else:
         row = conn.execute("select keyword_id from analysis.keyword_alias where alias_key = analysis.keyword_key(%s)",
                            (to,)).fetchone()
