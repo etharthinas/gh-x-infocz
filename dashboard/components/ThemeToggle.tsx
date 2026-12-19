@@ -27,12 +27,24 @@ export function ThemeToggle() {
     mq.addEventListener("change", on);
     return () => mq.removeEventListener("change", on);
   }, [mode]);
+  // Ctrl+Shift+L: 지금 보이는 모드의 반대(라이트 ↔ 다크)로 바로 바꾼다
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.ctrlKey || !e.shiftKey || e.altKey || e.metaKey || e.key.toLowerCase() !== "l") return;
+      e.preventDefault();
+      const n: Mode = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+      setMode(n); apply(n);
+      try { localStorage.setItem("theme", n); } catch {}
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   if (!mode) return null;
   const Icon = ICON[mode];
   return (
     <button
       onClick={() => { const n = NEXT[mode]; setMode(n); apply(n); try { localStorage.setItem("theme", n); } catch {} }}
-      title={`화면 모드: ${LABEL[mode]} (눌러서 바꾸기)`}
+      title={`화면 모드: ${LABEL[mode]} (눌러서 바꾸기, Ctrl+Shift+L)`}
       className="flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-[14px] text-ink-2 hover:bg-nav-on/60 hover:text-ink"
     >
       <Icon size={17} className="shrink-0" />
