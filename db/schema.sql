@@ -61,8 +61,6 @@ create table queries (
     constraint fanout_has_parent check (origin <> 'fanout' or parent_query_id is not null)
 );
 create index on queries (origin);
-create index on queries (market, industry);
-create index on queries (parent_query_id);
 
 create table query_entities (
     query_id  bigint not null references queries (id) on delete cascade,
