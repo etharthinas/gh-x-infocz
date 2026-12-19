@@ -125,15 +125,10 @@ export async function loadDomain(domain: string): Promise<Domain | null> {
   return plain({ domain, owner: owner[0] ?? null, stat, markets, genres, pages, co });
 }
 
-// 로고용 이름 → 대표 도메인. 로고 요청이 한 화면에 수십 개씩 동시에 오므로 쿼리 한 번으로 전부 받아 메모리에 둔다(1시간)
-let logoMap: { at: number; p: Promise<Map<string, string>> } | null = null;
-export function logoDomain(name: string): Promise<string | undefined> {
-  if (!logoMap || Date.now() - logoMap.at > 3600_000) {
-    const p = all<{ name: string; aliases: string[]; d: string | null }>("select name, aliases, domains[1] d from dash.entity").then(
-      (rows) => new Map(rows.flatMap((r) => (r.d ? [r.name, ...r.aliases].map((n) => [n, r.d!] as [string, string]) : []))),
-    );
-    logoMap = { at: Date.now(), p };
-    p.catch(() => { logoMap = null; });
-  }
-  return logoMap.p.then((m) => m.get(name));
+// 로고용 이름(별칭 포함) → 대표 도메인 (components/Logo.tsx가 /api/logos로 받는다)
+export async function logoDomains(): Promise<Record<string, string>> {
+  "use cache: remote";
+  cacheLife({ stale: 300, revalidate: 1800, expire: 86400 });
+  const rows = await all<{ name: string; aliases: string[]; d: string | null }>("select name, aliases, domains[1] d from dash.entity");
+  return Object.fromEntries(rows.flatMap((r) => (r.d ? [r.name, ...r.aliases].map((n) => [n, r.d!]) : [])));
 }

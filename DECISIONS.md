@@ -216,3 +216,9 @@ Numbers and decisions for the Infocz GEO project. Claude keeps this file.
   - `response_mentions.context` (103,359) and `citations.snippet` (33,664) nulled; `responses.settings` cut to language and logged_in (71,151). The crawler still writes them in full for new rows (small).
   - Schema `ghsnu` dropped (GH baseline: 3,042 answers, 1,077 queries); db/ghsnu.sql, analysis/ghsnu.py, scripts/load_ghsnu.py removed. The analysis CSVs stay in ~/dev/ghsnu-geo.
   - DB 774 → 578 MB. `dash.refresh()` OK (response_fact 63,128, citation_fact 212,460, same as before).
+
+## 매일 측정 감정 라벨, 로고 로딩 (2026-12-19)
+- '긍정적으로 언급'이 모든 기업에서 '–'였다. 매일 측정 답변은 라벨링(label-responses)을 한 번도 안 돌렸기 때문 (베이스라인만 90,747/96,285 라벨). 16회차 2,634개 답변을 Haiku 5.5로 라벨, 언급 6,597건 모두 감정 채움, 실패 0. 인포시즈 긍정 65.6%, 팔란티어 28.4%, Splunk 4.8%.
+- 앞으로는 Oracle VM cron이 06:30·12:30 KST에 어제·오늘 회차를 라벨 (`scripts/label_panel.sh`, PR #55).
+- 프로덕션 함수 호출 30분치 141건 중 123건(87%)이 `/api/logo`였고 대부분 콜드 스타트(TTFB 0.7–0.8초)였다. 로고는 이제 파비콘을 바로 받고, 업체 이름 → 도메인 표만 화면마다 한 번 받는다 (`/api/logos`).
+- 어두운 화면에서 검은 파비콘(인포시즈, DTEX, Dragos 등)이 안 보여 로고 칸을 흰 바탕으로 했다. 기회 찾기 표의 '할 일' 버튼이 1200px에서 잘리던 것, 측정 질문 안내의 수집 시각(09:05 → 03:00)도 고쳤다.
