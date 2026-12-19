@@ -165,7 +165,7 @@ def _add(conn, new: list[tuple[str, str]], candidate_distance: float) -> dict[st
     ids = dict(conn.execute(
         """
         insert into analysis.keyword (canonical, model, embedding)
-        select distinct on (c) c, %s, e::extensions.vector from unnest(%s::text[], %s::text[]) t(c, e)
+        select distinct on (c) c, %s, e::extensions.halfvec from unnest(%s::text[], %s::text[]) t(c, e)
         on conflict (model, canonical) do update set canonical = excluded.canonical returning canonical, id
         """, (MODEL_NAME, fresh, [lits[i] for i, p in plan.items() if p[0] == "new"])).fetchall()) if fresh else {}
     global _bank
@@ -203,7 +203,7 @@ def set_alias(surface: str, to: str | None = None) -> None:
     if to is None:
         kid = conn.execute(
             """
-            insert into analysis.keyword (canonical, model, embedding) values (%s, %s, %s::extensions.vector)
+            insert into analysis.keyword (canonical, model, embedding) values (%s, %s, %s::extensions.halfvec)
             on conflict (model, canonical) do update set canonical = excluded.canonical returning id
             """, (surface, MODEL_NAME, _lit(_encode([surface])[0]))).fetchone()[0]
     else:
