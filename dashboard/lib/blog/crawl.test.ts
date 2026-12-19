@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { extractBody, jsonLd, mapLimit, postUrls } from "./crawl.ts";
+import { chunks, extractBody, jsonLd, mapLimit, postUrls } from "./crawl.ts";
 
 test("postUrls keeps one-segment post paths only, decoded", () => {
   const xml = ["https://blog.infocz.ai", "https://blog.infocz.ai/category/news", "https://blog.infocz.ai/author/user-1",
@@ -27,4 +27,10 @@ test("jsonLd reads BlogPosting", () => {
 
 test("mapLimit keeps order", async () => {
   assert.deepEqual(await mapLimit([3, 1, 2], 2, async (x) => { await new Promise((r) => setTimeout(r, x)); return x * 10; }), [30, 10, 20]);
+});
+
+test("chunks splits at headings and by size, prefixed with the title", () => {
+  const md = "intro a\n\nintro b\n\n## Sec\n\n" + "x".repeat(30) + "\n\n" + "y".repeat(30);
+  assert.deepEqual(chunks("T", md, 50), ["# T\n\nintro a\n\nintro b", "# T\n\n## Sec\n\n" + "x".repeat(30), "# T\n\n" + "y".repeat(30)]);
+  assert.deepEqual(chunks("T", ""), []);
 });
