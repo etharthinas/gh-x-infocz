@@ -57,7 +57,7 @@ def response_ids(conn, *, batch: str = DEFAULT_BATCH, seed: str = SEED, per_grou
             select r.id, row_number() over (partition by r.engine, cited order by md5(%s || r.id::text)) as n
             from (select r.*, exists (select 1 from citations c where c.response_id = r.id and c.is_infocz) as cited
                   from responses r
-                  where r.batch = %s and r.response_text is not null and r.engine = any(%s)) r
+                  where r.batch = %s and r.response_text <> '' and r.engine = any(%s)) r
         ) x where n <= %s order by id
         """, (seed, batch, ENGINES, per_group)).fetchall()]
 

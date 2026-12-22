@@ -227,7 +227,7 @@ def label_responses(*, batch: str = DEFAULT_BATCH, engine: str | None = None, li
         """
         select r.id, q.query_text, r.response_text, coalesce(r.infocz_mentioned, false)
         from responses r join queries q on q.id = r.query_id
-        where r.batch = %s and r.response_text is not null and (%s::text is null or r.engine = %s)
+        where r.batch = %s and r.response_text <> '' and (%s::text is null or r.engine = %s)
           and (%s::bigint[] is null or r.id = any(%s))
           and (not exists (select 1 from response_labels l where l.response_id = r.id and l.label_version = %s)
                or not exists (select 1 from analysis.response_vendor v

@@ -115,7 +115,7 @@ def dominance(self_m: dict | None, competitors: list[dict]) -> tuple[str | None,
 
 def label_dominance(conn, batch: str, response_ids: list[int] | None = None) -> None:
     texts = dict(conn.execute(
-        "select id, response_text from responses where batch = %s and response_text is not null "
+        "select id, response_text from responses where batch = %s and response_text <> '' "
         "and (%s::bigint[] is null or id = any(%s))", (batch, response_ids, response_ids)).fetchall())
     mentions: dict[int, list[tuple]] = {rid: [] for rid in texts}
     for rid, role, name, aliases, sentiment, stance in conn.execute(

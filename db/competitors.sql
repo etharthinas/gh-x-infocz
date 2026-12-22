@@ -10,6 +10,7 @@
 -- responses.infocz_rank도 고친다. 12/17 확인: 패널 답변 2,299개와 베이스라인 1/20 표본에서 지금 기록(언급 10,409행, 순위)과 하나도 안 다르다.
 -- 실행 시간: 답변 본문 6만 2천 개(1억 3천만 자)를 한 번 읽는 데 약 20초. 그래서 등록·수정 요청 안에서는 매일 측정 답변(2천여 개)만 바로 찾고,
 -- 나머지(베이스라인 6만 개)는 큐에 넣어 매시 dash.refresh()가 처리한다.
+-- 2026-12-23부터 베이스라인 본문은 Storage에 있고 DB에는 ''만 있어 새 이름이 잡히지 않는다 (scripts/answers_storage.py). 매일 측정 답변은 그대로 찾는다.
 
 alter table public.entities add column if not exists tracked boolean not null default false;
 alter table public.entities add column if not exists created_at timestamptz;  -- 대시보드에서 넣은 때 (원래 49개는 비어 있다)

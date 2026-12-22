@@ -9,7 +9,7 @@ type Case = {
   infocz_rank: number | null; own_cited: boolean; self_stance: string | null; domains: string[] | null; query_text: string;
 };
 type Detail = Case & {
-  model: string | null; executed_at: string; response_text: string; self_sentiment: string | null; accuracy: string | null;
+  model: string | null; executed_at: string; response_text: string | null; self_sentiment: string | null; accuracy: string | null;
   citations: { position: number; url: string; title: string | null; domain: string; is_infocz: boolean; format: string | null; publisher: string | null; brand_role: string | null }[];
   mentions: { name: string; role: string; rank: number | null; sentiment: string | null; stance: string | null }[];
 };
@@ -118,7 +118,7 @@ export function CaseDrawer({ title, filters, onClose, panel }: { title: string; 
             <section className="mt-6">
               <h3 className="text-xs font-medium text-ink-3">답변</h3>
               <div className="mt-2 whitespace-pre-wrap text-[14px] leading-relaxed text-ink">
-                <Highlight text={detail.response_text} />
+                {detail.response_text === null ? <span className="text-ink-3">답변 원문을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</span> : <Highlight text={detail.response_text} />}
               </div>
             </section>
 

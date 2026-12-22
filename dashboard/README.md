@@ -19,6 +19,8 @@
 | 이름 | 값 |
 |---|---|
 | `DATABASE_URL` | `postgres://dash_ro.<ref>:<pw>@aws-0-ap-southeast-2.pooler.supabase.com:6543/postgres` (트랜잭션 풀러, 읽기 전용 계정) |
+| `SUPABASE_URL` | `https://<ref>.supabase.co` (베이스라인 답변 본문을 Storage에서 읽는다) |
+| `SUPABASE_SECRET_KEY` | Supabase secret key. 서버에서만 쓴다 |
 | `DASHBOARD_PASSWORD` | Basic 인증 비밀번호 (아이디는 아무거나). 프로덕션에서 없으면 500 |
 | `BLOG_DATABASE_URL` | `postgres://blog_rw.<ref>:<pw>@aws-0-ap-southeast-2.pooler.supabase.com:6543/postgres` (블로그 쓰기 계정, `blog` 스키마만) |
 | `ANTHROPIC_API_KEY` | 블로그 주제·초안 생성용 |

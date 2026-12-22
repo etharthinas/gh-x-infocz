@@ -222,3 +222,11 @@ Numbers and decisions for the Infocz GEO project. Claude keeps this file.
 - 앞으로는 Oracle VM cron이 06:30·12:30 KST에 어제·오늘 회차를 라벨 (`scripts/label_panel.sh`, PR #55).
 - 프로덕션 함수 호출 30분치 141건 중 123건(87%)이 `/api/logo`였고 대부분 콜드 스타트(TTFB 0.7–0.8초)였다. 로고는 이제 파비콘을 바로 받고, 업체 이름 → 도메인 표만 화면마다 한 번 받는다 (`/api/logos`).
 - 어두운 화면에서 검은 파비콘(인포시즈, DTEX, Dragos 등)이 안 보여 로고 칸을 흰 바탕으로 했다. 기회 찾기 표의 '할 일' 버튼이 1200px에서 잘리던 것, 측정 질문 안내의 수집 시각(09:05 → 03:00)도 고쳤다.
+
+## 베이스라인 답변 본문을 Storage로 (2026-12-23)
+- Jay: "본문만 옮겨도 … 그렇게 바꿔줘. 그래 storage로 가", 매일 측정 raw 보관은 30일 그대로("7일로 바꿀 필요는 없어").
+- 시작 전 DB 620 MB (Supabase 방식, 모든 DB 합). 베이스라인 답변 본문 61,447개가 126 MB(압축 저장 크기). 옮긴 뒤 예상 475~490 MB.
+- 비공개 버킷 `answers`, 답변 id 100개씩 묶은 gzip JSON 709개(71 MB). DB에는 `response_text = ''`만 남긴다. null이 아니라서 `dash.response_fact` 집계는 그대로다. 도구: `scripts/answers_storage.py` (dump → upload → verify → clear), 읽기: `dashboard/lib/answers.ts`.
+- 백업: collector `~/db-backup-20261223/answers_baseline.tar` (sha256 확인).
+- 달라지는 점: 새 경쟁사나 별칭은 매일 측정 답변에서만 찾는다. 베이스라인 소급은 백업 본문으로 따로 돌려야 한다.
+- 상태: 코드와 백업까지 됨. 업로드와 DB 비우기는 Supabase secret key를 받은 뒤.
