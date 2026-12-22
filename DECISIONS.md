@@ -229,4 +229,5 @@ Numbers and decisions for the Infocz GEO project. Claude keeps this file.
 - 비공개 버킷 `answers`, 답변 id 100개씩 묶은 gzip JSON 709개(71 MB). DB에는 `response_text = ''`만 남긴다. null이 아니라서 `dash.response_fact` 집계는 그대로다. 도구: `scripts/answers_storage.py` (dump → upload → verify → clear), 읽기: `dashboard/lib/answers.ts`.
 - 백업: collector `~/db-backup-20261223/answers_baseline.tar` (sha256 확인).
 - 달라지는 점: 새 경쟁사나 별칭은 매일 측정 답변에서만 찾는다. 베이스라인 소급은 백업 본문으로 따로 돌려야 한다.
-- 상태: 코드와 백업까지 됨. 업로드와 DB 비우기는 Supabase secret key를 받은 뒤.
+- 완료 (2026-12-23 02:26 KST): 본문 61,447개를 비우고 VACUUM FULL. DB 620 → 473 MB (`responses` 236 → 88 MB). 베이스라인 집계(61,152행, 언급·인용 수·순위)는 전후 동일, 운영 사이트에서 본문 36개를 원본과 대조해 모두 일치.
+- 남은 여유 27 MB. 매일 측정이 하루 약 3 MB(raw 1.9 MB 포함) 늘어 1월 초에 다시 500 MB에 닿을 수 있다. 후보: 12/19 뒤 새로 들어온 ChatGPT raw 658건(약 11 MB) 비우기, 패널 raw 보관 기간 줄이기(약 25 MB, Jay가 지금은 안 함).
