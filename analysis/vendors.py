@@ -73,7 +73,7 @@ def run(*, batch: str = DEFAULT_BATCH, limit: int | None = None, response_ids: l
     rows = conn.execute(
         """
         select r.id, q.query_text, r.response_text from responses r join queries q on q.id = r.query_id
-        where r.batch = %s and r.response_text is not null and (%s::bigint[] is null or r.id = any(%s))
+        where r.batch = %s and r.response_text <> '' and (%s::bigint[] is null or r.id = any(%s))
           and not exists (select 1 from analysis.response_vendor v where v.response_id = r.id and v.label_version = %s)
         order by r.id limit %s
         """, (batch, response_ids, response_ids, version, limit)).fetchall()
