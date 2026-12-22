@@ -230,4 +230,5 @@ Numbers and decisions for the Infocz GEO project. Claude keeps this file.
 - 백업: collector `~/db-backup-20261223/answers_baseline.tar` (sha256 확인).
 - 달라지는 점: 새 경쟁사나 별칭은 매일 측정 답변에서만 찾는다. 베이스라인 소급은 백업 본문으로 따로 돌려야 한다.
 - 완료 (2026-12-23 02:26 KST): 본문 61,447개를 비우고 VACUUM FULL. DB 620 → 473 MB (`responses` 236 → 88 MB). 베이스라인 집계(61,152행, 언급·인용 수·순위)는 전후 동일, 운영 사이트에서 본문 36개를 원본과 대조해 모두 일치.
-- 남은 여유 27 MB. 매일 측정이 하루 약 3 MB(raw 1.9 MB 포함) 늘어 1월 초에 다시 500 MB에 닿을 수 있다. 후보: 12/19 뒤 새로 들어온 ChatGPT raw 658건(약 11 MB) 비우기, 패널 raw 보관 기간 줄이기(약 25 MB, Jay가 지금은 안 함).
+- 남은 여유 27 MB. 매일 측정이 하루 약 3 MB(raw 1.9 MB 포함) 늘어 1월 초에 다시 500 MB에 닿을 수 있다. 후보: 패널 raw 보관 기간 줄이기(약 25 MB, Jay가 지금은 안 함).
+- 2026-12-23 Jay: 12/20~21에 들어온 베이스라인 ChatGPT raw 658건을 백업하고 비움 (작은 값 세 개만 남김). 백업: collector `~/db-backup-20261223/responses_raw_chatgpt_after1219.jsonl.gz` (sha256 확인). 수집 중이라 VACUUM FULL 대신 일반 VACUUM: 빈 약 11 MB는 새 답변이 채운다.
