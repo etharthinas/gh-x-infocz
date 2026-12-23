@@ -232,3 +232,8 @@ Numbers and decisions for the Infocz GEO project. Claude keeps this file.
 - 완료 (2026-12-23 02:26 KST): 본문 61,447개를 비우고 VACUUM FULL. DB 620 → 473 MB (`responses` 236 → 88 MB). 베이스라인 집계(61,152행, 언급·인용 수·순위)는 전후 동일, 운영 사이트에서 본문 36개를 원본과 대조해 모두 일치.
 - 남은 여유 27 MB. 매일 측정이 하루 약 3 MB(raw 1.9 MB 포함) 늘어 1월 초에 다시 500 MB에 닿을 수 있다. 후보: 패널 raw 보관 기간 줄이기(약 25 MB, Jay가 지금은 안 함).
 - 2026-12-23 Jay: 12/20~21에 들어온 베이스라인 ChatGPT raw 658건을 백업하고 비움 (작은 값 세 개만 남김). 백업: collector `~/db-backup-20261223/responses_raw_chatgpt_after1219.jsonl.gz` (sha256 확인). 수집 중이라 VACUUM FULL 대신 일반 VACUUM: 빈 약 11 MB는 새 답변이 채운다.
+
+## 인수인계, collector 크론 정리 (2026-12-23)
+- 인포시즈가 과제 종료 후에도 Claude 계정 5개, GCP 서버, Supabase를 계속 운영한다. 인수인계서는 노션 GH X INFOCZ > 참고 자료 > 운영 자원 인수인계서.
+- Jay: "헛도는 크론도 다 지워". collector의 `keep_running.sh` 크론 두 줄(10분마다, @reboot)을 지우고 `ghsnu-chatgpt` 수집(12/21부터 44회 시도, 저장 0건)을 껐다. 베이스라인 수집은 모두 끝나 이 크론이 맡을 일이 없다. 백업: collector `~/crontab.bak-20261223`.
+- 남은 크론: 03:00 KST 매일 측정(`start_panel.sh`), 매시 17분 디스크 정리(`cleanup_disk.sh`).
